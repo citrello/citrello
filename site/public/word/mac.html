@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Citrello for Word on Mac</title>
+<meta name="description" content="Add Citrello to the Word app on a Mac, and what to do if it doesn't appear.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/word/word.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="tiles" aria-hidden="true"></div>
+<header class="wrap nav">
+  <a class="logo" href="/" aria-label="Citrello home">citr<span>ello</span></a>
+  <nav aria-label="Main">
+    <a href="/app/">Web app</a>
+    <a href="/word/">Word</a>
+    <a href="/extension">Extension</a>
+    <a href="https://github.com/citrello/citrello">GitHub</a>
+    <a class="nav-cta" href="/app/">Open Citrello</a>
+  </nav>
+</header>
+<main id="main" class="wrap wd">
+<p class="wd-back"><a href="/word/">← Citrello for Word</a></p><section class="wd-hero">
+  <h1>Word on Mac</h1>
+  <p>For Word in Microsoft 365, or Word 2019 and later. About two minutes.</p>
+</section>
+<section class="wd-sec">
+  <h2>Add Citrello</h2>
+<ol class="wd-steps">
+  <li><a href="/word/manifest.xml" download="citrello-word-addin.xml">Download Citrello's add-in file</a>.</li>
+  <li>Quit Word completely: <b>Word → Quit Word</b> (or <b>⌘Q</b>).</li>
+  <li>In Finder, press <b>Shift + ⌘ + G</b>, paste the folder below and press <b>Return</b>.<div class="wd-code"><code id="wef">~/Library/Containers/com.microsoft.Word/Data/Documents/wef</code><button type="button" data-copy="wef">Copy</button></div><span class="wd-small">If Finder says the folder doesn't exist, go to the <code>Documents</code> folder it opens instead and make a new folder called <code>wef</code> there.</span></li>
+  <li>Move the downloaded file (<code>citrello-word-addin.xml</code>, in Downloads) into that <code>wef</code> folder.</li>
+  <li>Open Word and a document. On the <b>Home</b> tab click <b>Add-ins</b> (or <b>Insert → My Add-ins</b>) and click <b>Citrello</b>.</li>
+</ol>
+</section>
+<section class="wd-sec">
+  <h2>The first time</h2>
+<ol class="wd-steps">
+  <li>The panel takes 10–30 seconds to open the first time, while Citrello's engine loads. After that it's quick.</li>
+  <li>No account yet? Click <b>Try it with sample papers</b>. To use your own library, click <b>Sign in</b> with the email you use in Citrello and type the code we email you.</li>
+  <li>Pick your citation style at the top. Put the cursor where the citation goes, search for the paper and click <b>Cite</b>.</li>
+  <li>Put the cursor where your references go and click <b>Insert the reference list</b>. It updates itself as you cite.</li>
+</ol>
+  <p class="wd-note">Your library comes from your Citrello cloud copy, which is made when you sign in to <a href="/app/">Citrello in the browser</a>.</p>
+</section>
+<section class="wd-sec">
+  <h2>If something goes wrong</h2>
+<div class="wd-faq">
+  <details><summary>Citrello isn't in the Add-ins list</summary>
+    <div><p>Word must be fully quit when you add the file: press <b>⌘Q</b> in Word, then open it again. Check the file is directly inside the <code>wef</code> folder (not in a subfolder) and ends in <code>.xml</code>.</p></div>
+  </details>
+  <details><summary>“Add-ins” is greyed out</summary>
+    <div><ol><li><b>A privacy setting is off.</b> In Word: <b>Word → Preferences → Privacy</b> (or <b>Help → Privacy Settings</b>), turn on <b>optional connected experiences</b>, then quit and reopen Word.</li><li><b>Your university or employer turned add-ins off.</b> Use <a href="/word/web">Word on the web</a> with a personal Microsoft account.</li></ol></div>
+  </details>
+  <details><summary>Finder can't find the folder</summary>
+    <div><p>Check you pasted the whole path, starting with <code>~</code>. If it still says it can't be found, Word may never have been opened on this Mac: open Word once, quit it, and try again.</p></div>
+  </details>
+  <details><summary>The panel stays blank or keeps loading</summary>
+    <div><p>Give it 30 seconds the first time. If it stays blank, close the panel and open it again, or update Word (<b>Help → Check for Updates</b>).</p></div>
+  </details>
+  <details><summary>How do I remove it?</summary>
+    <div><p>Quit Word and delete <code>citrello-word-addin.xml</code> from the <code>wef</code> folder. Citations already in your documents stay as they are.</p></div>
+  </details>
+</div><p class="wd-note">Still stuck? Email <a href="mailto:hello@citrello.app">hello@citrello.app</a> with what you see (a screenshot helps), and which Word you use.</p>
+</section>
+</main>
+<footer>
+  <div class="tiles" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <a class="logo" href="/">citr<span>ello</span></a>
+    <p>References, the sweet part.</p>
+    <nav aria-label="Footer">
+      <a href="/check">Check a paper</a>
+      <a href="/connect">ChatGPT and Claude</a>
+      <a href="https://github.com/citrello/citrello">GitHub</a>
+      <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/pricing">Pricing</a>
+      <a href="https://github.com/citrello/citrello/blob/main/LICENSE">Licence (AGPL)</a>
+    </nav>
+    <p class="small">© 2026 Armin Hosseinghorbani. Citrello™ is a trademark of Armin Hosseinghorbani.</p>
+  </div>
+</footer>
+<script>
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  const t = document.getElementById(b.dataset.copy).textContent;
+  navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 2000); });
+});
+</script>
+</body>
+</html>

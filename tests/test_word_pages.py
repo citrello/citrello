@@ -1,0 +1,27 @@
+"""citrello.app/word: a page with three cards, and one page per Word (web, Windows, Mac) with its steps and what to do
+when something goes wrong (add-ins greyed out above all)."""
+import os
+import re
+
+WORD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "site", "public", "word")
+
+
+def read(name):
+    with open(os.path.join(WORD, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def test_hub_links_the_three_words():
+    html = read("index.html")
+    for slug in ("web", "windows", "mac"):
+        assert f'href="/word/{slug}"' in html and os.path.exists(os.path.join(WORD, slug + ".html"))
+
+
+def test_each_word_has_steps_and_help():
+    for slug in ("web", "windows", "mac"):
+        html = read(slug + ".html")
+        assert 'class="wd-steps"' in html and 'class="steps' not in html  # the home page's numbering is not reused
+        assert "/word/manifest.xml" in html  # the add-in file (Windows: in the PowerShell line)
+        assert "greyed out" in html and "How do I remove it?" in html and 'href="/word/"' in html
+    win = read("windows.html")
+    assert re.search(r"WEF\\Developer -Name Citrello -Value \$f", win)  # the line that works when add-ins are off

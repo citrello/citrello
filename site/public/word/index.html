@@ -4,22 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Citrello for Word</title>
-<meta name="description" content="Cite from your Citrello library inside Word: type an author's name and Citrello suggests their papers. Any citation style, a reference list that keeps itself up to date.">
+<meta name="description" content="Cite from your Citrello library inside Word: type an author's name and Citrello suggests their papers. Any citation style, and a reference list that keeps itself up to date.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
-<style>
-.w-hero{padding:40px 0 16px}.w-hero h1{font-size:clamp(40px,5.5vw,64px);margin-bottom:12px}
-.w-hero p{font-size:19px;max-width:38em;margin:0}
-.steps{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;padding:24px 0 64px}
-.steps article{border:2px solid var(--line);border-radius:24px;padding:24px;background:#fff}
-.steps h2{font-size:28px;margin-bottom:6px}.steps ol{padding-left:22px;margin:8px 0}.steps li{margin:6px 0}
-.steps .note{font-size:15px;color:var(--muted)}
-.what{padding:0 0 48px}.what ul{font-size:17px;max-width:42em}.what li{margin:8px 0}
-@media (max-width:900px){.steps{grid-template-columns:1fr}}
-</style>
+<link rel="stylesheet" href="/word/word.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,97 +19,45 @@
   <a class="logo" href="/" aria-label="Citrello home">citr<span>ello</span></a>
   <nav aria-label="Main">
     <a href="/app/">Web app</a>
+    <a href="/word/">Word</a>
     <a href="/extension">Extension</a>
-    <a href="/#problems">What it fixes</a>
     <a href="https://github.com/citrello/citrello">GitHub</a>
-    <a class="nav-cta" href="/download">Download</a>
+    <a class="nav-cta" href="/app/">Open Citrello</a>
   </nav>
 </header>
-<main id="main">
-<section class="wrap w-hero">
+<main id="main" class="wrap wd">
+<section class="wd-hero">
   <h1>Citrello for Word</h1>
-  <p>Cite from your Citrello library without leaving Word. Type “Wang et al.” and Citrello offers Wang's papers.
-    Click a citation to see the papers in it, add more or take one out. Any citation style, and a reference list
-    that keeps itself up to date.</p>
+  <p>Cite from your Citrello library without leaving Word. Type “Wang et al.” and Citrello offers Wang's papers, in any
+    of 10,000+ citation styles, with a reference list that keeps itself up to date.</p>
 </section>
-<section class="wrap what">
-  <ul>
-    <li><b>Your library comes with you.</b> Sign in with your Citrello email: the add-in uses your Citrello cloud copy
-      (turn it on by signing in to <a href="/app/">the web app</a>).</li>
-    <li><b>Documents travel.</b> Each citation keeps its paper's details inside the document, so it still works on a
-      co-author's computer, and Citrello's “Check and fix” reads it.</li>
-    <li><b>Checked by Claude.</b> Click a citation and press “Check the claim”: Claude reads the cited paper's full
-      text and shows the exact sentence that supports what you wrote , and “Find
-      another reference” looks through your library for a paper that does say it. Every free account gets 100
-      credits (about 33 claim checks); <a href="/pricing">plans</a> give 1,000 or 4,000 credits a month.</li>
-    <li><b>Bring any document.</b> Citations made with Zotero, Mendeley, EndNote or Word, or typed by hand, become
-      Citrello citations, and the problems are fixed or marked with comments, as tracked changes.</li>
-  </ul>
-</section>
-<section class="wrap steps" id="install">
-  <article>
-    <h2>Word on the web</h2>
-    <p class="note">Works with any Microsoft account, on any computer.</p>
-    <ol>
-      <li><a href="/word/manifest.xml" download="citrello-word-addin.xml">Download Citrello's add-in file</a>.</li>
-      <li>Open a document in Word on the web (office.com).</li>
-      <li>On the <b>Home</b> tab, click <b>Add-ins</b>, then <b>More Add-ins</b>.</li>
-      <li>Click <b>My Add-ins</b>, then <b>Upload My Add-in</b> (top right), choose the file and click <b>Upload</b>.</li>
-      <li>Citrello's lemon appears on the Home tab. Click it to open the panel.</li>
-    </ol>
-  </article>
-  <article>
-    <h2>Word on a Mac</h2>
-    <ol>
-      <li><a href="/word/manifest.xml" download="citrello-word-addin.xml">Download Citrello's add-in file</a>.</li>
-      <li>Quit Word.</li>
-      <li>In Finder, press <b>Shift + Command + G</b>, paste
-        <code>~/Library/Containers/com.microsoft.Word/Data/Documents/wef</code> and press Return (create the
-        <code>wef</code> folder if it isn't there).</li>
-      <li>Move the downloaded file into that folder.</li>
-      <li>Open Word, then <b>Home</b> tab → <b>Add-ins</b> (or <b>Insert → My Add-ins</b>) and pick <b>Citrello</b>.</li>
-    </ol>
-  </article>
-  <article>
-    <h2>Word on Windows</h2>
-    <p class="note">Works even when “More Add-ins” is greyed out (common with university accounts).</p>
-    <ol>
-      <li>Close Word.</li>
-      <li>Click <b>Start</b>, type <b>PowerShell</b> and open <b>Windows PowerShell</b> (no administrator rights needed).</li>
-      <li>Paste this line (right-click pastes) and press <b>Enter</b>. It downloads Citrello's add-in file to your user
-        folder and tells Word where it is; you should see <b>Done</b>.
-        <pre style="white-space:pre-wrap;word-break:break-all;font-size:13px;background:var(--sky);padding:10px;border-radius:10px">$f="$env:USERPROFILE\Citrello-Word-addin.xml"; Invoke-WebRequest https://citrello.app/word/manifest.xml -OutFile $f; New-Item -Path HKCU:\Software\Microsoft\Office\16.0\WEF\Developer -Force | Out-Null; Set-ItemProperty -Path HKCU:\Software\Microsoft\Office\16.0\WEF\Developer -Name Citrello -Value $f; "Done"</pre></li>
-      <li>Open Word: <b>Home → Add-ins</b>, then <b>Citrello</b> under My Add-ins.</li>
-    </ol>
-    <p class="note">To remove it: <code>Remove-ItemProperty -Path HKCU:\Software\Microsoft\Office\16.0\WEF\Developer -Name Citrello</code></p>
-  </article>
-  <article id="greyed">
-    <h2>“More Add-ins” is greyed out?</h2>
-    <p class="note">Word turns add-ins off in two cases. Check them in this order.</p>
-    <ol>
-      <li><b>A privacy setting is off.</b> In Word: <b>File → Account → Account Privacy → Manage Settings</b>, tick
-        <b>Turn on optional connected experiences</b>, click <b>OK</b>, then close and reopen Word.</li>
-      <li><b>Your university or employer turned add-ins off</b> for its accounts (common). Use Word on the web with a
-        personal Microsoft account instead: sign out at office.com, sign in with a free personal account (Outlook,
-        Hotmail or a new one), open your document there and follow the Word on the web steps.</li>
-      <li><b>On Windows, another way in:</b> make a folder (for example <code>C:\CitrelloAddin</code>) and put the add-in file
-        in it. Right-click the folder → <b>Properties → Sharing → Share…</b> → <b>Share</b>, and copy the network path it
-        shows (like <code>\\YOUR-PC\CitrelloAddin</code>). In Word: <b>File → Options → Trust Center → Trust Center
-        Settings → Trusted Add-in Catalogs</b>, paste the path into <b>Catalog Url</b>, click <b>Add catalog</b>, tick
-        <b>Show in Menu</b>, click <b>OK</b> and restart Word. Then <b>Home → Add-ins → Advanced</b> (or <b>Insert → My
-        Add-ins</b>) → <b>Shared Folder</b> → <b>Citrello</b>.</li>
-    </ol>
-  </article>
-  <article>
-    <h2>First time</h2>
-    <ol>
-      <li>The panel takes 10–30 seconds to open the first time (Citrello's engine loads in Word).</li>
-      <li>Sign in with the email you use in Citrello and type the code we send you.</li>
-      <li>Pick your citation style at the top. Put the cursor where the citation goes and press <b>Cite</b>.</li>
-      <li>Press <b>Insert the reference list</b> where your references go. It updates as you cite.</li>
-    </ol>
-  </article>
-</section>
+<ul class="wd-perks">
+  <li><b>Check what your sources say.</b> Click a citation and press “Check the claim”: Claude reads the cited paper and shows the sentence that supports what you wrote, or says it doesn't.</li>
+  <li><b>Bring any document.</b> Citations from Zotero, Mendeley, EndNote or Word, or typed by hand, become Citrello citations, with problems fixed or marked as tracked changes.</li>
+  <li><b>Documents travel.</b> Each citation keeps its paper's details inside the document, so it still works on a co-author's computer.</li>
+</ul>
+<h2 class="wd-pick">Which Word do you use?</h2>
+<div class="wd-cards">
+  <a class="wd-card" href="/word/web">
+    <span class="wd-ic" aria-hidden="true">🌐</span>
+    <h3>Word on the web</h3>
+    <p>In your browser at office.com. The quickest way, on any computer.</p>
+    <span class="wd-go">Set it up →</span>
+  </a>
+  <a class="wd-card" href="/word/windows">
+    <span class="wd-ic" aria-hidden="true">🖥️</span>
+    <h3>Word on Windows</h3>
+    <p>The Word app on a Windows PC, including university computers where add-ins are greyed out.</p>
+    <span class="wd-go">Set it up →</span>
+  </a>
+  <a class="wd-card" href="/word/mac">
+    <span class="wd-ic" aria-hidden="true">💻</span>
+    <h3>Word on Mac</h3>
+    <p>The Word app on a Mac.</p>
+    <span class="wd-go">Set it up →</span>
+  </a>
+</div>
+<p class="wd-note wd-center">Coming soon to Microsoft's add-in store, so you can add it from inside Word in one click.</p>
 </main>
 <footer>
   <div class="tiles" aria-hidden="true"></div>
@@ -127,6 +66,7 @@
     <p>References, the sweet part.</p>
     <nav aria-label="Footer">
       <a href="/check">Check a paper</a>
+      <a href="/connect">ChatGPT and Claude</a>
       <a href="https://github.com/citrello/citrello">GitHub</a>
       <a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/pricing">Pricing</a>
       <a href="https://github.com/citrello/citrello/blob/main/LICENSE">Licence (AGPL)</a>
@@ -134,5 +74,13 @@
     <p class="small">© 2026 Armin Hosseinghorbani. Citrello™ is a trademark of Armin Hosseinghorbani.</p>
   </div>
 </footer>
+<script>
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  const t = document.getElementById(b.dataset.copy).textContent;
+  navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 2000); });
+});
+</script>
 </body>
 </html>
