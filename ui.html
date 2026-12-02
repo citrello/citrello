@@ -1036,7 +1036,8 @@ const GUIDES = {
   ]}),
   code: () => ({title: "Connect Claude Code", steps: [
     {title: "Add Citrello", art: A.terminal(["$ claude mcp add --transport http citrello \\", "    " + CONNECTOR, "", "Added HTTP MCP server citrello"]),
-     html: `<p>In a terminal, run:</p>${copyRow("claude mcp add --transport http citrello " + CONNECTOR)}`},
+     html: `<p>Signed in to Claude Code with your Claude account? Once Citrello is connected on claude.ai, Claude Code has it
+            too: skip to the next step to check. Using an API key: in a terminal, run</p>${copyRow("claude mcp add --transport http citrello " + CONNECTOR)}`},
     {title: "Sign in", art: A.terminal(["> /mcp", "", "  citrello · needs sign-in", "  → Authenticate"]),
      html: `<p>In Claude Code, type <b>/mcp</b>, choose <b>citrello</b> and sign in with the same email as here. ${keepOpen}</p>`},
   ]}),
