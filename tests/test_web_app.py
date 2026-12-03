@@ -66,7 +66,7 @@ def test_web_app(browser_name, tmp_path):
 
         # first visit: the web welcome, no desktop-only parts
         expect(page.locator("#welcome")).to_be_visible()
-        expect(page.locator("#welcome")).to_contain_text("stays in this browser")
+        expect(page.locator("#welcome")).to_contain_text("stays only in this browser")  # trying it without an account
         shot(page, "welcome")
         page.click("#wWebStart")
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
@@ -535,7 +535,7 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         open_app(page)
         page.click("#wWebStart")
         expect(page.locator("#tab-home")).to_be_visible(timeout=30000)
-        expect(page.locator(".home-tile")).to_have_count(8)
+        expect(page.locator(".home-tile")).to_have_count(9)
         page.click('.home-tile[data-tour="cites"]')
         tip = page.locator("#tourTip")
         expect(tip.locator("h3")).to_have_text("Choose your paper")
@@ -870,5 +870,44 @@ def test_web_app_installs_as_an_app():
         page.click("#webInstall")
         page.wait_for_function("window.__asked === 1")
         expect(page.locator("#webInstallBox")).to_be_hidden()
+        assert not errors, errors
+        b.close()
+
+
+def test_new_user_paths():
+    """What a new user meets: the welcome screen offers signing in (and trying first), Home has "Check references an AI
+    gave me" (it opens Add several), and "Cite while I write" points to Citrello for Word."""
+    from playwright.sync_api import expect, sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/app/")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        w = page.locator("#welcome")
+        expect(w).to_contain_text("Zotero, Mendeley or EndNote")
+        expect(w).to_contain_text("Word")
+        expect(page.locator("#wEmail")).to_be_visible()  # signing in is offered right away
+        expect(page.locator("#wSend")).to_be_visible()
+        page.click("#wWebStart")  # "Try it first"
+        expect(w).to_be_hidden()
+        tab(page, "home")
+        page.click('.home-tile[data-tour="aicheck"]')
+        expect(page.locator(".tour-tip, #tourTip").first).to_contain_text("Add several", timeout=10000)
+        page.click("#openAdd")
+        expect(page.locator("#addPanel")).to_be_visible()
+        page.keyboard.press("Escape")
+        tab(page, "home")
+        page.click('.home-tile[data-tour="cite"]')
+        word = page.locator('#tourTip a[href="https://citrello.app/word/"]')
+        for _ in range(6):  # through the steps to the one about Word
+            if word.count() and word.first.is_visible():
+                break
+            nxt = page.locator("#ttNext")
+            if not nxt.count() or not nxt.is_visible():
+                break
+            nxt.click()
+        expect(word.first).to_be_visible()
         assert not errors, errors
         b.close()

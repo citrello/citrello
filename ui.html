@@ -371,6 +371,7 @@
       <span><button class="primary" id="tourResumeGo">Carry on</button> <button class="link" id="tourResumeDrop">Forget it</button></span></div>
     <div class="home-sec"><h2 class="home-group">Check a paper</h2>
     <div class="home-tiles">
+      <button class="home-tile" data-tour="aicheck"><b>Check references an AI gave me</b><span class="ht-text">Paste the list ChatGPT or Claude wrote: Citrello finds the ones that don't exist and keeps the real ones.</span><span class="ht-go">Show me how →</span></button>
       <button class="home-tile" data-tour="check"><b>Catch mistakes in my references</b><span class="ht-text">Retracted papers, DOIs that don't exist (often made up by AI), wrong authors or years, the same paper listed twice.</span><span class="ht-go">Show me how →</span></button>
       <button class="home-tile" data-tour="cites"><b>Make sure every citation matches the list</b><span class="ht-text">Citations with no reference behind them, references never cited, gaps in the numbering.</span><span class="ht-go">Show me how →</span></button>
       <button class="home-tile" data-tour="sources"><b>Check my sources say what I wrote</b><span class="ht-text">Claude reads each cited paper and says if it supports your sentence. If not, find a better reference in your library.</span><span class="ht-go">Show me how →</span></button>
@@ -714,14 +715,13 @@
     <div id="wStart">
       <h1 id="wTitle">Welcome to Citrello</h1>
       <div class="web-only">
-        <p class="muted" style="margin:0">Your library stays in this browser: nothing to install, and nothing is sent to Citrello.</p>
+        <p class="muted" style="margin:0">Your references, checked: here in the browser, in Word, and in ChatGPT and Claude. Nothing to install.</p>
         <ul class="perks">
-          <li><b>Paste a DOI, a link or a reference</b> in the search box to add it.</li>
-          <li><b>Check and fix a paper</b> (Word, PDF or LaTeX) under Documents.</li>
-          <li><b>Use it from ChatGPT and Claude:</b> sign in with your email under Settings (free).</li>
-          <li><b>Keep a backup file</b> (Settings → Library), because clearing the browser's data deletes the library.</li>
+          <li><b>Bring your library</b> from Zotero, Mendeley or EndNote, or paste a DOI, a link or a reference.</li>
+          <li><b>Check a paper</b> (Word, PDF or LaTeX): references that don't exist, retracted papers and wrong details, found and fixed.</li>
+          <li><b>Cite in Word</b>, and let <b>ChatGPT and Claude</b> cite only papers you really have.</li>
         </ul>
-        <div class="wrow"><button class="primary" id="wWebStart">Start using Citrello</button></div>
+        <p class="small" style="margin:0 0 4px">Sign in with your email (free, no password) to keep your library safe in the cloud and use it in Word, ChatGPT and Claude.</p>
       </div>
       <div class="desktop-only">
       <p class="muted" style="margin:0">Your library stays on this computer. A free account adds:</p>
@@ -730,10 +730,12 @@
         <li><b>The same account on all your computers.</b></li>
         <li><b>News about new features</b>, if you'd like it.</li>
       </ul>
+      </div>
       <div class="wrow"><input type="email" id="wEmail" placeholder="Your email" autocomplete="email" aria-label="Your email">
         <button class="primary" id="wSend">Email me a code</button></div>
       <label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="wNews"> Email me about new features (a few times a year)</label>
-      </div>
+      <div class="web-only" style="margin-top:12px"><button class="link" id="wWebStart">Try it first, without an account</button>
+        <span class="small muted">(your library then stays only in this browser)</span></div>
     </div>
     <div id="wCode" class="hidden">
       <h1>Check your email</h1>
@@ -744,7 +746,8 @@
     </div>
     <div id="wDone" class="hidden">
       <h1>You're signed in</h1>
-      <p>Next: paste a DOI or a link into the search box to add your first reference, or import your Mendeley or Zotero library. To use ChatGPT or Claude, see <b>Settings → Use Citrello in ChatGPT and Claude</b>.</p>
+      <p>Next: bring your library (<b>Library → Import</b>: Zotero, Mendeley or EndNote) or paste a DOI or a link into the search box.</p>
+      <p class="small">Citrello for Word: <a href="https://citrello.app/word/" target="_blank" rel="noopener">citrello.app/word</a>. ChatGPT and Claude: <b>Settings → Use Citrello in ChatGPT and Claude</b>.</p>
       <div class="wrow"><button class="primary" id="wFinish">Start using Citrello</button></div>
     </div>
     <div id="wMsg"></div>
@@ -1137,7 +1140,8 @@ Object.assign(GUIDES, {
   "imp-zotero": () => ({title: "Import from Zotero", sections: [
     IS_WEB
       ? {art: A.folder("Zotero", ["storage", "styles", "zotero.sqlite", "zotero.sqlite.bak"], "zotero.sqlite"), title: "Zotero on this computer",
-         html: `<p>Choose <b>zotero.sqlite</b> in your Zotero folder: on Windows <code>C:\\Users\\<i>you</i>\\Zotero</code>, on a Mac your home folder → Zotero. In Zotero: <b>Settings → Advanced → Files and Folders → Show Data Directory</b>. It's read in this browser, not uploaded.</p>
+         html: `<p>Close Zotero first, then choose <b>zotero.sqlite</b> in your Zotero folder: on Windows <code>C:\\Users\\<i>you</i>\\Zotero</code>, on a Mac your home folder → Zotero. (In Zotero: <b>Settings → Advanced → Files and Folders → Show Data Directory</b>.) It's read in this browser, not uploaded.</p>
+           <p class="small muted">Can't close Zotero? Choose <b>zotero.sqlite.bak</b> next to it: Zotero's own backup, usually from today.</p>
            <label class="btn primary" for="impZoteroFile">Choose zotero.sqlite…</label><input type="file" id="impZoteroFile" accept=".sqlite,.bak" hidden>`}
       : {art: A.folder("Zotero", ["storage", "styles", "zotero.sqlite"], "zotero.sqlite"), title: "Zotero on this computer",
          html: `<p>One click: Citrello reads Zotero's own library. No account or key, and Zotero can stay open.</p><button class="primary" id="impZoteroLocal">Import my Zotero library</button>`},
@@ -1807,7 +1811,8 @@ const IMPORT_NEXT = ` <span class="imp-next">Next: <button class="link" data-go=
 const zoteroDone = (r) => {
   impNote("ok", `${r.added} added, ${r.skipped} already in your library` +
     (r.collections ? `. Your ${r.collections} Zotero collection${r.collections > 1 ? "s are" : " is"} now in Projects.` : ".") +
-    (r.from_backup ? " (Read from Zotero's latest automatic backup: close Zotero and import again to include today's changes.)" : "") + (r.added ? IMPORT_NEXT : ""));
+    (r.from_backup ? " (Read from Zotero's latest automatic backup: close Zotero and import again to include today's changes.)" : "") + (r.added ? IMPORT_NEXT : "") +
+    (r.added ? `<br><b>Your Zotero PDFs:</b> <button class="link" data-go="zoterofolder">add their text</button>: choose the <b>storage</b> folder inside your Zotero folder (only the text is kept, so Claude and ChatGPT can read your papers).` : ""));
   loadLibrary();
 };
 async function accountImport(path, body = {}) {
@@ -1844,8 +1849,12 @@ $("guide").addEventListener("change", async (e) => {
   if (e.target.id === "impZoteroFile" && f) {  // the web app: Zotero's own file, picked by the person
     impNote("warn", "Reading your Zotero library…");
     try {
-      zoteroDone(await api("/api/web/import-zotero-file", {method: "POST", body: await f.arrayBuffer(),
-        headers: {"X-Project": encodeURIComponent(impProject())}}));
+      let body;
+      try { body = await f.arrayBuffer(); }
+      catch (err) {  // Windows: Zotero keeps its file locked while it runs
+        throw new Error("Zotero is open, so its library file can't be read. Close Zotero and choose zotero.sqlite again, or choose zotero.sqlite.bak next to it (Zotero's own backup).");
+      }
+      zoteroDone(await api("/api/web/import-zotero-file", {method: "POST", body, headers: {"X-Project": encodeURIComponent(impProject())}}));
     } catch (err) { impNote("err", esc(err.message)); }
   }
   if (e.target.type === "file" && !e.target.id.startsWith("ft")) e.target.value = "";
@@ -2667,7 +2676,7 @@ $("updCheck").onclick = async () => {
 function closeWelcome() { show("welcome", false); post("/api/config", {welcome_done: "1"}).catch(() => {}); $("q").focus(); }
 function maybeWelcome() {
   if (status.welcome_done || status.signed_in || wordFetchKeys.length) return;  // arriving from Word: its papers first
-  show("welcome"); setTimeout(() => $(status.web ? "wWebStart" : "wEmail").focus(), 50);
+  show("welcome"); setTimeout(() => $("wEmail").focus(), 50);
 }
 $("wSend").onclick = async () => {
   const email = $("wEmail").value.trim(); if (!email) return $("wEmail").focus();
@@ -2684,6 +2693,7 @@ $("wVerify").onclick = async () => {
   try {
     const a = await post("/api/account/verify", {email: $("wEmail").value.trim(), code: $("wCodeIn").value, newsletter: $("wNews").checked});
     renderSideConn(a); show("wCode", false); show("wDone"); show("wSkip", false);
+    if (window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");  // the cloud copy starts
     post("/api/config", {welcome_done: "1"}).catch(() => {});
   } catch (e) { notice("wMsg", "err", esc(e.message)); }
   $("wVerify").disabled = false;
@@ -2760,10 +2770,21 @@ const TOURS = {
      text: "<p>Its details open on the right.</p>", missing: "<p>Your library is empty: add a paper with the box at the top first.</p>"},
     {el: () => document.querySelector("#detail .copyline"), title: "Copy its marker",
      text: "<p>Paste <code class=\"key\">[@Key]</code> into your Word text where the citation goes (<code class=\"key\">\\cite{Key}</code> in LaTeX). Write the whole paper like this; Claude and ChatGPT use the same markers.</p>"},
-    ...(IS_WEB ? [] : [{tab: "settings", el: "#wordCard", title: "Or cite from inside Word",
-      text: "<p>On Windows, the Citrello tab in Word puts citations in directly and keeps the list up to date.</p>"}]),
+    IS_WEB ? {title: "Or cite from inside Word",
+      text: `<p><b>Citrello for Word</b> does this inside Word, on Windows, Mac and the web: search your library, click <b>Cite</b>,
+             and the reference list keeps itself up to date. Sign in there with the same email as here.</p>
+             <p><a class="btn primary" href="https://citrello.app/word/" target="_blank" rel="noopener">Add Citrello to Word</a></p>`}
+      : {tab: "settings", el: "#wordCard", title: "Or cite from inside Word",
+      text: "<p>On Windows, the Citrello tab in Word puts citations in directly and keeps the list up to date. On a Mac or in Word on the web, use <b>Citrello for Word</b>: citrello.app/word.</p>"},
     {tab: "documents", el: "#chkDrop", title: "Turn the markers into citations",
      text: "<p>When you're ready, drop the Word file here and click <b>Fix and format</b>: every marker becomes a live citation and the reference list is built in your style.</p>"}]},
+  aicheck: {title: "Check references an AI gave me", steps: [
+    {tab: "library", el: "#openAdd", title: "Open “Add several”", click: true,
+     text: "<p>Click <b>Add several</b>.</p>"},
+    {el: "#addText", title: "Paste the references",
+     text: "<p>Paste the references from ChatGPT or Claude, one per line, as they wrote them (or their DOIs). Then click <b>Add</b>.</p>"},
+    {el: "#addResults", title: "What's real, and what isn't",
+     text: "<p>Citrello looks each one up on Crossref. <b>Green</b>: a real paper, added with its correct details. <b>Red</b>: “this reference may not exist”, often an invented one; it's added with that warning so you can check it, then delete it (tick it in the library → Delete).</p><p>Next time, let ChatGPT or Claude cite from your library instead: Home → <b>Write with Claude or ChatGPT from my library</b>.</p>"}]},
   ai: {title: "Write with Claude or ChatGPT from my library", steps: [
     STEP_CONNECT("Citrello lets Claude and ChatGPT search your library, cite from it and write Word files with live citations."),
     {title: "Then just ask", text: `<p>In a new chat, for example:</p>${tourCopy(WRITE_PROMPT)}
@@ -2830,6 +2851,11 @@ document.addEventListener("click", (e) => {  // "next step" links anywhere: go t
     sel.value = v; return goTab("library");
   }
   if (b.dataset.go === "verify") { goTab("library"); return $("verifyBtn").click(); }
+  if (b.dataset.go === "zoterofolder") {  // Zotero's PDFs: the Full texts folder picker, still within this click
+    goTab("papers");
+    const pick = () => $("ftFolder") ? $("ftFolder").click() : setTimeout(pick, 50);
+    return pick();
+  }
   goTab(b.dataset.go);
 });
 
