@@ -108,3 +108,17 @@ def test_bib_link_for_overleaf():
     assert call("GET", "/bib/not-a-real-token.bib")[0] == 404
     assert json.loads(call("DELETE", "/api/biblink", headers=auth)[2])["on"] is False
     assert call("GET", new_path)[0] == 404
+
+
+def test_admin_dashboard():
+    """mcp.citrello.app/admin: a page with no numbers in it; the numbers come from /admin/stats with the admin key."""
+    import json
+    st, h, html = call("GET", "/admin")
+    assert st == 200 and "Citrello dashboard" in html and h["X-Robots-Tag"] == "noindex"
+    assert '"users"' not in html  # nothing private in the page
+    assert call("GET", "/admin/stats", headers={"Authorization": "Bearer wrong"})[0] == 401
+    st, _, raw = call("GET", "/admin/stats", headers={"Authorization": "Bearer testadmin"})
+    s = json.loads(raw)
+    assert st == 200 and s["users"] >= 1
+    assert {"claim_checks_7d", "claim_checks_30d", "library_finds_30d", "credits_spent_30d"} <= set(s["claude_checks"])
+    assert isinstance(s["plans"], list) and isinstance(s["places_30d"], list)

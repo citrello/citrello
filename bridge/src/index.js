@@ -719,6 +719,18 @@ async function adminStats(request, env) {
     newsletter_subscribers: await q("SELECT COUNT(*) AS n FROM users WHERE newsletter = 1"),
     devices: await q("SELECT COUNT(*) AS n FROM devices"),
     users_with_connector: await q("SELECT COUNT(DISTINCT user_id) AS n FROM oauth_tokens WHERE kind = 'refresh' AND expires_at > ?", t),
+    // signed-in places used in the last 30 days: the web app ("Web browser"), Word, the desktop app's computer names
+    places_30d: (await env.DB.prepare(`SELECT CASE WHEN name = 'Web browser' THEN 'Web app' WHEN name LIKE 'Word%' THEN 'Word'
+        ELSE 'Desktop app' END AS place, COUNT(DISTINCT user_id) AS n FROM devices WHERE last_seen > ? GROUP BY place ORDER BY n DESC`).bind(d30).all()).results,
+    plans: (await env.DB.prepare(`SELECT plan, plan_interval AS every, COUNT(*) AS n FROM users
+        WHERE plan IS NOT NULL AND plan_until > ? GROUP BY plan, plan_interval ORDER BY n DESC`).bind(t).all()).results,
+    claude_checks: {
+      claim_checks_7d: await q("SELECT COUNT(*) AS n FROM credit_log WHERE what = 'claim check' AND at > ?", d7),
+      claim_checks_30d: await q("SELECT COUNT(*) AS n FROM credit_log WHERE what = 'claim check' AND at > ?", d30),
+      library_finds_30d: await q("SELECT COUNT(*) AS n FROM credit_log WHERE what = 'library find' AND at > ?", d30),
+      users_checking_30d: await q("SELECT COUNT(DISTINCT user_id) AS n FROM credit_log WHERE delta < 0 AND at > ?", d30),
+      credits_spent_30d: await q("SELECT COALESCE(-SUM(delta), 0) AS n FROM credit_log WHERE delta < 0 AND at > ?", d30),
+    },
     installs: {
       total: await q("SELECT COUNT(*) AS n FROM installs WHERE id != ?", ""),
       active_1d: await q("SELECT COUNT(*) AS n FROM installs WHERE last_seen > ?", t - 86400),
@@ -843,6 +855,7 @@ async function route(request, env, ctx) {
     } catch (e) { if (e instanceof cloud.CloudError) throw new HttpError(e.status, e.code, e.message); throw e; }
   }
 
+  if (path === "/admin" || path === "/admin/") return pages.admin();  // the dashboard; its numbers need the admin key
   if (path === "/admin/stats") return adminStats(request, env);
   if (path === "/admin/broadcast" && m === "POST") return adminBroadcast(request, env);
   if (path === "/admin/subscribers.csv") return adminSubscribers(request, env);

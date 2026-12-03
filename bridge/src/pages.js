@@ -121,3 +121,72 @@ in the app (Settings → Account). Citrello works fully without an account; only
 <p><b>Contact.</b> Questions: open an issue at <a href="https://github.com/citrello/citrello">github.com/citrello/citrello</a>
 or email hello@citrello.app.</p></div>`);
 }
+
+// The admin dashboard (/admin): an empty page that asks for the admin key, keeps it in this tab only (sessionStorage),
+// and shows /admin/stats. No numbers are in the page itself.
+export function admin() {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Citrello dashboard</title><meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{--cobalt:#1d3f8f;--lemon:#f6d646;--leaf:#3e7b4f;--ink:#14213d;--muted:#5b6478;--line:#dfe5f1;--sky:#eef3fb;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#f7f9fd}
+main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}
+h1{color:var(--cobalt);font:700 30px Georgia,serif;margin:0 0 4px}h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:28px 0 10px}
+.muted{color:var(--muted);font-size:14px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card b{display:block;font:700 30px Georgia,serif;color:var(--cobalt)}.card span{color:var(--muted);font-size:14px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+td,th{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left}th{background:var(--sky)}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}input{flex:1;min-width:240px;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;background:var(--cobalt);color:#fff;padding:10px 18px;cursor:pointer}
+button.link{background:none;color:var(--muted);text-decoration:underline;padding:0;font-weight:400}.err{color:var(--bad)}
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+</style></head><body><main>
+<h1>Citrello dashboard</h1><p class="muted" id="when">Private: the numbers need your admin key (BRIDGE_ADMIN_TOKEN).</p>
+<form id="login"><input type="password" id="key" placeholder="Admin key" autocomplete="off" aria-label="Admin key"><button>Show</button></form>
+<p class="err" id="msg"></p>
+<div id="out"></div>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const card = (n, label) => '<div class="card"><b>' + (n == null ? "–" : Number(n).toLocaleString()) + '</b><span>' + esc(label) + '</span></div>';
+  const table = (title, rows, cols) => '<div><h2>' + esc(title) + '</h2><table><tr>' + cols.map((c) => '<th>' + esc(c[1]) + '</th>').join("") + '</tr>' +
+    (rows.length ? rows.map((r) => '<tr>' + cols.map((c) => '<td>' + esc(r[c[0]] == null ? "–" : r[c[0]]) + '</td>').join("") + '</tr>').join("")
+                 : '<tr><td colspan="' + cols.length + '" class="muted">None yet</td></tr>') + '</table></div>';
+  async function show(key) {
+    $("msg").textContent = "";
+    const r = await fetch("/admin/stats", { headers: { Authorization: "Bearer " + key } });
+    if (r.status === 401) { sessionStorage.removeItem("citrelloAdmin"); $("login").style.display = ""; return $("msg").textContent = "That key isn't right."; }
+    if (!r.ok) return $("msg").textContent = "The numbers couldn't be loaded (" + r.status + ").";
+    sessionStorage.setItem("citrelloAdmin", key);
+    $("login").style.display = "none";
+    const s = await r.json(), i = s.installs || {}, c = s.claude_checks || {};
+    $("when").innerHTML = "Updated " + new Date().toLocaleString() + ' · <button class="link" id="again">Refresh</button> · <button class="link" id="out_">Forget the key</button>';
+    $("out").innerHTML =
+      '<h2>Accounts</h2><div class="grid">' + card(s.users, "accounts") + card(s.new_users_7d, "new this week") + card(s.new_users_30d, "new in 30 days") +
+        card(s.active_users_7d, "active this week") + card(s.active_users_30d, "active in 30 days") + card(s.users_with_connector, "connected to Claude or ChatGPT") +
+        card(s.newsletter_subscribers, "want feature emails") + '</div>' +
+      '<h2>Claude checks in Citrello</h2><div class="grid">' + card(c.claim_checks_7d, "claim checks this week") + card(c.claim_checks_30d, "claim checks in 30 days") +
+        card(c.library_finds_30d, "“find another reference” in 30 days") + card(c.users_checking_30d, "people using them (30 days)") + card(c.credits_spent_30d, "credits spent (30 days)") + '</div>' +
+      '<h2>Desktop app (anonymous daily count)</h2><div class="grid">' + card(i.active_1d, "used today") + card(i.active_7d, "used this week") + card(i.active_30d, "used in 30 days") +
+        card(i.new_7d, "new this week") + card(i.returning_30d, "came back (30 days)") + card(i.total, "installs ever") + '</div>' +
+      '<div class="tables">' + table("Paying plans", s.plans || [], [["plan", "Plan"], ["every", "Billed"], ["n", "People"]]) +
+        table("Where signed-in people use it (30 days)", s.places_30d || [], [["place", "Where"], ["n", "People"]]) +
+        table("Desktop app: systems (30 days)", i.by_os_30d || [], [["os", "System"], ["n", "Computers"]]) +
+        table("Desktop app: versions (30 days)", i.by_version_30d || [], [["version", "Version"], ["n", "Computers"]]) + '</div>';
+    $("again").onclick = () => show(key);
+    $("out_").onclick = () => { sessionStorage.removeItem("citrelloAdmin"); location.reload(); };
+  }
+  $("login").onsubmit = (e) => { e.preventDefault(); const k = $("key").value.trim(); if (k) show(k).catch(() => $("msg").textContent = "The numbers couldn't be loaded."); };
+  const saved = sessionStorage.getItem("citrelloAdmin");
+  if (saved) show(saved).catch(() => {});
+})();
+</script></main></body></html>`;
+  return new Response(html, { headers: {
+    "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex",
+    "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'",
+  } });
+}
