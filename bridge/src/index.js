@@ -16,6 +16,7 @@ import * as ai from "./ai.js";
 import * as billing from "./billing.js";
 import * as credits from "./credits.js";
 import * as cloud from "./cloud.js";
+import * as biblink from "./biblink.js";
 
 export { Relay };
 
@@ -312,6 +313,7 @@ async function apiDeleteAccount(request, env) {
   ]);
   await relayCall(env, d.user_id, "/disconnect", {});
   await cloud.remove(env, d.user_id);  // the cloud copy of the library goes with the account
+  if (env.CLOUD) await biblink.disable(env, d.user_id);  // and the .bib link
   return json({ ok: true });
 }
 
@@ -648,6 +650,16 @@ async function aiCall(request, env, fn) {
 }
 
 // The cloud copy of a web-app library (src/cloud.js): signed-in accounts only
+async function bibLinkCall(request, env, fn) {
+  const d = await deviceFromRequest(env, request);
+  try {
+    return json(await fn(d));
+  } catch (e) {
+    if (e instanceof biblink.BibLinkError) throw new HttpError(e.status, e.code, e.message);
+    throw e;
+  }
+}
+
 async function cloudCall(request, env, fn) {
   const d = await deviceFromRequest(env, request);
   try {
@@ -815,6 +827,13 @@ async function route(request, env, ctx) {
   if (path === "/api/cloud" && m === "GET") return cloudCall(request, env, async (d) =>
     ({ ...(await cloud.info(env, d.user_id)), ...(isReviewer(env, d.email) ? { reviewer: true } : {}) }));
   if (path === "/api/cloud" && m === "PUT") return cloudCall(request, env, (d) => cloud.save(env, d.user_id, request));
+  // the private .bib link for Overleaf (src/biblink.js)
+  if (path === "/api/biblink" && m === "GET") return bibLinkCall(request, env, (d) => biblink.info(env, d.user_id));
+  if (path === "/api/biblink" && m === "POST") return bibLinkCall(request, env, (d) => biblink.enable(env, d.user_id));
+  if (path === "/api/biblink" && m === "DELETE") return bibLinkCall(request, env, (d) => biblink.disable(env, d.user_id));
+  if (path === "/api/biblink/reset" && m === "POST") return bibLinkCall(request, env, (d) => biblink.reset(env, d.user_id));
+  if (path === "/api/biblink/bib" && m === "PUT") return bibLinkCall(request, env, (d) => biblink.save(env, d.user_id, request));
+  { const bm = path.match(/^\/bib\/([A-Za-z0-9_-]+)\.bib$/); if (bm && (m === "GET" || m === "HEAD")) return biblink.serve(env, bm[1]); }
   if (path === "/api/cloud" && m === "DELETE") return cloudCall(request, env, async (d) => { await cloud.remove(env, d.user_id); return { ok: true }; });
   if (path === "/api/cloud/data" && m === "GET") {
     const d = await deviceFromRequest(env, request);

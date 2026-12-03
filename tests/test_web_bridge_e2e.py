@@ -429,3 +429,64 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         assert cloud_items(page, first)["items"] == 2  # the first account's library is safe in its cloud copy
         assert not errors, errors
         b.close()
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
+def test_bib_link_in_the_web_app(browser_name, tmp_path):
+    """Settings → "A .bib link for Overleaf": the link serves the library's .bib (Citrello's keys), and it follows the
+    library when references are added."""
+    import http.client
+    from playwright.sync_api import expect, sync_playwright
+    email = f"biblink-{browser_name}-{int(time.time())}@example.com"
+    bib = tmp_path / "two.bib"
+    bib.write_text("@article{topham2017, title={Sustainable decommissioning of an offshore wind farm}, author={Topham, Eva}, year={2017}}\n",
+                   encoding="utf-8")
+
+    def fetch(url):
+        u = urllib.parse.urlsplit(url)
+        c = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=30)
+        c.request("GET", u.path)
+        r = c.getresponse()
+        return r.status, r.read().decode()
+
+    errors = []
+    with sync_playwright() as pw:
+        b = getattr(pw, browser_name).launch()
+        page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
+        page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        page.click("#wWebStart")
+        page.click('.side button.navb[data-tab="library"]')
+        page.click("#openImport")
+        page.click('[data-guide="imp-file"]')
+        page.set_input_files("#importFile", str(bib))
+        expect(page.locator("#gResult")).to_contain_text("1 added", timeout=60000)
+        page.keyboard.press("Escape")
+        page.click('.side button.navb[data-tab="settings"]')
+        page.fill("#acctEmail", email)
+        page.click("#acctSend")
+        expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
+        page.fill("#acctCode", B.bc.start_sign_in(email)["dev_code"])
+        page.click("#acctVerify")
+        expect(page.locator("#acctSignOut")).to_be_visible(timeout=30000)
+        page.click("#bibLinkOn")
+        expect(page.locator("#bibLinkUrl")).to_contain_text("/bib/", timeout=30000)
+        expect(page.locator("#bibLinkState")).to_contain_text("1 references", timeout=30000)
+        url = page.locator("#bibLinkUrl").text_content()
+        st, text = fetch(url)
+        assert st == 200 and "{topham2017," in text.lower()  # the key from the imported .bib, kept
+        # a new reference: the cloud copy saves, and the .bib link follows
+        page.click('.side button.navb[data-tab="library"]')
+        page.click("#openAdd")
+        page.fill("#addText", "Burton, T., Jenkins, N., Sharpe, D., Bossanyi, E. (2011). Wind Energy Handbook. Wiley.")
+        page.click("#addGo")
+        expect(page.locator("#addResults")).to_contain_text("Added", timeout=60000)
+        for _ in range(40):
+            if "Burton" in fetch(url)[1]:
+                break
+            time.sleep(1)
+        assert "Burton" in fetch(url)[1]
+        assert not errors, errors
+        b.close()

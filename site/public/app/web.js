@@ -252,7 +252,7 @@
           : "Your library is kept in this browser only. Save a backup file in case the browser's data is cleared.";
     }
     const settings = document.getElementById("tab-settings");
-    if (settings && !settings.classList.contains("hidden")) cloudInfo(s).catch(() => {});  // only when it's on screen
+    if (settings && !settings.classList.contains("hidden")) { cloudInfo(s).catch(() => {}); bibLinkInfo().catch(() => {}); }  // only when it's on screen
   }
 
   // ---------- the cloud copy: signed in, the library (with the papers' text) is saved to Citrello's server ----------
@@ -360,7 +360,69 @@
     if (!r.ok) throw new Error(d.error_description || "The cloud copy couldn't be saved.");
     await fetch("/api/web/cloud-saved", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ stamp: b.headers.get("X-Stamp") }) });
+    bibLinkPush(sess).catch(() => {});  // the .bib link for Overleaf follows the library
   }
+  // ---------- the .bib link for Overleaf (bridge: src/biblink.js) ----------
+  let bibLinkOn = null;  // null: not asked yet
+  async function bibLinkPush(sess, force) {
+    if (bibLinkOn === null) bibLinkOn = !!(await (await cloudCall(sess, "GET", "/api/biblink")).json().catch(() => ({}))).on;
+    if (!bibLinkOn && !force) return;
+    const bib = await (await fetch("/api/library/export?fmt=bib&project=*")).text();
+    const r = await cloudCall(sess, "PUT", "/api/biblink/bib", { body: bib, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    return r.json().catch(() => ({}));
+  }
+  function bibLinkSay(text, kind) {
+    const el = document.getElementById("bibLinkMsg");
+    if (el) { el.className = "notice " + (kind || "ok"); el.textContent = text; el.classList.toggle("hidden", !text); }
+  }
+  function bibLinkShow(info) {
+    const on = !!(info && info.on);
+    bibLinkOn = on;
+    const off = document.getElementById("bibLinkOff"), box = document.getElementById("bibLinkOnBox");
+    if (!off || !box) return;
+    off.classList.toggle("hidden", on); box.classList.toggle("hidden", !on);
+    if (on) {
+      document.getElementById("bibLinkUrl").textContent = info.url;
+      document.getElementById("bibLinkState").textContent = info.saved_at
+        ? `${info.entries} references, updated ${new Date(info.saved_at * 1000).toLocaleString()}.` : "";
+    }
+  }
+  async function bibLinkInfo() {
+    if (!document.getElementById("bibLinkBox")) return;
+    const sess = await cloudSession();
+    if (!sess) { bibLinkShow(null); return; }
+    bibLinkShow(await (await cloudCall(sess, "GET", "/api/biblink")).json().catch(() => ({})));
+  }
+  async function bibLinkAction(method, path) {
+    bibLinkSay("");
+    const sess = await cloudSession();
+    if (!sess) return bibLinkSay("Sign in first (Settings → Account): the link comes from your account.", "warn");
+    try {
+      const r = await cloudCall(sess, method, path);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error_description || "That didn't work. Try again.");
+      bibLinkShow(d);
+      if (d.on) bibLinkShow(await bibLinkPush(sess, true));  // the .bib is there straight away
+    } catch (e) { bibLinkSay(e.message, "err"); }
+  }
+  document.addEventListener("click", async (e) => {
+    const id = e.target && e.target.id;
+    if (id === "bibLinkOn") return bibLinkAction("POST", "/api/biblink");
+    if (id === "bibLinkReset") {
+      if (confirm("Make a new link? The old one stops working, so Overleaf needs the new one.")) return bibLinkAction("POST", "/api/biblink/reset");
+      return;
+    }
+    if (id === "bibLinkStop") {
+      if (confirm("Turn off the .bib link? Overleaf can't refresh from it any more (its last copy stays in your project).")) return bibLinkAction("DELETE", "/api/biblink");
+      return;
+    }
+    const c = e.target.closest && e.target.closest("[data-copy-el]");
+    if (c) {
+      const t = document.getElementById(c.dataset.copyEl).textContent;
+      await navigator.clipboard.writeText(t).catch(() => {});
+      c.textContent = "Copied ✓"; setTimeout(() => { c.textContent = "Copy"; }, 2000);
+    }
+  });
   async function cloudInfo(st) {  // Settings: what's saved, and turning it off
     const el = document.getElementById("webCloudInfo");
     if (!el) return;

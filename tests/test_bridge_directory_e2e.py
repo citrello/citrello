@@ -76,3 +76,35 @@ def test_reviewer_never_runs_out_of_credits():
     code = json.loads(call("POST", "/api/auth/start", {"email": email})[2])["dev_code"]
     t2 = json.loads(call("POST", "/api/auth/verify", {"email": email, "code": code})[2])["token"]
     assert json.loads(call("GET", "/api/ai/quota", headers={"Authorization": "Bearer " + t2})[2])["credits"] == 100
+
+
+def test_bib_link_for_overleaf():
+    """The private .bib link: made from the account, filled by the web app, read by Overleaf without signing in; a new
+    link stops the old one, and turning it off removes it."""
+    import json
+    import time
+    email = f"bib{time.time_ns()}@example.com"
+    code = json.loads(call("POST", "/api/auth/start", {"email": email})[2])["dev_code"]
+    token = json.loads(call("POST", "/api/auth/verify", {"email": email, "code": code})[2])["token"]
+    auth = {"Authorization": "Bearer " + token}
+    assert json.loads(call("GET", "/api/biblink", headers=auth)[2])["on"] is False
+    st, _, raw = call("PUT", "/api/biblink/bib", "x", headers=auth)
+    assert st == 400  # not turned on yet
+    info = json.loads(call("POST", "/api/biblink", headers=auth)[2])
+    assert info["on"] and info["url"].endswith(".bib")
+    path = urllib.parse.urlsplit(info["url"]).path
+    bib = "@article{Topham2017,\n  title = {Sustainable decommissioning},\n}\n@book{Burton2011,\n  title = {Wind energy handbook},\n}\n"
+    import http.client
+    c = http.client.HTTPConnection(e2e.U.hostname, e2e.U.port or 80, timeout=30)
+    c.request("PUT", "/api/biblink/bib", bib.encode(), {**auth, "Content-Type": "text/plain; charset=utf-8"})
+    r = c.getresponse()
+    saved = json.loads(r.read())
+    assert r.status == 200 and saved["entries"] == 2
+    st, h, body = call("GET", path)  # Overleaf: no sign-in
+    assert st == 200 and body == bib and h["Content-Type"].startswith("text/plain") and h["Cache-Control"] == "no-store"
+    new = json.loads(call("POST", "/api/biblink/reset", headers=auth)[2])
+    new_path = urllib.parse.urlsplit(new["url"]).path
+    assert new_path != path and call("GET", path)[0] == 404 and call("GET", new_path)[2] == bib
+    assert call("GET", "/bib/not-a-real-token.bib")[0] == 404
+    assert json.loads(call("DELETE", "/api/biblink", headers=auth)[2])["on"] is False
+    assert call("GET", new_path)[0] == 404

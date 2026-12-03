@@ -680,6 +680,19 @@
         <p class="small muted">A backup is one file with every reference, project and key. It also opens in Citrello for desktop (put it in the Citrello folder as library.json).</p>
         <div id="webRestoreMsg"></div>
         </div>
+        <div class="web-only" id="bibLinkBox">
+          <h3 style="margin:16px 0 4px">A .bib link for Overleaf</h3>
+          <p class="small muted" style="margin:0 0 8px">Overleaf reads your library's .bib from a private link and updates it with one click, so you never upload it again.</p>
+          <div id="bibLinkOff"><button id="bibLinkOn">Make my .bib link</button></div>
+          <div id="bibLinkOnBox" class="hidden">
+            <div class="g-copy"><code id="bibLinkUrl"></code><button data-copy-el="bibLinkUrl">Copy</button></div>
+            <p class="small" style="margin:6px 0">In Overleaf: <b>New file → From external URL</b>, paste the link, name it <code>references.bib</code>. After changes here, click <b>Refresh</b> on that file in Overleaf.</p>
+            <p class="small muted" style="margin:0" id="bibLinkState"></p>
+            <p class="small muted" style="margin:4px 0">Anyone with the link can read your reference list.
+              <button class="link" id="bibLinkReset">Make a new link</button> (the old one stops working) · <button class="link" id="bibLinkStop">Turn it off</button></p>
+          </div>
+          <div class="notice hidden" id="bibLinkMsg"></div>
+        </div>
         <div class="web-only hidden" id="webInstallBox">
           <h3 style="margin:16px 0 4px">Citrello as an app</h3>
           <p class="small muted" style="margin:0 0 8px">Its own window and icon on your computer, like any app, with nothing to download. It's this same Citrello: your library stays the same.</p>
@@ -2804,7 +2817,7 @@ const TOURS = {
     {el: "#texResult", title: "What Citrello found",
      text: "<p>Citations with no .bib entry, entries never cited, duplicates and problems with each reference. Further down: the arXiv-ready .zip, with the .bbl made and comments removed.</p>"},
     IS_WEB ? {tab: "library", el: "#openExport", title: "A .bib for Overleaf",
-      text: "<p><b>Export → BibTeX</b> gives you a .bib with the same keys every time. Upload it to Overleaf.</p>"}
+      text: "<p><b>Export → BibTeX</b> gives you a .bib with the same keys every time. Better: <b>Settings → A .bib link for Overleaf</b> keeps Overleaf's copy up to date by itself.</p>"}
       : {el: "#latexCard", title: "Keep a .bib up to date",
          text: "<p>Choose a folder and Citrello rewrites the .bib whenever your references change, with the same keys as always. Works with Overleaf through Dropbox or Git.</p>"}]},
 };
