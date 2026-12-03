@@ -138,7 +138,7 @@
     search();
     checkDocument().catch((e) => docSay(e.message, "err"));
     if (!demo) loadQuota();
-    else $("quotaLine").innerHTML = 'Sign in for 100 free credits (about 33 claim checks) · <button class="link" id="quotaSignIn">Sign in</button>';
+    else $("quotaLine").innerHTML = 'Sign in for 100 free credits · <button class="link" id="quotaSignIn">Sign in</button>';
     if ($("quotaSignIn")) $("quotaSignIn").onclick = signInFromDemo;
     if (!demo && !pulling) pulling = setInterval(() => pullLibrary(true), 5 * 60 * 1000);  // new references arrive by themselves
   }

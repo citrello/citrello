@@ -7,6 +7,7 @@ Run the bridge (see bridge/README.md) and serve the site, then:
 """
 import json
 import os
+import sys
 import re
 import time
 import urllib.parse
@@ -488,5 +489,52 @@ def test_bib_link_in_the_web_app(browser_name, tmp_path):
                 break
             time.sleep(1)
         assert "Burton" in fetch(url)[1]
+        assert not errors, errors
+        b.close()
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
+def test_fix_a_paper_signed_in(browser_name, tmp_path):
+    """Documents → Fix and format asks to sign in; signed in, it fixes the paper (Zotero citations become live ones,
+    duplicates merged) and the fixed Word file downloads."""
+    import zipfile
+    import docx
+    from playwright.sync_api import expect, sync_playwright
+    sys.path.insert(0, os.path.dirname(__file__))
+    import test_doccheck as T
+    email = f"fix-{browser_name}-{int(time.time())}@example.com"
+    d = docx.Document()
+    p = d.add_paragraph("Decommissioning is costly ")
+    T.add_field(p, T.csl_field([T.TOPHAM], zotero=True))
+    p = d.add_paragraph("and reviewed ")
+    T.add_field(p, T.csl_field([T.VETTERS, dict(T.TOPHAM, id="t2")], zotero=True))
+    paper = str(tmp_path / "paper.docx")
+    d.save(paper)
+    errors = []
+    with sync_playwright() as pw:
+        b = getattr(pw, browser_name).launch()
+        page = b.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True).new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        page.click("#wWebStart")
+        page.click('.side button.navb[data-tab="documents"]')
+        page.set_input_files("#chkFile", paper)
+        res = page.locator("#chkResult")
+        expect(res).to_contain_text("listed more than once", timeout=LOAD)
+        page.select_option("#chkStyle", "ieee")
+        page.click("#chkFix")
+        expect(page.locator("#signinDlg")).to_be_visible()
+        page.fill("#siEmail", email)
+        page.click("#siSend")
+        expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
+        page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
+        page.click("#siVerify")  # signed in: the fix carries on by itself
+        expect(res).to_contain_text("Duplicates merged", timeout=LOAD)
+        with page.expect_download() as dl:
+            page.click("#chkResult a.btn.primary")
+        with zipfile.ZipFile(dl.value.path()) as z:
+            xml = z.read("word/document.xml").decode("utf-8")
+        assert "ZOTERO_ITEM" not in xml and "ADDIN CSL_CITATION" in xml and "CSL_BIBLIOGRAPHY" in xml
         assert not errors, errors
         b.close()

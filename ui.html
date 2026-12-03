@@ -150,6 +150,16 @@
   .home-tile b { font: 400 16.5px/1.25 var(--serif); color: var(--ink); }
   .home-tile .ht-text { color: var(--muted); font-size: 13px; line-height: 1.4; flex: 1; }
   .home-tile .ht-go { color: var(--grp-ink); font-weight: 700; font-size: 12.5px; margin-top: 2px; }
+  .home-tiles.big { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  .home-tiles.big .home-tile { padding: 20px 20px 16px; min-height: 150px; }
+  .home-tiles.big .home-tile b { font-size: 22px; }
+  .home-tiles.big .home-tile .ht-text { font-size: 14.5px; }
+  .home-tile.g2 { --grp: var(--leaf); --grp-soft: var(--ok-soft); --grp-ink: var(--ok); }
+  .home-tile.g3 { --grp: var(--cobalt); --grp-soft: var(--sky); --grp-ink: var(--cobalt); }
+  .home-more { --grp: var(--line); --grp-soft: var(--card); --grp-ink: var(--cobalt); margin-top: 18px; }
+  .home-tiles.mini { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .home-tiles.mini .home-tile { padding: 10px 12px; }
+  .home-tiles.mini .home-tile b { font-size: 15px; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home-sec { --grp-ink: var(--lemon); } :root:not([data-theme="light"]) .home-sec.g2 { --grp-ink: var(--ok); } :root:not([data-theme="light"]) .home-sec.g3 { --grp-ink: var(--accent); } }
   .tour-resume { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--lemon-soft);
                  border-radius: 14px; padding: 12px 16px; margin: 12px 0 0; max-width: 1100px; }
@@ -365,27 +375,25 @@
   <!-- ================= HOME ================= -->
   <section id="tab-home" class="home hidden">
     <div class="page-head home-head"><div><h1>What would you like to do?</h1>
-      <p id="homeLead">Pick one: Citrello shows you each click, on the real screen.</p></div>
+      <p id="homeLead">Pick one: Citrello shows you each click.</p></div>
       <label class="small home-guides"><input type="checkbox" id="guidesOn" checked> Show step-by-step guides</label></div>
     <div class="tour-resume hidden" id="tourResume"><span id="tourResumeText"></span>
       <span><button class="primary" id="tourResumeGo">Carry on</button> <button class="link" id="tourResumeDrop">Forget it</button></span></div>
-    <div class="home-sec"><h2 class="home-group">Check a paper</h2>
-    <div class="home-tiles">
-      <button class="home-tile" data-tour="aicheck"><b>Check references an AI gave me</b><span class="ht-text">Paste the list ChatGPT or Claude wrote: Citrello finds the ones that don't exist and keeps the real ones.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="check"><b>Catch mistakes in my references</b><span class="ht-text">Retracted papers, DOIs that don't exist (often made up by AI), wrong authors or years, the same paper listed twice.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="cites"><b>Make sure every citation matches the list</b><span class="ht-text">Citations with no reference behind them, references never cited, gaps in the numbering.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="sources"><b>Check my sources say what I wrote</b><span class="ht-text">Claude reads each cited paper and says if it supports your sentence. If not, find a better reference in your library.</span><span class="ht-go">Show me how →</span></button>
+    <div class="home-sec home-main">
+    <div class="home-tiles big">
+      <button class="home-tile" data-tour="sources"><b>Check my claims</b><span class="ht-text">Claude reads each paper you cite and shows the sentence that backs what you wrote.</span><span class="ht-go">Show me how →</span></button>
+      <button class="home-tile" data-tour="check"><b>Check a paper</b><span class="ht-text">References that don't exist, retracted papers, wrong details: found and fixed.</span><span class="ht-go">Show me how →</span></button>
+      <button class="home-tile g2" data-tour="ai"><b>Write with Claude or ChatGPT</b><span class="ht-text">They cite only papers in your library.</span><span class="ht-go">Show me how →</span></button>
+      <button class="home-tile g3" data-tour="library"><b>Bring my library</b><span class="ht-text">From Zotero, Mendeley or EndNote, checked online.</span><span class="ht-go">Show me how →</span></button>
     </div>
-    </div><div class="home-sec g2"><h2 class="home-group">Write</h2>
-    <div class="home-tiles">
-      <button class="home-tile" data-tour="fix"><b>Turn typed references into live citations</b><span class="ht-text">Any Word file becomes live citations and a correct reference list, in any of 10,000 styles.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="cite"><b>Cite while I write</b><span class="ht-text">Find a paper, put its marker in your text, and Citrello builds the reference list.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="ai"><b>Write with Claude or ChatGPT from my library</b><span class="ht-text">They cite only papers you really have, so no reference is made up.</span><span class="ht-go">Show me how →</span></button>
     </div>
-    </div><div class="home-sec g3"><h2 class="home-group">My library</h2>
-    <div class="home-tiles">
-      <button class="home-tile" data-tour="library"><b>Tidy up my library</b><span class="ht-text">Bring it from Zotero, Mendeley or EndNote, check every reference online, and add the papers' text.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="latex"><b>Get my LaTeX paper ready</b><span class="ht-text">Check the citations against the .bib, keep a .bib for Overleaf, and make an arXiv-ready .zip.</span><span class="ht-go">Show me how →</span></button>
+    <div class="home-sec home-more"><h2 class="home-group">More</h2>
+    <div class="home-tiles mini">
+      <button class="home-tile" data-tour="aicheck"><b>Check references an AI gave me</b><span class="ht-go">Show me how →</span></button>
+      <button class="home-tile" data-tour="cites"><b>Citations match the list</b><span class="ht-go">Show me how →</span></button>
+      <button class="home-tile" data-tour="fix"><b>Typed references → live citations</b><span class="ht-go">Show me how →</span></button>
+      <button class="home-tile" data-tour="cite"><b>Cite in Word</b><span class="ht-go">Show me how →</span></button>
+      <button class="home-tile" data-tour="latex"><b>LaTeX and Overleaf</b><span class="ht-go">Show me how →</span></button>
     </div>
     </div>
     <p class="small muted" style="margin-top:16px">Know your way around? Go straight to your <button class="link" data-go="library">library</button>.</p>
@@ -470,7 +478,9 @@
         <button class="link" id="selClear">Clear</button>
       </div>
       <div class="reflist" id="libRows"></div>
-      <p class="muted small" id="libEmpty" style="display:none">Your library is empty. Paste a DOI or a link in the box above, import your Mendeley or Zotero library, or convert a document (Documents).</p>
+      <div class="muted small" id="libEmpty" style="display:none">Your library is empty. Paste a DOI or a link in the box above, or bring your library.
+        <div class="row" style="margin-top:8px"><button class="primary" data-empty-import>Import from Zotero, Mendeley or EndNote</button>
+          <button id="trySamples" class="web-only">Try it with six sample papers</button></div></div>
       <p class="muted small" id="libNoMatch" style="display:none">Nothing in your library matches. To add it, paste its DOI, a link, or the full reference.</p>
       <p class="small muted" style="margin-top:10px">Tick references to add them to a project, move them or delete them. Shift-click ticks a range.</p>
     </div>
@@ -1242,7 +1252,7 @@ $("guide").addEventListener("keydown", (e) => {
 let siThen = null;
 function openSignIn(then, lead) {
   siThen = then || null;
-  $("siLead").textContent = lead || "Claude checks your citations through your free Citrello account: 100 free credits to start (about 33 citations).";
+  $("siLead").textContent = lead || "Claude checks your citations through your free Citrello account: 100 free credits to start.";
   show("siStep1"); show("siStep2", false); $("siMsg").innerHTML = "";
   $("signinDlg").showModal(); setTimeout(() => $("siEmail").focus(), 30);
 }
@@ -1815,21 +1825,29 @@ async function importFile(f) {
   try {
     const r = await api("/api/library/import", {method: "POST", body: await f.arrayBuffer(),
       headers: {"X-Filename": encodeURIComponent(f.name), "X-Project": encodeURIComponent(impProject())}});
-    impNote("ok", `${r.added} added, ${r.skipped} skipped (already in the library or incomplete).` + (r.added ? IMPORT_NEXT : "")); loadLibrary();
+    impNote("ok", `${r.added} added, ${r.skipped} skipped (already in the library or incomplete).` + (r.added ? IMPORT_NEXT : "")); r.added ? autoVerify() : loadLibrary();
   } catch (e) { impNote("err", esc(e.message)); }
 }
-const IMPORT_NEXT = ` <span class="imp-next">Next: <button class="link" data-go="verify">check them online</button> ·
+const IMPORT_NEXT = ` <span class="imp-next">Citrello is checking them online now (progress in your Library) ·
   <button class="link" data-go="papers">get the papers' full texts</button></span>`;
+// after an import: the new references are checked online straight away (the same job as "Verify online")
+async function autoVerify() {
+  await loadLibrary();
+  if (!$("verifyBtn").disabled && lib.items.some((i) => i.reliability !== "verified")) {
+    $("projectFilter").value = ""; $("q").value = "";
+    $("verifyBtn").click();
+  }
+}
 const zoteroDone = (r) => {
   impNote("ok", `${r.added} added, ${r.skipped} already in your library` +
     (r.collections ? `. Your ${r.collections} Zotero collection${r.collections > 1 ? "s are" : " is"} now in Projects.` : ".") +
     (r.from_backup ? " (Read from Zotero's latest automatic backup: close Zotero and import again to include today's changes.)" : "") + (r.added ? IMPORT_NEXT : "") +
     (r.added ? `<br><b>Your Zotero PDFs:</b> <button class="link" data-go="zoterofolder">add their text</button>: choose the <b>storage</b> folder inside your Zotero folder (only the text is kept, so Claude and ChatGPT can read your papers).` : ""));
-  loadLibrary();
+  r.added ? autoVerify() : loadLibrary();
 };
 async function accountImport(path, body = {}) {
   impNote("warn", "Importing… (large libraries take a while)");
-  try { const r = await post(path, {project: impProject(), ...body}); impNote("ok", `${r.added} added, ${r.skipped} already in your library.` + (r.added ? IMPORT_NEXT : "")); loadLibrary(); }
+  try { const r = await post(path, {project: impProject(), ...body}); impNote("ok", `${r.added} added, ${r.skipped} already in your library.` + (r.added ? IMPORT_NEXT : "")); r.added ? autoVerify() : loadLibrary(); }
   catch (e) { impNote("err", esc(e.message)); }
 }
 const IMPORT_ACTIONS = {
@@ -1846,8 +1864,8 @@ const IMPORT_ACTIONS = {
       const token = await window.citrelloWeb.mendeleyToken();
       impNote("warn", "Importing your Mendeley library…");
       const r = await post("/api/web/import-mendeley", {token, project: impProject()});
-      impNote("ok", `${r.added} added from Mendeley, ${r.skipped} already in your library.`);
-      loadLibrary();
+      impNote("ok", `${r.added} added from Mendeley, ${r.skipped} already in your library.` + (r.added ? IMPORT_NEXT : ""));
+      r.added ? autoVerify() : loadLibrary();
     } catch (e) { impNote("err", esc(e.message)); }
   },
 };
@@ -2344,7 +2362,7 @@ function aiLine(s) {
   const a = s.ai || {}, q = a.quota;
   const locked = s.sentences.reduce((n, x) => n + x.papers.filter((p) => p.status === "locked").length, 0);
   if (a.state === "busy") return `<p class="small muted">Claude is reading the papers: ${a.done} of ${a.total} sentences…</p>`;
-  if (a.state === "signin") return `<div class="notice src-act"><span><b>Let Claude check your citations.</b> It reads each cited paper's text and tells you whether it really says what you wrote. 100 free credits to start (about 33 citations).</span>
+  if (a.state === "signin") return `<div class="notice src-act"><span><b>Let Claude check your citations.</b> It reads each cited paper's text and tells you whether it really says what you wrote. 100 free credits to start.</span>
       <button class="primary" data-signin="1">Sign in to check</button></div>`;
   if (a.state === "consent") return `<div class="notice src-act"><span><b>Ask Claude about your citations?</b> Citrello sends each cited sentence and a few short passages of the paper (not your whole document, not the PDFs) to Claude through Citrello's server. Nothing is kept there.</span>
       <button class="primary" id="srcAiGo">Yes, check with Claude</button></div>`;
@@ -2720,6 +2738,23 @@ $("wCodeIn").onkeydown = (e) => { if (e.key === "Enter") $("wVerify").click(); }
 $("wBack").onclick = () => { show("wCode", false); show("wStart"); $("wMsg").innerHTML = ""; };
 $("wSkip").onclick = closeWelcome;
 $("wWebStart").onclick = closeWelcome;
+document.addEventListener("click", async (e) => {  // the empty library: import, or six sample papers to try things with
+  if (e.target.closest("[data-empty-import]")) return $("openImport").click();
+  if (e.target.id !== "trySamples") return;
+  e.target.disabled = true;
+  try {
+    const r = await fetch(IS_WEB ? "/word/samples.json" : "https://citrello.app/word/samples.json");
+    await api("/api/library/import", {method: "POST", body: await r.arrayBuffer(),
+      headers: {"X-Filename": "samples.json", "X-Project": encodeURIComponent("Sample papers")}});
+    const texts = await fetch(IS_WEB ? "/word/samples-text.json" : "https://citrello.app/word/samples-text.json").then((x) => x.ok ? x.json() : {}).catch(() => ({}));
+    for (const [key, t] of Object.entries(texts)) {
+      if (!key.startsWith("_") && t.text) await api("/api/clip/fulltext", {method: "POST", body: JSON.stringify({text: t.text}),
+        headers: {"Content-Type": "application/json", "X-Key": key}}).catch(() => {});
+    }
+    await loadLibrary();
+    toast("Six sample papers are in the project “Sample papers”: delete it when you're done");
+  } catch (err) { toast("The sample papers couldn't be loaded: " + err.message); e.target.disabled = false; }
+});
 $("wFinish").onclick = closeWelcome;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("welcome").classList.contains("hidden")) closeWelcome(); });
 
@@ -2843,7 +2878,7 @@ const store = {
 const guidesOn = () => store.get("citrelloGuides", true);
 function renderTiles() {  // regular users: the tiles go straight to the right screen, no bubbles
   $("guidesOn").checked = guidesOn();
-  $("homeLead").textContent = guidesOn() ? "Pick one: Citrello shows you each click, on the real screen." : "Pick one to go straight there.";
+  $("homeLead").textContent = guidesOn() ? "Pick one: Citrello shows you each click." : "Pick one to go straight there.";
   const done = store.get("citrelloToursDone", []);
   document.querySelectorAll(".home-tile[data-tour]").forEach((b) => {
     b.querySelector(".ht-go").textContent = !guidesOn() ? "Go there →" : done.includes(b.dataset.tour) ? "Show me again →" : "Show me how →";

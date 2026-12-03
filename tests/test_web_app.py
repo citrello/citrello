@@ -148,14 +148,10 @@ def test_web_app(browser_name, tmp_path):
         expect(res).to_contain_text("listed more than once", timeout=LOAD)
         expect(res).to_contain_text("Zotero")
         page.select_option("#chkStyle", "ieee")
-        page.click("#chkFix")
-        expect(res).to_contain_text("Duplicates merged", timeout=LOAD)
-        with page.expect_download() as dl:
-            page.click("#chkResult a.btn.primary")
-        with zipfile.ZipFile(dl.value.path()) as z:
-            xml = z.read("word/document.xml").decode("utf-8")
-        assert "ZOTERO_ITEM" not in xml and "ADDIN CSL_CITATION" in xml and "CSL_BIBLIOGRAPHY" in xml
-        shot(page, "document-fixed")
+        page.click("#chkFix")  # fixing needs a free account (fixed for real in test_web_bridge_e2e, signed in)
+        expect(page.locator("#signinDlg")).to_be_visible()
+        expect(page.locator("#siLead")).to_contain_text("fix your paper")
+        page.click("#siClose")
 
         # a second tab can't open it at the same time (both would overwrite each other's library)
         other = ctx.new_page()

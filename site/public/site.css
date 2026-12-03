@@ -145,3 +145,12 @@ footer{background:var(--cobalt);color:#fff}
 .where-card h3{font-size:26px;color:var(--cobalt);margin-bottom:6px}.where-card p{margin:0;color:var(--muted)}
 .chat-file.verdict span{display:block;font-style:italic;color:var(--ink);margin-top:2px}
 @media (max-width:900px){.where-cards{grid-template-columns:1fr}.home-check .private{margin:10px 0 0}}
+/* home page: the headline alone, then checking a citation in Citrello and in your AI, side by side */
+.hero.hero-solo{display:block;text-align:center;padding-bottom:36px}
+.hero-solo h1{max-width:14em;margin:0 auto 18px}.hero-solo .lead{margin:0 auto 28px}.hero-solo .ctas{justify-content:center}
+.eyebrow{display:inline-block;font:700 15px Figtree,sans-serif;color:var(--leaf);background:var(--ok-soft);border-radius:999px;padding:6px 16px;margin:0 0 18px;letter-spacing:.02em}
+.prove{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding-bottom:72px}
+.prove-card .claim{background:#fff;border-radius:16px;padding:14px 16px;margin:10px 0 14px;font-size:16px}
+.prove-card .live{background:var(--lemon-soft);border-radius:6px;padding:1px 4px}
+.fake-btn{display:inline-block;background:var(--cobalt);color:#fff;font-weight:700;font-size:15px;border-radius:999px;padding:8px 18px;margin-bottom:12px}
+@media (max-width:900px){.prove{grid-template-columns:1fr}}

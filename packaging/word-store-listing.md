@@ -28,7 +28,7 @@ Word:
 
 • Check what your sources say (with a free Citrello account). Click a citation and press "Check the claim": Claude
   reads the cited paper's full text and shows the exact sentence that supports what you wrote, or says it doesn't.
-  Every free account gets 100 credits (about 33 claim checks); the Student and Researcher plans give 1,000 or
+  Every free account gets 100 credits; the Student and Researcher plans give 1,000 or
   4,000 credits a month, and "Find another reference" looks for a better source in your library.
 
 Try it without an account: open the add-in and choose "Try it with sample papers".

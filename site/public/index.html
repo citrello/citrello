@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Citrello: the reference manager your AI can prove</title>
-<meta name="description" content="Claude or ChatGPT reads the paper you cite and shows the sentence that backs your claim. Check any paper free, cite in Word and Overleaf. A free, open-source reference manager.">
-<meta property="og:title" content="Citrello: the reference manager your AI can prove">
+<title>Citrello: your AI-friendly reference manager</title>
+<meta name="description" content="Your AI-friendly reference manager: check that every citation says what you wrote, in Citrello or in Claude or ChatGPT. Check any paper free, cite in Word and Overleaf.">
+<meta property="og:title" content="Citrello: references used to be the bitter end. Now they're dessert.">
 <meta property="og:description" content="Free, open-source reference manager for Claude, ChatGPT, Word and Overleaf.">
 <meta property="og:url" content="https://citrello.app/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -32,23 +32,32 @@
 
 <main id="main">
 
-<!-- 1. Your AI can prove every citation -->
-<section class="wrap hero">
-  <div class="hero-text">
-    <h1>The reference manager your AI can prove.</h1>
-    <p class="lead">Claude or ChatGPT reads the paper you cite and shows the sentence that backs your claim. In Citrello, or right in your chat.</p>
-    <div class="ctas">
-      <a class="btn" href="/app/">Open app</a>
-      <a class="btn-link" href="#check">Check a paper free</a>
-    </div>
+<!-- 1. Your AI-friendly reference manager, and every citation proved -->
+<section class="wrap hero hero-solo">
+  <p class="eyebrow">Your AI-friendly reference manager</p>
+  <h1>References used to be the bitter end. Now they're dessert.</h1>
+  <p class="lead">Check that every citation says what you wrote: in Citrello, or in Claude or ChatGPT.</p>
+  <div class="ctas">
+    <a class="btn" href="/app/">Open app</a>
+    <a class="btn-link" href="#check">Check a paper free</a>
   </div>
+</section>
 
-  <figure class="chat" aria-label="Example: Claude checks a citation in your Citrello library">
-    <div class="chat-who">You, to Claude</div>
-    <p class="chat-prompt" id="prompt" data-text="I wrote “decommissioning plans underestimate the costs” and cited Topham 2017. Does the paper really say that?"></p>
+<section class="wrap prove" aria-label="Check a citation, in Citrello or in your AI">
+  <figure class="chat prove-card" aria-label="In Citrello: Check the claim">
+    <div class="chat-who">In Citrello</div>
+    <p class="claim">Decommissioning plans underestimate the costs <span class="live">(Topham &amp; McMillan, 2017)</span>.</p>
+    <span class="fake-btn">Check the claim</span>
+    <div class="chat-file verdict on">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e3f1e6" stroke="#3e7b4f" stroke-width="1.6"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#3e7b4f" stroke-width="2"/></svg>
+      <div><b>Supports it</b><br><span>“The predicted duration and costs of this process are not being adequately captured in site decommissioning plans.”</span></div>
+    </div>
+  </figure>
+  <figure class="chat prove-card" aria-label="In Claude or ChatGPT, with the Citrello connector">
+    <div class="chat-who">In Claude or ChatGPT</div>
+    <p class="chat-prompt" id="prompt" data-text="Does Topham 2017 really say decommissioning plans underestimate the costs?"></p>
     <ol class="chat-steps" id="steps">
-      <li><b>Opened</b> Topham &amp; McMillan (2017) in your Citrello library</li>
-      <li><b>Read</b> its full text</li>
+      <li><b>Read</b> Topham &amp; McMillan (2017) from your Citrello library</li>
       <li><b>Found</b> the passage</li>
     </ol>
     <div class="chat-file verdict" id="file">
@@ -158,7 +167,7 @@
 <section class="faq">
   <div class="wrap narrow">
     <h2>Questions</h2>
-    <details><summary>Is it free?</summary><p>Yes, and open source. Only Claude's claim checks inside Citrello use credits: every account gets 100 free (about 33 checks), and <a href="/pricing">plans</a> give more. Checking claims in your own Claude or ChatGPT through the connector uses their plan, not credits.</p></details>
+    <details><summary>Is it free?</summary><p>Yes, and open source. Only Claude's claim checks inside Citrello use credits: every account gets 100 free, and <a href="/pricing">plans</a> give more. Checking claims in your own Claude or ChatGPT through the connector uses their plan, not credits.</p></details>
     <details><summary>Can I keep Zotero or Mendeley?</summary><p>Yes. Import from either at any time, and export back whenever you like.</p></details>
     <details><summary>Which AI works with it?</summary><p>Claude (claude.ai, the desktop app, the phone app and Claude Code) and ChatGPT. <a href="/connect">How to connect</a>.</p></details>
     <details><summary>Does it work on a Mac?</summary><p>Yes: in the browser, and in Word for Mac. There's also a desktop app for Mac.</p></details>
