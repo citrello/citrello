@@ -458,7 +458,7 @@ def test_web_app_connection_guides(browser_name, tmp_path):
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         tab(page, "settings")
         expect(page.locator("#webDocsBox")).to_be_hidden()  # nothing to download yet: not shown
-        for name, title, steps in (("claude", "Connect Claude", 4), ("chatgpt", "Connect ChatGPT", 5),
+        for name, title, steps in (("claude", "Connect Claude", 4), ("chatgpt", "Connect ChatGPT", 4),
                                    ("code", "Connect Claude Code", 2), ("button", "The browser button", 3)):
             page.click(f'[data-guide="{name}"]')
             dialog = page.locator("#guide")

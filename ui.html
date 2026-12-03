@@ -1042,13 +1042,12 @@ const GUIDES = {
   ]}),
   chatgpt: () => ({title: "Connect ChatGPT", steps: [
     signInStep(),
-    {title: "Turn on Developer mode", art: A.toggle("ChatGPT", "Apps & Connectors · Advanced", "Developer mode"),
-     html: `<p>In ChatGPT open <b>Settings → Apps &amp; Connectors → Advanced settings</b> and turn on <b>Developer mode</b>. It needs a paid plan.</p>`},
-    {title: "Create the Citrello connector", art: A.form("ChatGPT", "New connector", [["Name", "Citrello"], ["MCP server URL", CONNECTOR], ["Authentication", "OAuth"]], "Create"),
-     html: `<p>Back in <b>Apps &amp; Connectors</b>, click <b>Create</b>. Name: <b>Citrello</b>. MCP server URL:</p>${copyRow(CONNECTOR)}<p>Authentication: <b>OAuth</b>. Tick <b>I trust this application</b>, then <b>Create</b>.</p>`},
+    {title: "Add Citrello in ChatGPT", art: A.form("ChatGPT", "Add custom MCP server", [["Name", "Citrello"], ["URL", CONNECTOR], ["Authentication", "OAuth"]], "Add"),
+     html: `<p>In ChatGPT open <b>Plugins</b>, then <b>Add → Add custom MCP server</b>. Name: <b>Citrello</b>. URL:</p>${copyRow(CONNECTOR)}<p>Authentication: <b>OAuth</b>. Then <b>Add</b>.</p>
+            <p class="small muted">Needs a paid ChatGPT plan for now. Soon Citrello will be in ChatGPT's plugin list: one click.</p>`},
     {title: "Sign in", art: A.signin(), html: `<p>Sign in with the <b>same email</b> as here, and type the code we email you.</p>`},
     {title: "Use it in a chat", art: A.chat("ChatGPT", "What's in my Citrello library?"),
-     html: `<p>In a chat click <b>+ → More → Developer mode</b> and turn on Citrello. Then ask <i>“What's in my Citrello library?”</i> ${keepOpen}</p>`},
+     html: `<p>In a new chat, turn on Citrello (the <b>+</b> button), then ask <i>“What's in my Citrello library?”</i> ${keepOpen}</p>`},
   ]}),
   code: () => ({title: "Connect Claude Code", steps: [
     {title: "Add Citrello", art: A.terminal(["$ claude mcp add --transport http citrello \\", "    " + CONNECTOR, "", "Added HTTP MCP server citrello"]),
