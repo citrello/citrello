@@ -1,4 +1,5 @@
-"""The in-browser checker on citrello.app/check, end to end in a real browser (needs internet for Pyodide).
+"""citrello.app's paper checker, end to end in a real browser (needs internet for Pyodide): the home page's box, the
+preview on /check, and "See all results", which opens the app on the same paper (fixing it asks to sign in).
 
   python packaging/build_web_check.py
   (cd site/public && python -m http.server 8099) &
@@ -6,7 +7,6 @@
 """
 import os
 import sys
-import zipfile
 
 import pytest
 
@@ -14,8 +14,7 @@ BASE = os.environ.get("CITRELLO_WEB_CHECK")
 pytestmark = pytest.mark.skipif(not BASE, reason="needs the site served locally and internet (set CITRELLO_WEB_CHECK)")
 
 
-def test_check_and_fix_in_the_browser(tmp_path):
-    from playwright.sync_api import expect, sync_playwright
+def make_papers(tmp_path):
     sys.path.insert(0, os.path.dirname(__file__))
     import test_doccheck as T
     import docx
@@ -31,27 +30,50 @@ def test_check_and_fix_in_the_browser(tmp_path):
                      ["References", "[1] Topham, E. and McMillan, D. (2017). Sustainable decommissioning of an",
                       "offshore wind farm. Renewable Energy, 102, pp.470-480.",
                       "[2] Burton, T. and Jenkins, N. (2011). Wind Energy Handbook. Wiley, Chichester."]])
+    return path, pdf
+
+
+def test_check_from_the_home_page_to_the_app(tmp_path):
+    from playwright.sync_api import expect, sync_playwright
+    path, pdf = make_papers(tmp_path)
     shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
     with sync_playwright() as pw:
         b = pw.chromium.launch()
-        page = b.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/")
+        page.set_input_files("#homeFile", path)  # the home page's box: the paper goes to /check, in this browser
+        page.wait_for_url("**/check*", timeout=30000)
+        res = page.locator("#result")
+        expect(res).to_contain_text("listed more than once", timeout=300000)
+        expect(page.locator("#result li")).not_to_have_count(0)
+        assert page.locator("#result li").count() <= 3  # a preview: the rest is in the app
+        page.screenshot(path=os.path.join(shots, "web-check-preview.png"), full_page=True)
+        page.click("#openApp")
+        page.wait_for_url("**/app/**", timeout=30000)
+        page.wait_for_selector("#webCover", state="detached", timeout=300000)
+        expect(page.locator("#chkFix")).to_be_visible(timeout=300000)  # the same paper, all the results
+        expect(page.locator("#tab-documents")).to_contain_text("listed more than once")
+        expect(page.locator("#welcome")).to_be_hidden()
+        page.click("#chkFix")  # fixing the paper: sign in first (free)
+        expect(page.locator("#signinDlg")).to_be_visible()
+        expect(page.locator("#siLead")).to_contain_text("fix your paper")
+        assert not errors, errors
+        b.close()
+
+
+def test_check_a_pdf_on_the_check_page(tmp_path):
+    from playwright.sync_api import expect, sync_playwright
+    _, pdf = make_papers(tmp_path)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(BASE.rstrip("/") + "/check.html")
-        page.set_input_files("#file", path)
-        res = page.locator("#result")
-        expect(res).to_contain_text("listed more than once", timeout=300000)
-        expect(res).to_contain_text("Zotero")
-        page.screenshot(path=os.path.join(shots, "web-check-report.png"), full_page=True)
-        page.select_option("#style", "ieee")
-        with page.expect_download(timeout=180000) as dl:
-            page.click("#fix")
-        with zipfile.ZipFile(dl.value.path()) as z:
-            xml = z.read("word/document.xml").decode("utf-8")
-        assert "ZOTERO_ITEM" not in xml and "ADDIN CSL_CITATION" in xml and "CSL_BIBLIOGRAPHY" in xml
-        expect(page.locator("#fixResult")).to_contain_text("Duplicates merged")
-        page.screenshot(path=os.path.join(shots, "web-check-fixed.png"), full_page=True)
         page.set_input_files("#file", pdf)
-        expect(res).to_contain_text("Cited but not in the reference list: [4]", timeout=180000)
+        expect(page.locator("#result")).to_contain_text("Cited but not in the reference list: [4]", timeout=300000)
+        expect(page.locator("#openApp")).to_be_visible()
         assert not errors, errors
         b.close()

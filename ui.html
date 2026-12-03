@@ -496,7 +496,7 @@
   <section id="tab-documents" class="hidden">
     <div class="card" id="chkCard">
       <h2>Check and fix a document</h2>
-      <p class="muted">Drop in any paper: a Word document, a PDF, or a LaTeX project. It can come from Zotero, Mendeley (Desktop or Cite), EndNote or Word's own citations, be typed by hand, or be written with Claude using [@Key] markers. Citrello checks every reference online, finds retracted papers, wrong DOIs, duplicates and citation mistakes, adds the references to your library, and writes a corrected Word copy with live citations in any style.</p>
+      <p class="muted">A Word document, a PDF or a LaTeX project, from any reference manager. Citrello checks every reference and fixes your paper.</p>
       <label class="drop" id="chkDrop"><input type="file" id="chkFile" accept=".docx,.pdf,.tex,.ltx,.zip,.bib" hidden>
         <div id="chkDropText"><strong>Choose a Word file, a PDF or a LaTeX project</strong> or drag it here
           <div class="small muted" style="margin-top:4px">.docx, .pdf, .tex, or an Overleaf .zip (Menu → Download → Source)</div></div></label>
@@ -2185,6 +2185,10 @@ function renderCheck() {
       $("chkStyle").value = info.id; return info;
     }); }
   if ($("chkFix")) $("chkFix").onclick = async () => {
+    if (IS_WEB) {  // fixing a paper needs a (free) account: it keeps what was fixed in your library
+      const a = await api("/api/account").catch(() => ({}));
+      if (!a.signed_in) return openSignIn(() => $("chkFix") && $("chkFix").click(), "Sign in with your email to fix your paper. It's free, with no password.");
+    }
     $("chkFix").disabled = true; $("chkFix").textContent = "Fixing…";
     try { chk = await post(`/api/doccheck/${id}/fix`, {style: $("chkStyle").value, project: name}); chk.id = id; renderCheck(); loadLibrary(); }
     catch (e) { toast(e.message); $("chkFix").disabled = false; $("chkFix").textContent = "Fix and format"; }
@@ -2685,9 +2689,10 @@ $("updCheck").onclick = async () => {
 };
 
 // ---------- welcome (first launch) ----------
+const FROM_CHECKER = !!new URLSearchParams(location.search).get("check");  // citrello.app's checker sent a paper
 function closeWelcome() { show("welcome", false); post("/api/config", {welcome_done: "1"}).catch(() => {}); $("q").focus(); }
 function maybeWelcome() {
-  if (status.welcome_done || status.signed_in || wordFetchKeys.length) return;  // arriving from Word: its papers first
+  if (status.welcome_done || status.signed_in || wordFetchKeys.length || FROM_CHECKER) return;  // arriving from Word or the checker: their paper first
   show("welcome"); setTimeout(() => $("wEmail").focus(), 50);
 }
 $("wSend").onclick = async () => {
@@ -3073,6 +3078,16 @@ loadLibrary().then(() => {  // a new library starts on Home: what Citrello can d
 });
 if (wordFetchKeys.length) setTimeout(() => wordFetchStart(wordFetchKeys), 0);
 if (params.get("plans")) setTimeout(() => openPro(), 400);
+if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's checker: the same paper, all the results
+  window.citrelloHandoff.get().then((file) => {
+    history.replaceState(null, "", location.pathname);
+    if (!file) return;
+    show("welcome", false);  // the welcome comes another time
+    goTab("documents");
+    checkFile(file);
+    window.citrelloHandoff.clear();
+  }).catch(() => {});
+}
 if (["claude", "chatgpt"].includes(params.get("connect"))) setTimeout(() => {  // from Word's Settings: the connector guide
   goTab("settings"); $("connCard").scrollIntoView({block: "start"});
   const t = document.querySelector(`#connCard [data-guide="${params.get("connect")}"]`); if (t) t.click();

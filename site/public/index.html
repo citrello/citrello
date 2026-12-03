@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Citrello: the free reference manager for Claude, ChatGPT, Word and Overleaf</title>
-<meta name="description" content="Citrello is a free, open-source reference manager. Claude and ChatGPT cite only real, checked papers from your library; Word citations stay live in 10,000 styles; LaTeX gets clean .bib files.">
-<meta property="og:title" content="Citrello: references used to be the bitter end. Now they're dessert.">
+<title>Citrello: the reference manager your AI can prove</title>
+<meta name="description" content="Claude or ChatGPT reads the paper you cite and shows the sentence that backs your claim. Check any paper free, cite in Word and Overleaf. A free, open-source reference manager.">
+<meta property="og:title" content="Citrello: the reference manager your AI can prove">
 <meta property="og:description" content="Free, open-source reference manager for Claude, ChatGPT, Word and Overleaf.">
 <meta property="og:url" content="https://citrello.app/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -31,30 +31,29 @@
 </header>
 
 <main id="main">
-<!-- ============ HERO ============ -->
+
+<!-- 1. Your AI can prove every citation -->
 <section class="wrap hero">
   <div class="hero-text">
-    <h1>References used to be the bitter end. Now they're dessert.</h1>
-    <p class="lead">Citrello is a free reference manager for Claude, ChatGPT, Word and Overleaf. Every citation stays live and checked.</p>
+    <h1>The reference manager your AI can prove.</h1>
+    <p class="lead">Claude or ChatGPT reads the paper you cite and shows the sentence that backs your claim. In Citrello, or right in your chat.</p>
     <div class="ctas">
       <a class="btn" href="/app/">Open app</a>
-      <a class="btn-link" href="/check">Check a paper</a>
-      <a class="btn-link" href="https://github.com/citrello/citrello">Free and open source</a>
+      <a class="btn-link" href="#check">Check a paper free</a>
     </div>
-    <p class="tagline">References, the sweet part.</p>
   </div>
 
-  <figure class="chat" aria-label="Example: asking Claude to write with your Citrello library">
+  <figure class="chat" aria-label="Example: Claude checks a citation in your Citrello library">
     <div class="chat-who">You, to Claude</div>
-    <p class="chat-prompt" id="prompt" data-text="Write the introduction of my offshore wind decommissioning paper using only my Thesis references, leave out anything retracted, and give me a Word file in Elsevier Harvard style."></p>
+    <p class="chat-prompt" id="prompt" data-text="I wrote “decommissioning plans underestimate the costs” and cited Topham 2017. Does the paper really say that?"></p>
     <ol class="chat-steps" id="steps">
-      <li><b>Searched</b> your Thesis project: 23 references</li>
-      <li class="warn"><b>Checked</b> them on Crossref: 1 retracted, left out</li>
-      <li><b>Wrote</b> Introduction.docx with 18 live citations</li>
+      <li><b>Opened</b> Topham &amp; McMillan (2017) in your Citrello library</li>
+      <li><b>Read</b> its full text</li>
+      <li><b>Found</b> the passage</li>
     </ol>
-    <div class="chat-file" id="file">
-      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="#fff" stroke="#1d3f8f" stroke-width="1.6"/><path d="M15 2v5h5" fill="none" stroke="#1d3f8f" stroke-width="1.6"/><path d="M9 12h8M9 15h8M9 18h5" stroke="#3e7b4f" stroke-width="1.6"/></svg>
-      <div><b>Introduction.docx</b><br><span>Elsevier Harvard · bibliography included</span></div>
+    <div class="chat-file verdict" id="file">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e3f1e6" stroke="#3e7b4f" stroke-width="1.6"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#3e7b4f" stroke-width="2"/></svg>
+      <div><b>Supports it</b><br><span>“The predicted duration and costs of this process are not being adequately captured in site decommissioning plans.”</span></div>
     </div>
     <button class="replay" id="replay" type="button">Play again</button>
   </figure>
@@ -63,20 +62,28 @@
 <section class="works" aria-label="Works with">
   <div class="wrap">
     <span>Works with</span>
-    <ul><li>Claude</li><li>ChatGPT</li><li>Codex</li><li>Microsoft Word</li><li>Overleaf and LaTeX</li><li>Mendeley</li><li>Zotero</li></ul>
+    <ul><li>Claude</li><li>ChatGPT</li><li>Microsoft Word</li><li>Overleaf</li><li>Zotero</li><li>Mendeley</li><li>EndNote</li></ul>
   </div>
 </section>
 
-<!-- ============ PROBLEMS ============ -->
-<div id="problems">
+<!-- 2. Check a paper -->
+<section class="wrap home-check" id="check">
+  <h2>Check your paper's references.</h2>
+  <p class="lead">References that don't exist, retracted papers, wrong DOIs and duplicates. <span class="private">Free. Your paper never leaves your computer.</span></p>
+  <div class="tool">
+    <label class="drop" id="homeDrop"><input type="file" id="homeFile" accept=".docx,.pdf" hidden>
+      <strong>Choose your paper or drag it here</strong>
+      <div class="hint">Word (.docx) or PDF</div></label>
+  </div>
+</section>
 
+<!-- 3. Your AI can't make up references -->
 <section class="pain" id="ai">
   <div class="wrap pain-grid">
     <div class="pain-text">
-      <h2>AI makes up references.</h2>
-      <p class="before">Ask a chatbot for sources and some of them don't exist. The DOI leads nowhere, or the paper says something else. You find out when a reviewer does.</p>
-      <p class="after"><b>With Citrello</b>, Claude and ChatGPT search your own library and cite only papers in it. A new paper is looked up on Crossref before it's added. The library is the same in every chat.</p>
-      <p class="after">Citrello is in <a href="https://claude.ai/directory/connectors/citrello" target="_blank" rel="noopener">Claude's connector directory</a>: one click to connect. <a href="/connect">How to connect Claude or ChatGPT</a>.</p>
+      <h2>Your AI can't make up references.</h2>
+      <p class="after">Claude or ChatGPT cite only papers in your Citrello library, each checked on Crossref.</p>
+      <p class="after">Citrello is in <a href="https://claude.ai/directory/connectors/citrello" target="_blank" rel="noopener">Claude's connector directory</a>, and coming to ChatGPT's plugins. <a href="/connect">Connect in a minute</a>.</p>
     </div>
     <div class="visual card">
       <div class="ref fake"><span class="tag bad">Doesn't exist</span>Miller, R. (2021). Offshore turbine end-of-life costs. <i>J. Wind Eng.</i> 14, 220–231.</div>
@@ -86,12 +93,12 @@
   </div>
 </section>
 
+<!-- 4. Rewrite with AI, citations stay live -->
 <section class="pain alt">
   <div class="wrap pain-grid flip">
     <div class="pain-text">
-      <h2>A new journal means redoing every reference.</h2>
-      <p class="before">Rejected from one journal, off to the next: new citation style, new order, new numbers. A whole afternoon of retyping, and one mistake is enough.</p>
-      <p class="after"><b>With Citrello</b>, citations in Word are live. Pick any of 10,000 journal styles and click <b>Update</b>: every citation and the bibliography change at once, as one Undo step.</p>
+      <h2>Rewrite with AI. Citations stay live.</h2>
+      <p class="after">Ask Claude or ChatGPT to restructure your paper: every citation stays attached to its paper. Then switch to any of 10,000 journal styles in one click.</p>
     </div>
     <div class="visual card styles">
       <div class="style-tabs" role="tablist" aria-label="Citation style">
@@ -106,28 +113,22 @@
   </div>
 </section>
 
-<section class="pain">
-  <div class="wrap pain-grid">
-    <div class="pain-text">
-      <h2>Retracted papers and wrong DOIs slip in.</h2>
-      <p class="before">Papers get retracted after you cite them. DOIs get mistyped. Nobody checks the 60th reference until it's too late.</p>
-      <p class="after"><b>With Citrello</b>, every reference gets a rating: <span class="pill ok">verified</span> <span class="pill warn">check</span> or <span class="pill bad">problem</span>. Retractions, DOIs that don't exist, and authors that don't match are flagged. Check a whole library in one click.</p>
-    </div>
-    <div class="visual card list">
-      <div class="row"><span class="pill ok">verified</span>Topham &amp; McMillan (2017) Sustainable decommissioning…</div>
-      <div class="row"><span class="pill bad">problem</span>Smith (2019) Offshore wind economics…<em>Retracted in 2023</em></div>
-      <div class="row"><span class="pill bad">problem</span>Lee (2020) Blade recycling…<em>This DOI doesn't exist</em></div>
-      <div class="row"><span class="pill warn">check</span>Ørsted (2025) Our offshore wind farms<em>Web page, no DOI</em></div>
-    </div>
+<!-- 5. Where you write -->
+<section class="wrap where">
+  <h2>Where you write.</h2>
+  <div class="where-cards">
+    <a class="where-card" href="/word/"><h3>Word</h3><p>Cite as you write, on Windows, Mac and the web.</p></a>
+    <a class="where-card" href="/app/"><h3>Overleaf</h3><p>A .bib link that stays up to date. Check your LaTeX and make an arXiv-ready .zip.</p></a>
+    <a class="where-card" href="/connect"><h3>Claude and ChatGPT</h3><p>Search, cite and check your library from the chat.</p></a>
   </div>
 </section>
 
+<!-- 6. Bring your library -->
 <section class="pain alt">
   <div class="wrap pain-grid flip">
     <div class="pain-text">
-      <h2>Drafts with typed citations can't be fixed.</h2>
-      <p class="before">A co-author typed [1], [2–5] and (Smith et al., 2020) by hand, with a typed reference list at the end. Change anything and the numbering falls apart.</p>
-      <p class="after"><b>With Citrello</b>, drop the Word file in. Every reference is looked up and added to your library, and the typed citations become live ones. Mendeley's Word plugin can take them over too.</p>
+      <h2>Bring your library. Keep your documents.</h2>
+      <p class="after">Import from Zotero, Mendeley or EndNote in one click. Citations in your Word files, from any reference manager or typed by hand, become live ones.</p>
     </div>
     <div class="visual card convert">
       <p>Costs are often underestimated <span class="typed">[3]</span> and rarely published <span class="typed">[4–6]</span>.</p>
@@ -137,91 +138,30 @@
   </div>
 </section>
 
-<section class="pain">
-  <div class="wrap pain-grid">
-    <div class="pain-text">
-      <h2>Collecting papers is tedious.</h2>
-      <p class="before">Copy the title, search for it, download a citation file, import it, fix the details. For every paper.</p>
-      <p class="after"><b>With Citrello</b>, click <b>Add to Citrello</b> in your bookmarks bar on any paper's page, even behind your university login. Select a reference on the page to add that one instead. Or paste a link or a DOI.</p>
-    </div>
-    <div class="visual card browser">
-      <div class="bar"><span></span><span></span><span></span><div class="url">sciencedirect.com/science/article/pii/S0960148116308953</div></div>
-      <div class="bookmarks"><span class="bm">＋ Add to Citrello</span><span class="bm dim">Inbox</span><span class="bm dim">Overleaf</span></div>
-      <div class="added"><b>Added:</b> Topham2017, verified on Crossref</div>
-    </div>
-  </div>
-</section>
-
-<section class="pain alt" id="latex">
-  <div class="wrap pain-grid flip">
-    <div class="pain-text">
-      <h2>Messy .bib files and broken \cite keys.</h2>
-      <p class="before">BibTeX copied from search engines, lowercased acronyms, the same paper under two keys, and a key that suddenly isn't in the .bib anymore.</p>
-      <p class="after"><b>With Citrello</b>, keys never change. Exports protect acronyms and escape special characters. Check an Overleaf project for missing, unused and duplicate entries, convert a hand-typed bibliography, and keep a .bib file up to date automatically. Submitting to arXiv? Citrello makes the .bbl arXiv needs and strips your private comments, in one click.</p>
-    </div>
-    <pre class="visual card code" aria-label="Example BibTeX entry"><span class="c">% written by Citrello</span>
-@article{<b>Topham2017</b>,
-  author = {Topham, Eva and McMillan, David},
-  title  = {Sustainable decommissioning of an
-            offshore wind farm},
-  journal = {Renewable Energy},
-  year   = {2017},
-  pages  = {470--480},
-  doi    = {10.1016/j.renene.2016.10.066}
-}
-<span class="c">% and in a title: {LiDAR}, {CO2}, {NOx}</span></pre>
-  </div>
-</section>
-
-<section class="pain">
-  <div class="wrap pain-grid">
-    <div class="pain-text">
-      <h2>Your references are locked in one app.</h2>
-      <p class="before">Your library lives inside one company's software. Moving means losing details, and the free plan always ends somewhere.</p>
-      <p class="after"><b>With Citrello</b>, import and export Mendeley, Zotero, EndNote, RIS, BibTeX and CSL-JSON whenever you like. It's free and open source, and the library is a file on your computer.</p>
-    </div>
-    <div class="visual card swap">
-      <span>Mendeley</span><span class="arrows" aria-hidden="true">⇄</span><span class="me">Citrello</span><span class="arrows" aria-hidden="true">⇄</span><span>Zotero</span>
-    </div>
-  </div>
-</section>
-
-</div>
-
-<!-- ============ PRIVACY ============ -->
+<!-- 7. Free, open, private -->
 <section class="privacy">
   <div class="wrap narrow">
-    <h2>Your library stays on your computer.</h2>
-    <p>Citrello goes online only to look up references, download citation styles, and pass requests from ChatGPT or Claude on the web to the app on your computer. There are no ads and no tracking. An account is optional, and only needed for the web connectors.</p>
-    <p><a href="/privacy">Read the privacy policy</a></p>
+    <h2>Free, open source, and yours.</h2>
+    <p>Your library stays in your browser or on your computer. No ads, no tracking. <a href="/privacy">Privacy</a> · <a href="https://github.com/citrello/citrello">Source code</a></p>
   </div>
 </section>
 
-<!-- ============ START ============ -->
 <section class="download" id="start">
   <div class="wrap">
-    <h2>Get started in three steps.</h2>
-    <ol class="steps">
-      <li><h3>Open Citrello</h3><p>In your browser. Nothing to install.</p></li>
-      <li><h3>Bring your library</h3><p>From Zotero, Mendeley or EndNote, in one click.</p></li>
-      <li><h3>Use it everywhere</h3><p>In <a href="/word/">Word</a>, and in <a href="/connect">ChatGPT and Claude</a>.</p></li>
-    </ol>
     <div class="ctas center">
       <a class="btn big" href="/app/">Open app</a>
     </div>
-    <p class="note">Prefer an app on your computer? <a href="/download">Citrello for desktop</a> (Windows and Mac).</p>
+    <p class="note">Nothing to install. Prefer an app on your computer? <a href="/download">Citrello for desktop</a>.</p>
   </div>
 </section>
 
-<!-- ============ FAQ ============ -->
 <section class="faq">
   <div class="wrap narrow">
     <h2>Questions</h2>
-    <details><summary>Is it really free?</summary><p>Yes. Citrello is open source under the AGPL licence, and everything in it is free. Only Claude's citation checks cost credits, because each one pays for Claude to read the paper: every account gets 100 free, and <a href="/pricing">plans</a> start at £6 a month.</p></details>
-    <details><summary>Can I keep using Mendeley or Zotero?</summary><p>Yes. Import your library from either and export back at any time. Citations in Word use Mendeley's format, so Mendeley Cite can take a document over.</p></details>
-    <details><summary>Which AI apps work with it?</summary><p>Claude Desktop, Claude Code and Codex connect directly. ChatGPT and Claude on the web and phone connect through Citrello's secure bridge while the app is running.</p></details>
-    <details><summary>Does it work with Overleaf?</summary><p>Yes. Export clean BibTeX or biblatex, check an Overleaf project .zip, convert hand-typed bibliographies, and keep a .bib file up to date.</p></details>
-    <details><summary>What about Mac?</summary><p>A Mac beta for Apple silicon (M1 or newer) is available, with everything except the Word tab. On a Mac, format Word files with Documents → Update. The Word tab for Mac is planned.</p></details>
+    <details><summary>Is it free?</summary><p>Yes, and open source. Only Claude's claim checks inside Citrello use credits: every account gets 100 free (about 33 checks), and <a href="/pricing">plans</a> give more. Checking claims in your own Claude or ChatGPT through the connector uses their plan, not credits.</p></details>
+    <details><summary>Can I keep Zotero or Mendeley?</summary><p>Yes. Import from either at any time, and export back whenever you like.</p></details>
+    <details><summary>Which AI works with it?</summary><p>Claude (claude.ai, the desktop app, the phone app and Claude Code) and ChatGPT. <a href="/connect">How to connect</a>.</p></details>
+    <details><summary>Does it work on a Mac?</summary><p>Yes: in the browser, and in Word for Mac. There's also a desktop app for Mac.</p></details>
   </div>
 </section>
 </main>
@@ -247,5 +187,21 @@
 </footer>
 
 <script src="site.js"></script>
+<script src="/handoff.js"></script>
+<script>
+(function () {  // the home page's box: the paper goes to /check, inside this browser (never uploaded)
+  const drop = document.getElementById("homeDrop"), input = document.getElementById("homeFile");
+  async function go(file) {
+    if (!file || !/\.(docx|pdf)$/i.test(file.name)) return alert("Please choose a Word document (.docx) or a PDF.");
+    drop.querySelector("strong").textContent = "Opening the checker…";
+    try { await window.citrelloHandoff.put(file); location.href = "/check.html?paper=1"; }
+    catch (e) { location.href = "/check"; }
+  }
+  ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (ev) => go(ev.dataTransfer.files[0]));
+  input.onchange = (ev) => go(ev.target.files[0]);
+})();
+</script>
 </body>
 </html>

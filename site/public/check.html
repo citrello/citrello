@@ -16,12 +16,9 @@
 .ck-hero{padding:36px 0 8px}
 .ck-hero h1{font-size:clamp(38px,5vw,60px);margin-bottom:12px}
 .ck-hero p{font-size:19px;max-width:38em;margin:0}
-.private{display:inline-flex;gap:8px;align-items:center;background:var(--ok-soft);color:var(--leaf);font-weight:700;font-size:14px;border-radius:999px;padding:6px 14px;margin-top:18px}
-.tool{background:#fff;border:2px solid var(--cobalt);border-radius:24px;box-shadow:10px 10px 0 var(--lemon);padding:28px;margin:28px 0 40px}
-.drop{display:block;border:2px dashed var(--line);border-radius:18px;padding:34px 16px;text-align:center;cursor:pointer;background:var(--sky)}
-.drop:hover,.drop.over{border-color:var(--cobalt)}
-.drop strong{color:var(--cobalt);font-size:18px}
-.drop .hint{color:var(--muted);font-size:14px;margin-top:6px}
+.ck-hero .private{margin-top:16px}
+.more{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--sky);border-radius:18px;padding:18px 20px;margin-top:22px}
+.more p{margin:0;flex:1;min-width:240px}
 .status{margin-top:16px;color:var(--muted);font-size:15px}
 .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
 .bar>div{height:100%;width:0;background:var(--leaf);transition:width .3s}
@@ -64,15 +61,15 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
 
 <main id="main" class="wrap">
   <section class="ck-hero">
-    <h1>Check the references in your paper</h1>
-    <p>Retracted papers, DOIs that are wrong or don't exist, the same paper listed twice, citations pointing to a missing reference. Free, for any Word document or PDF, whichever reference manager made it.</p>
-    <span class="private">Your paper never leaves your computer: the check runs in this browser.</span>
+    <h1>Check your paper's references</h1>
+    <p>References that don't exist, retracted papers, wrong DOIs, duplicates and citations with no reference. Free, for any Word document or PDF.</p>
+    <span class="private">Your paper never leaves your computer.</span>
   </section>
 
   <section class="tool" aria-label="Reference checker">
     <label class="drop" id="drop"><input type="file" id="file" accept=".docx,.pdf" hidden>
       <strong id="dropText">Choose your paper or drag it here</strong>
-      <div class="hint">Word (.docx) or PDF · Zotero, Mendeley, EndNote, Word's own citations or typed by hand</div></label>
+      <div class="hint">Word (.docx) or PDF</div></label>
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <div id="result"></div>
   </section>
@@ -104,21 +101,16 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
   </div>
 </footer>
 
+<script src="/handoff.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const worker = new Worker("/check-worker.js");
-  let ready = false, styles = [], fileName = "", busy = false;
+  let ready = false, styles = [], fileName = "", busy = false, paper = null;
 
   function status(text, i, n) {
     $("status").innerHTML = text ? `${esc(text)}${n ? `: ${i} of ${n}` : ""}${n ? `<div class="bar"><div style="width:${Math.round(100 * i / n)}%"></div></div>` : ""}` : "";
-  }
-  function download(bytes, name, type) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([bytes], {type}));
-    a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
   }
 
   worker.onmessage = (ev) => {
@@ -128,14 +120,11 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
     if (m.type === "progress") status(m.step, m.i, m.n);
     if (m.type === "error") { busy = false; status(""); $("result").innerHTML = `<div class="notice err">${esc(m.text)}</div>`; }
     if (m.type === "report") { busy = false; status(""); render(m.report); }
-    if (m.type === "fixed") { renderFix(m.result); download(m.bytes, fileName.replace(/\.docx$/i, "") + "_fixed.docx",
-                               "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); }
-    if (m.type === "csv") download(m.bytes, fileName.replace(/\.(docx|pdf)$/i, "") + "_reference_check.csv", "text/csv");
   };
 
   async function choose(file) {
     if (!/\.(docx|pdf)$/i.test(file.name)) { $("result").innerHTML = `<div class="notice err">Please choose a Word document (.docx) or a PDF.</div>`; return; }
-    fileName = file.name; busy = true;
+    fileName = file.name; busy = true; paper = file;
     $("dropText").textContent = `${file.name} · choose another paper to check it`;
     $("result").innerHTML = "";
     status(ready ? "Reading your paper…" : "Loading the checker into your browser… (the first time takes 10–30 seconds)");
@@ -147,50 +136,36 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
   drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && choose(ev.dataTransfer.files[0]));
   $("file").onchange = (ev) => { ev.target.files[0] && choose(ev.target.files[0]); ev.target.value = ""; };
 
-  const REL = {verified: ["ok", "Verified"], check: ["warn", "Check"], problem: ["bad", "Problem"], complete: ["", "Complete"]};
+  const SHOWN = 3;  // a preview here; everything (and fixing the paper) in the app
   function render(r) {
-    let h = `<div class="chips"><span class="chip">${r.references} references · ${esc(r.manager)}</span>
+    const flagged = r.refs.filter((x) => ["problem", "check"].includes(x.reliability) && x.checks.length)
+      .sort((a, b) => (a.reliability === "problem" ? 0 : 1) - (b.reliability === "problem" ? 0 : 1));
+    const items = [
+      ...r.citation_issues.filter((x) => x.level === "problem").map((x) => `<li class="problem">${esc(x.text)}</li>`),
+      ...flagged.map((x) => `<li class="${x.reliability}"><b>[${x.number}]</b> ${esc(x.authors)} (${esc(x.year || "n.d.")}): ${x.checks.map((k) => esc(k.text)).join("; ")}</li>`),
+      ...r.citation_issues.filter((x) => x.level !== "problem").map((x) => `<li class="${x.level}">${esc(x.text)}</li>`)];
+    let h = `<div class="chips"><span class="chip">${r.references} references</span>
       ${r.counts.verified ? `<span class="chip ok">${r.counts.verified} verified</span>` : ""}
       ${r.counts.check ? `<span class="chip warn">${r.counts.check} to check</span>` : ""}
       ${r.counts.problem ? `<span class="chip bad">${r.counts.problem} with problems</span>` : ""}
       ${r.duplicates ? `<span class="chip bad">${r.duplicates} duplicate${r.duplicates > 1 ? "s" : ""}</span>` : ""}</div>`;
-    if (!r.online) h += `<div class="notice warn">The references couldn't be looked up online just now, so they weren't checked against the publishers' records. The other checks below still apply.</div>`;
-    h += r.citation_issues.length ? `<h3>Citations and the reference list</h3><ul class="iss">${r.citation_issues.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join("")}</ul>`
-      : `<div class="notice ok">Every citation matches the reference list, and there are no duplicates.</div>`;
-    const flagged = r.refs.filter((x) => ["problem", "check"].includes(x.reliability) && x.checks.length)
-      .sort((a, b) => (a.reliability === "problem" ? 0 : 1) - (b.reliability === "problem" ? 0 : 1));
-    if (flagged.length) h += `<h3>References to look at</h3><ul class="iss">${flagged.map((x) =>
-      `<li class="${x.reliability}"><b>[${x.number}]</b> ${esc(x.authors)} (${esc(x.year || "n.d.")}) ${esc(x.title)}: ${x.checks.map((k) => esc(k.text)).join("; ")}</li>`).join("")}</ul>`;
-    h += `<details><summary>All ${r.references} references</summary><table><thead><tr><th>#</th><th>Reference</th><th>Reliability</th></tr></thead><tbody>
-      ${r.refs.map((x) => `<tr><td>${x.number}</td><td><b>${esc(x.title)}</b><br><span style="color:var(--muted)">${[x.authors, x.year, x.container, x.doi].filter(Boolean).map(esc).join(" · ")}</span></td>
-        <td><span class="chip ${(REL[x.reliability] || ["", ""])[0]}">${(REL[x.reliability] || ["", "-"])[1]}</span></td></tr>`).join("")}</tbody></table></details>`;
-    h += `<div class="row"><button class="btn ghost" id="csv">Download the report (.csv)</button></div>`;
-    if (r.source !== "pdf") {
-      h += `<div class="fix"><h2>Fix and format</h2>
-        <p style="margin:0">Get a corrected copy of your Word file: every citation becomes a live citation, details are corrected from the publisher's record, duplicates are merged, and the reference list is rebuilt in the style you choose. Your original file isn't changed.</p>
-        <div class="row"><select id="style" aria-label="Citation style">${styles.map((s) => `<option value="${esc(s.id)}" ${s.id === "apa" ? "selected" : ""}>${esc(s.title)}</option>`).join("")}</select>
-        <button class="btn" id="fix">Fix and download</button></div><div id="fixResult"></div></div>`;
-    } else {
-      h += `<p style="color:var(--muted);font-size:14px">A PDF can't be changed. To get a fixed copy, check the Word version of your paper.</p>`;
-    }
+    if (!r.online) h += `<div class="notice warn">The references couldn't be looked up online just now. The other checks still apply.</div>`;
+    h += items.length ? `<ul class="iss">${items.slice(0, SHOWN).join("")}</ul>`
+      : `<div class="notice ok">No problems found: every citation matches the list.</div>`;
+    const left = Math.max(0, items.length - SHOWN);
+    h += `<div class="more"><p>${left ? `<b>${left} more</b> to see, ` : ""}reference by reference, and fix your paper in one click.</p>
+      <button class="btn" id="openApp">${left ? "See all results" : "Open in Citrello"}</button></div>`;
     $("result").innerHTML = h;
-    $("csv").onclick = () => worker.postMessage({type: "csv"});
-    if ($("fix")) $("fix").onclick = () => {
-      $("fix").disabled = true; $("fix").textContent = "Fixing…";
-      worker.postMessage({type: "fix", style: $("style").value});
+    $("openApp").onclick = async () => {
+      $("openApp").disabled = true;
+      try { await window.citrelloHandoff.put(paper); } catch (e) { /* the app opens anyway: choose the paper there */ }
+      location.href = "/app/?check=1";
     };
   }
-  function renderFix(f) {
-    const li = (arr) => `<ul class="iss">${arr.join("")}</ul>`;
-    let h = `<div class="notice ok">Done: ${f.citations} citations and ${f.entries} references in ${esc(f.style)}. Your fixed document is downloading.</div>`;
-    if (f.corrected.length) h += `<h3>Corrected from the publisher's record</h3>` + li(f.corrected.map((x) => `<li class="ok">[${x.number}] ${esc(x.title)}: ${x.changes.map(esc).join(", ")}</li>`));
-    if (f.merged.length) h += `<h3>Duplicates merged</h3>` + li(f.merged.map((x) => `<li class="ok">${esc(x)}</li>`));
-    if (f.dropped_uncited.length) h += `<h3>Removed from the list (never cited)</h3>` + li([`<li class="check">${f.dropped_uncited.map((n) => `[${n}]`).join(", ")}</li>`]);
-    if (f.still_problems.length || f.unfixable.length) h += `<h3>Still needs you</h3>` + li([
-      ...f.still_problems.map((x) => `<li class="problem">${esc(x.title)}: ${esc(x.text)}</li>`),
-      ...f.unfixable.map((t) => `<li class="problem">${esc(t)}</li>`)]);
-    $("fixResult").innerHTML = h;
-    const b = $("fix"); b.disabled = false; b.textContent = "Fix and download again";
+  // from the home page's box: the paper it handed over, checked straight away
+  if (new URLSearchParams(location.search).get("paper") && window.citrelloHandoff) {
+    history.replaceState(null, "", location.pathname);
+    window.citrelloHandoff.get().then((f) => f && choose(f)).catch(() => {});
   }
 })();
 </script>

@@ -127,3 +127,21 @@ footer{background:var(--cobalt);color:#fff}
   .foot{grid-template-columns:1fr}
   .chat{box-shadow:8px 8px 0 var(--lemon)}
 }
+/* the paper checker's box (home page and /check) */
+.tool{background:#fff;border:2px solid var(--cobalt);border-radius:24px;box-shadow:10px 10px 0 var(--lemon);padding:28px;margin:28px 0 40px}
+.drop{display:block;border:2px dashed var(--line);border-radius:18px;padding:34px 16px;text-align:center;cursor:pointer;background:var(--sky)}
+.drop:hover,.drop.over{border-color:var(--cobalt)}
+.drop strong{color:var(--cobalt);font-size:18px}
+.drop .hint{color:var(--muted);font-size:14px;margin-top:6px}
+.private{display:inline-flex;gap:8px;align-items:center;background:var(--ok-soft);color:var(--leaf);font-weight:700;font-size:14px;border-radius:999px;padding:6px 14px}
+/* home page: the checker box and "where you write" */
+.home-check{padding:56px 24px 8px}.home-check h2{font-size:clamp(30px,4vw,46px);margin-bottom:10px}
+.home-check .lead{font-size:19px;margin:0}.home-check .private{margin-left:6px}
+.home-check .tool{margin:22px 0 0}
+.where{padding:64px 24px}.where h2{font-size:clamp(30px,4vw,46px);margin-bottom:18px}
+.where-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.where-card{display:block;border:2px solid var(--line);border-radius:22px;padding:24px;background:#fff;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.where-card:hover{border-color:var(--cobalt);transform:translateY(-2px)}
+.where-card h3{font-size:26px;color:var(--cobalt);margin-bottom:6px}.where-card p{margin:0;color:var(--muted)}
+.chat-file.verdict span{display:block;font-style:italic;color:var(--ink);margin-top:2px}
+@media (max-width:900px){.where-cards{grid-template-columns:1fr}.home-check .private{margin:10px 0 0}}
