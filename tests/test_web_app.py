@@ -823,6 +823,8 @@ def test_full_texts_correct_wrong_dois_first(browser_name, tmp_path):
         page.set_input_files("#importFile", str(lib))
         expect(page.locator("#gResult")).to_contain_text("1 added", timeout=60000)
         page.click("#gNext")
+        # after an import the references are checked online by themselves: the wrong DOI is corrected there
+        expect(page.locator("#verifyMsg")).to_contain_text("1 checked", timeout=180000)
         # a stand-in for the extension: says hello, and keeps what Citrello asks it to fetch
         page.evaluate("""() => { window.sent = null;
             window.addEventListener('message', (e) => { if (e.data && e.data.citrelloExt === 'fetch') window.sent = e.data.papers; });
@@ -833,7 +835,6 @@ def test_full_texts_correct_wrong_dois_first(browser_name, tmp_path):
         page.wait_for_function("window.sent !== null", timeout=180000)
         sent = page.evaluate("window.sent")
         assert sent[0]["doi"] == "10.1016/j.renene.2016.10.066", sent  # corrected before fetching
-        expect(page.locator("#papersMsg")).to_contain_text("1 DOI was corrected first")
         assert not errors, errors
         b.close()
 
