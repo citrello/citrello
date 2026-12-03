@@ -148,7 +148,7 @@ footer{background:var(--cobalt);color:#fff}
 /* home page: the headline alone, then checking a citation in Citrello and in your AI, side by side */
 .hero.hero-solo{display:block;text-align:center;padding-bottom:36px}
 .hero-solo h1{max-width:14em;margin:0 auto 18px}.hero-solo .lead{margin:0 auto 28px}.hero-solo .ctas{justify-content:center}
-.eyebrow{display:inline-block;font:700 15px Figtree,sans-serif;color:var(--leaf);background:var(--ok-soft);border-radius:999px;padding:6px 16px;margin:0 0 18px;letter-spacing:.02em}
+.hero-solo .tagline{font:400 clamp(24px,2.6vw,32px)/1.2 Gloock,serif;color:var(--leaf);margin:-4px 0 18px}
 .prove{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding-bottom:72px}
 .prove-card .claim{background:#fff;border-radius:16px;padding:14px 16px;margin:10px 0 14px;font-size:16px}
 .prove-card .live{background:var(--lemon-soft);border-radius:6px;padding:1px 4px}
