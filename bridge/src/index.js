@@ -757,7 +757,7 @@ async function adminUsers(request, env) {
       (SELECT COUNT(*) FROM credit_log c WHERE c.user_id = u.id AND c.what = 'claim check') AS claim_checks,
       (SELECT GROUP_CONCAT(DISTINCT CASE WHEN d.name = 'Web browser' THEN 'web app' WHEN d.name LIKE 'Word%' THEN 'Word' ELSE 'desktop' END)
          FROM devices d WHERE d.user_id = u.id) AS places
-      FROM users u ORDER BY u.created_at DESC LIMIT ?2`).bind(t, limit).all();
+      FROM users u ORDER BY u.created_at DESC, u.rowid DESC LIMIT ?2`).bind(t, limit).all();
   return json({ users: results.map((r) => ({ ...r, reviewer: isReviewer(env, r.email) })) });
 }
 

@@ -18,18 +18,25 @@ concurrency: site-deploy
 
 jobs:
   test:
+    # Chromium and WebKit side by side (the deploy waits for both), each running its tests 4 at a time
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      CITRELLO_WEB_BROWSERS: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install python-docx citeproc-py pypdf pybtex pytest playwright Pillow
-      - run: python -m playwright install chromium webkit
+      - run: pip install python-docx citeproc-py pypdf pybtex pytest pytest-xdist playwright Pillow
+      - run: python -m playwright install chromium ${{ matrix.browser }}
       - name: System libraries for the browsers (optional; Ubuntu's mirrors are sometimes unreachable from GitHub)
         run: |
-          timeout 300 python -m playwright install-deps chromium webkit || {
+          timeout 300 python -m playwright install-deps chromium ${{ matrix.browser }} || {
             echo "::warning::Couldn't install the browsers' system libraries (Ubuntu's mirrors unreachable?): testing in Chromium only this time."
             echo "CITRELLO_WEB_BROWSERS=chromium" >> "$GITHUB_ENV"; }
       - name: Build the in-browser checker
@@ -37,7 +44,7 @@ jobs:
         env:
           # Citrello's Mendeley app ID (public by design; the secret is never used by the web app)
           MENDELEY_CLIENT_ID: ${{ vars.MENDELEY_CLIENT_ID || secrets.MENDELEY_CLIENT_ID }}
-      - name: Test the checker and the web app in real browsers (Chromium and WebKit)
+      - name: Test the checker and the web app in a real browser (${{ matrix.browser }})
         env:
           CITRELLO_WEB_CHECK: http://localhost:8099
           CITRELLO_E2E_SHOTS: web-shots
@@ -45,11 +52,14 @@ jobs:
           mkdir -p web-shots
           (cd site/public && python -m http.server 8099 > /dev/null 2>&1 &)
           sleep 2
-          xvfb-run -a python -m pytest -v tests/test_web_check.py tests/test_web_app.py tests/test_web_extension.py  # a screen: PDFs open as for people
+          # the extension's tests need Chromium (Chrome and Edge run the extension), so they run in that job only
+          FILES="tests/test_web_check.py tests/test_web_app.py"
+          [ "${{ matrix.browser }}" = chromium ] && FILES="$FILES tests/test_web_extension.py"
+          xvfb-run -a python -m pytest -v -n 4 $FILES  # a screen: PDFs open as for people
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: web-screenshots
+          name: web-screenshots-${{ matrix.browser }}
           path: web-shots
 
   deploy:
