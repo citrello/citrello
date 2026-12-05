@@ -745,6 +745,22 @@ async function adminStats(request, env) {
   });
 }
 
+// The newest accounts, for the dashboard: who signed up, when, and whether they use Citrello with their AI or a plan.
+// For running the service; feature emails go only to those who agreed (newsletter).
+async function adminUsers(request, env) {
+  requireAdmin(request, env);
+  const url = new URL(request.url), t = now();
+  const limit = Math.min(500, Math.max(1, Number(url.searchParams.get("limit")) || 100));
+  const { results } = await env.DB.prepare(`SELECT u.email, u.created_at, u.last_seen, u.newsletter,
+      CASE WHEN u.plan IS NOT NULL AND u.plan_until > ?1 THEN u.plan ELSE NULL END AS plan,
+      EXISTS (SELECT 1 FROM oauth_tokens o WHERE o.user_id = u.id AND o.kind = 'refresh' AND o.expires_at > ?1) AS connector,
+      (SELECT COUNT(*) FROM credit_log c WHERE c.user_id = u.id AND c.what = 'claim check') AS claim_checks,
+      (SELECT GROUP_CONCAT(DISTINCT CASE WHEN d.name = 'Web browser' THEN 'web app' WHEN d.name LIKE 'Word%' THEN 'Word' ELSE 'desktop' END)
+         FROM devices d WHERE d.user_id = u.id) AS places
+      FROM users u ORDER BY u.created_at DESC LIMIT ?2`).bind(t, limit).all();
+  return json({ users: results.map((r) => ({ ...r, reviewer: isReviewer(env, r.email) })) });
+}
+
 async function adminBroadcast(request, env) {
   requireAdmin(request, env);
   const b = await readBody(request);
@@ -857,6 +873,7 @@ async function route(request, env, ctx) {
 
   if (path === "/admin" || path === "/admin/") return pages.admin();  // the dashboard; its numbers need the admin key
   if (path === "/admin/stats") return adminStats(request, env);
+  if (path === "/admin/users") return adminUsers(request, env);
   if (path === "/admin/broadcast" && m === "POST") return adminBroadcast(request, env);
   if (path === "/admin/subscribers.csv") return adminSubscribers(request, env);
 

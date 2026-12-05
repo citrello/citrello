@@ -122,3 +122,19 @@ def test_admin_dashboard():
     assert st == 200 and s["users"] >= 1
     assert {"claim_checks_7d", "claim_checks_30d", "library_finds_30d", "credits_spent_30d"} <= set(s["claude_checks"])
     assert isinstance(s["plans"], list) and isinstance(s["places_30d"], list)
+
+
+def test_admin_list_of_sign_ups():
+    """The dashboard's recent sign-ups: only with the admin key; newest first; the reviewer account is marked."""
+    import json
+    import time
+    email = f"newest{time.time_ns()}@example.com"
+    code = json.loads(call("POST", "/api/auth/start", {"email": email})[2])["dev_code"]
+    call("POST", "/api/auth/verify", {"email": email, "code": code})
+    assert call("GET", "/admin/users")[0] == 401
+    st, _, raw = call("GET", "/admin/users?limit=500", headers={"Authorization": "Bearer testadmin"})
+    users = json.loads(raw)["users"]
+    assert st == 200 and users[0]["email"] == email  # newest first
+    assert {"created_at", "last_seen", "newsletter", "connector", "claim_checks", "plan", "places"} <= set(users[0])
+    rev = [u for u in users if u["email"] == REVIEWER]
+    assert not rev or rev[0]["reviewer"] is True

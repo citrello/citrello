@@ -176,6 +176,13 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
         table("Where signed-in people use it (30 days)", s.places_30d || [], [["place", "Where"], ["n", "People"]]) +
         table("Desktop app: systems (30 days)", i.by_os_30d || [], [["os", "System"], ["n", "Computers"]]) +
         table("Desktop app: versions (30 days)", i.by_version_30d || [], [["version", "Version"], ["n", "Computers"]]) + '</div>';
+    const u = await fetch("/admin/users?limit=200", { headers: { Authorization: "Bearer " + key } }).then((x) => x.json()).catch(() => ({ users: [] }));
+    const day = (t) => t ? new Date(t * 1000).toLocaleDateString() : "–";
+    $("out").innerHTML += '<h2>Recent sign-ups (newest first, up to 200)</h2><p class="muted">For running Citrello. Send feature emails only to people with “Yes” under Feature emails.</p>' +
+      '<table><tr><th>Email</th><th>Signed up</th><th>Last active</th><th>Uses</th><th>Claude or ChatGPT</th><th>Claim checks</th><th>Plan</th><th>Feature emails</th></tr>' +
+      ((u.users || []).map((r) => '<tr><td>' + esc(r.email) + (r.reviewer ? ' <span class="muted">(reviewer account)</span>' : '') + '</td><td>' + day(r.created_at) +
+        '</td><td>' + day(r.last_seen) + '</td><td>' + esc(r.places || "–") + '</td><td>' + (r.connector ? "Yes" : "–") + '</td><td>' + (r.claim_checks || "–") +
+        '</td><td>' + esc(r.plan || "–") + '</td><td>' + (r.newsletter ? "Yes" : "–") + '</td></tr>').join("") || '<tr><td colspan="8" class="muted">None yet</td></tr>') + '</table>';
     $("again").onclick = () => show(key);
     $("out_").onclick = () => { sessionStorage.removeItem("citrelloAdmin"); location.reload(); };
   }
