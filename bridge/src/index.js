@@ -719,8 +719,9 @@ async function adminStats(request, env) {
     newsletter_subscribers: await q("SELECT COUNT(*) AS n FROM users WHERE newsletter = 1"),
     devices: await q("SELECT COUNT(*) AS n FROM devices"),
     users_with_connector: await q("SELECT COUNT(DISTINCT user_id) AS n FROM oauth_tokens WHERE kind = 'refresh' AND expires_at > ?", t),
-    // signed-in places used in the last 30 days: the web app ("Web browser"), Word, the desktop app's computer names
-    places_30d: (await env.DB.prepare(`SELECT CASE WHEN name = 'Web browser' THEN 'Web app' WHEN name LIKE 'Word%' THEN 'Word'
+    // signed-in places used in the last 30 days: the web app ("Chrome on Mac (web app)", older "Web browser"),
+    // Word ("Word add-in on ..."), the desktop app's computer names
+    places_30d: (await env.DB.prepare(`SELECT CASE WHEN name = 'Web browser' OR name LIKE '%(web app)' THEN 'Web app' WHEN name LIKE 'Word%' THEN 'Word'
         ELSE 'Desktop app' END AS place, COUNT(DISTINCT user_id) AS n FROM devices WHERE last_seen > ? GROUP BY place ORDER BY n DESC`).bind(d30).all()).results,
     plans: (await env.DB.prepare(`SELECT plan, plan_interval AS every, COUNT(*) AS n FROM users
         WHERE plan IS NOT NULL AND plan_until > ? GROUP BY plan, plan_interval ORDER BY n DESC`).bind(t).all()).results,
@@ -755,7 +756,7 @@ async function adminUsers(request, env) {
       CASE WHEN u.plan IS NOT NULL AND u.plan_until > ?1 THEN u.plan ELSE NULL END AS plan,
       EXISTS (SELECT 1 FROM oauth_tokens o WHERE o.user_id = u.id AND o.kind = 'refresh' AND o.expires_at > ?1) AS connector,
       (SELECT COUNT(*) FROM credit_log c WHERE c.user_id = u.id AND c.what = 'claim check') AS claim_checks,
-      (SELECT GROUP_CONCAT(DISTINCT CASE WHEN d.name = 'Web browser' THEN 'web app' WHEN d.name LIKE 'Word%' THEN 'Word' ELSE 'desktop' END)
+      (SELECT GROUP_CONCAT(DISTINCT CASE WHEN d.name = 'Web browser' OR d.name LIKE '%(web app)' THEN 'web app' WHEN d.name LIKE 'Word%' THEN 'Word' ELSE 'desktop' END)
          FROM devices d WHERE d.user_id = u.id) AS places
       FROM users u ORDER BY u.created_at DESC, u.rowid DESC LIMIT ?2`).bind(t, limit).all();
   return json({ users: results.map((r) => ({ ...r, reviewer: isReviewer(env, r.email) })) });

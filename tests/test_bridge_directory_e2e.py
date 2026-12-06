@@ -130,11 +130,13 @@ def test_admin_list_of_sign_ups():
     import time
     email = f"newest{time.time_ns()}@example.com"
     code = json.loads(call("POST", "/api/auth/start", {"email": email})[2])["dev_code"]
-    call("POST", "/api/auth/verify", {"email": email, "code": code})
+    call("POST", "/api/auth/verify", {"email": email, "code": code, "device_name": "Chrome on Mac (web app)",
+                                      "platform": "Web app"})
     assert call("GET", "/admin/users")[0] == 401
     st, _, raw = call("GET", "/admin/users?limit=500", headers={"Authorization": "Bearer testadmin"})
     users = json.loads(raw)["users"]
     assert st == 200 and users[0]["email"] == email  # newest first
     assert {"created_at", "last_seen", "newsletter", "connector", "claim_checks", "plan", "places"} <= set(users[0])
+    assert users[0]["places"] == "web app"  # the web app names itself "<browser> on <system> (web app)"
     rev = [u for u in users if u["email"] == REVIEWER]
     assert not rev or rev[0]["reviewer"] is True
