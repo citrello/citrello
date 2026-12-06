@@ -287,6 +287,34 @@ def test_cloud_copy_bundle_and_restore(web):
     assert call(web, "POST", "/api/web/cloud-restore", b"not gzip")[0] == 400
 
 
+
+def test_cloud_copy_from_the_connector_is_merged(web):
+    """Claude added references to the cloud copy while no tab was open (bridge/src/offline.js): this browser keeps its
+    own changes and gains Claude's, and the projects Claude put them in; a reference it already has isn't doubled."""
+    import gzip
+    with library.editing() as data:
+        data.update(items=[], projects=[])
+    call(web, "POST", "/api/library/import", BIB, {"X-Filename": "refs.bib"})
+    mine = library.get(library.load(), "Topham2017")
+    theirs = {"citrello_cloud": 1, "fulltext": {}, "library": {"projects": ["Thesis"], "items": [
+        dict(mine, projects=["Thesis"]),  # same reference, now in a project
+        {"id": "c-1", "key": "Topham2017", "projects": ["Thesis"], "tags": [], "added": "2026-12-06T10:00:00+00:00",
+         "source": "connector", "csl": {"type": "article-journal", "title": "Sustainable decommissioning of an offshore wind farm",
+                                        "DOI": "10.1016/J.RENENE.2016.10.066", "author": [{"family": "Topham"}], "issued": {"date-parts": [[2017]]}}},
+        {"id": "c-2", "key": "Ostergaard2017", "projects": ["Thesis"], "tags": [], "added": "2026-12-06T10:00:00+00:00",
+         "source": "connector", "csl": {"type": "article-journal", "title": "A pretend paper about wind", "DOI": "10.1/x",
+                                        "author": [{"family": "Østergaard"}], "issued": {"date-parts": [[2017]]}}}]}}
+    call(web, "POST", "/api/library/import", WANG, {"X-Filename": "more.bib"})  # this browser's own unsaved work
+    st, out, _ = call(web, "POST", "/api/web/cloud-merge", gzip.compress(json.dumps(theirs).encode()))
+    assert st == 200 and out["added"] == 1
+    data = library.load()
+    keys = sorted(it["key"] for it in data["items"])
+    assert keys == ["Li2019", "Ostergaard2017", "Topham2017", "Wang2018", "Wang2020"]
+    assert library.get(data, "Topham2017")["projects"] == ["Thesis"] and "Thesis" in data["projects"]
+    assert library.get(data, "Ostergaard2017")["source"] == "connector"
+    assert call(web, "POST", "/api/web/cloud-merge", b"nope")[0] == 400
+
+
 WANG = b"""@article{Wang2020,
   author = {Wang, Li and Chen, Hao and Zhou, Mei}, title = {Blade recycling at scale},
   journal = {Wind Energy}, year = {2020}}

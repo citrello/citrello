@@ -9,6 +9,7 @@
 //   /device/connect            the app's WebSocket
 //   /admin/stats|broadcast     user counts and feature emails (ADMIN_TOKEN)
 import { Relay } from "./relay.js";
+import { noteActive, placeOf } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
 import { isReviewer, reviewerCode } from "./reviewer.js";
 import * as pages from "./pages.js";
@@ -223,6 +224,7 @@ async function deviceFromRequest(env, request, allowWsProtocol = false) {
       env.DB.prepare("UPDATE devices SET last_seen = ? WHERE id = ?").bind(t, row.device_id),
       env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(t, row.user_id),
     ]);
+    await noteActive(env, row.user_id, placeOf(row.device_name));
   }
   return row;
 }
@@ -308,6 +310,7 @@ async function apiDeleteAccount(request, env) {
     env.DB.prepare("DELETE FROM oauth_tokens WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM oauth_codes WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM devices WHERE user_id = ?").bind(d.user_id),
+    env.DB.prepare("DELETE FROM activity_days WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM login_codes WHERE email = ?").bind(user ? user.email : ""),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(d.user_id),
   ]);
@@ -324,6 +327,7 @@ async function deviceConnect(request, env) {
     env.DB.prepare("UPDATE devices SET last_seen = ? WHERE id = ?").bind(now(), d.device_id),
     env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now(), d.user_id),
   ]);
+  await noteActive(env, d.user_id, placeOf(d.device_name));
   const headers = new Headers(request.headers);
   headers.set("X-Device-Id", d.device_id);
   headers.set("X-Device-Name", d.device_name || "");
@@ -521,6 +525,7 @@ async function mcp(request, env) {
   if (row.last_seen < now() - 600) {
     await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now(), row.user_id).run();
   }
+  await noteActive(env, row.user_id, "ai");  // Claude or ChatGPT used Citrello today
 
   let body;
   try { body = await request.json(); } catch {
@@ -529,7 +534,7 @@ async function mcp(request, env) {
   const msgs = Array.isArray(body) ? body : [body];
   const replies = [];
   for (const msg of msgs) {
-    const { reply } = await relayCall(env, row.user_id, "/rpc", { msg, email: row.email });
+    const { reply } = await relayCall(env, row.user_id, "/rpc", { msg, email: row.email, userId: row.user_id });
     if (reply) replies.push(reply);
   }
   if (!replies.length) return new Response(null, { status: 202, headers: CORS });
@@ -732,6 +737,7 @@ async function adminStats(request, env) {
       users_checking_30d: await q("SELECT COUNT(DISTINCT user_id) AS n FROM credit_log WHERE delta < 0 AND at > ?", d30),
       credits_spent_30d: await q("SELECT COALESCE(-SUM(delta), 0) AS n FROM credit_log WHERE delta < 0 AND at > ?", d30),
     },
+    ...(await adminActivity(env, t)),
     installs: {
       total: await q("SELECT COUNT(*) AS n FROM installs WHERE id != ?", ""),
       active_1d: await q("SELECT COUNT(*) AS n FROM installs WHERE last_seen > ?", t - 86400),
@@ -746,6 +752,52 @@ async function adminStats(request, env) {
   });
 }
 
+// The dashboard's activity numbers: who is using Citrello now, every day, and how (migrations/0006_activity.sql).
+async function adminActivity(env, t) {
+  const all = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then((r) => r.results);
+  const one = (sql, ...a) => env.DB.prepare(sql).bind(...a).first().then((r) => (r ? r.n : 0));
+  const day = (secs) => new Date(secs * 1000).toISOString().slice(0, 10);
+  const d1 = day(t), d7 = day(t - 6 * 86400), d30 = day(t - 29 * 86400), d90 = day(t - 89 * 86400);
+  const active = (from) => one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ?", from);
+  const users = await one("SELECT COUNT(*) AS n FROM users");
+  return {
+    now: {
+      active_15min: await one("SELECT COUNT(*) AS n FROM users WHERE last_seen > ?", t - 900),   // any request in the last 15 minutes
+      open_now: await one("SELECT COUNT(DISTINCT user_id) AS n FROM devices WHERE online_since IS NOT NULL"),  // Citrello open
+      active_today: await active(d1), active_7d: await active(d7), active_30d: await active(d30),
+    },
+    activity_since: (await env.DB.prepare("SELECT MIN(day) AS d FROM activity_days").first() || {}).d || null,
+    signups_by_day: await all(`SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS n FROM users GROUP BY day ORDER BY day`),
+    active_by_day: await all(`SELECT day, via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ? GROUP BY day, via
+        UNION ALL SELECT day, 'all' AS via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ? GROUP BY day ORDER BY day`, d90, d90),
+    // how far people get: each step counts the accounts that got there
+    funnel: {
+      signed_up: users,
+      connected_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM oauth_tokens"),
+      used_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE via = 'ai'"),
+      opened_citrello: await one("SELECT COUNT(DISTINCT user_id) AS n FROM devices"),
+      checked_claims: await one("SELECT COUNT(DISTINCT user_id) AS n FROM credit_log WHERE what = 'claim check'"),
+      paying: await one("SELECT COUNT(*) AS n FROM users WHERE plan IS NOT NULL AND plan_until > ?", t),
+    },
+    // came back on another day than the one they signed up (works for older accounts too: from last_seen)
+    returned: {
+      eligible: await one("SELECT COUNT(*) AS n FROM users WHERE created_at < ?", t - 86400),
+      came_back: await one("SELECT COUNT(*) AS n FROM users WHERE created_at < ? AND last_seen > created_at + 86400", t - 86400),
+    },
+    tools_30d: await all(`SELECT tool, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY tool, outcome`, d30),
+    tool_calls_by_day: await all(`SELECT day, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY day, outcome ORDER BY day`, d90),
+    // weekly sign-up groups: how many were active again 1, 2, 3... weeks after signing up
+    cohorts: await all(`SELECT strftime('%Y-%W', u.created_at, 'unixepoch') AS week, MIN(date(u.created_at, 'unixepoch')) AS starts,
+        COUNT(DISTINCT u.id) AS size,
+        COUNT(DISTINCT CASE WHEN a.day >= date(u.created_at, 'unixepoch', '+7 days') AND a.day < date(u.created_at, 'unixepoch', '+14 days') THEN u.id END) AS w1,
+        COUNT(DISTINCT CASE WHEN a.day >= date(u.created_at, 'unixepoch', '+14 days') AND a.day < date(u.created_at, 'unixepoch', '+21 days') THEN u.id END) AS w2,
+        COUNT(DISTINCT CASE WHEN a.day >= date(u.created_at, 'unixepoch', '+21 days') AND a.day < date(u.created_at, 'unixepoch', '+28 days') THEN u.id END) AS w3,
+        COUNT(DISTINCT CASE WHEN a.day >= date(u.created_at, 'unixepoch', '+28 days') AND a.day < date(u.created_at, 'unixepoch', '+35 days') THEN u.id END) AS w4
+        FROM users u LEFT JOIN activity_days a ON a.user_id = u.id WHERE u.created_at > ?
+        GROUP BY week ORDER BY week DESC LIMIT 10`, t - 70 * 86400),
+  };
+}
+
 // The newest accounts, for the dashboard: who signed up, when, and whether they use Citrello with their AI or a plan.
 // For running the service; feature emails go only to those who agreed (newsletter).
 async function adminUsers(request, env) {
@@ -756,6 +808,9 @@ async function adminUsers(request, env) {
       CASE WHEN u.plan IS NOT NULL AND u.plan_until > ?1 THEN u.plan ELSE NULL END AS plan,
       EXISTS (SELECT 1 FROM oauth_tokens o WHERE o.user_id = u.id AND o.kind = 'refresh' AND o.expires_at > ?1) AS connector,
       (SELECT COUNT(*) FROM credit_log c WHERE c.user_id = u.id AND c.what = 'claim check') AS claim_checks,
+      (SELECT COUNT(DISTINCT a.day) FROM activity_days a WHERE a.user_id = u.id) AS active_days,
+      EXISTS (SELECT 1 FROM activity_days a WHERE a.user_id = u.id AND a.via = 'ai') AS used_ai,
+      EXISTS (SELECT 1 FROM devices d WHERE d.user_id = u.id AND d.online_since IS NOT NULL) AS online,
       (SELECT GROUP_CONCAT(DISTINCT CASE WHEN d.name = 'Web browser' OR d.name LIKE '%(web app)' THEN 'web app' WHEN d.name LIKE 'Word%' THEN 'Word' ELSE 'desktop' END)
          FROM devices d WHERE d.user_id = u.id) AS places
       FROM users u ORDER BY u.created_at DESC, u.rowid DESC LIMIT ?2`).bind(t, limit).all();

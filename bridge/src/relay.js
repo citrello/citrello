@@ -6,6 +6,8 @@
 import { DurableObject } from "cloudflare:workers";
 // the connector's tools and instructions, for accounts whose app hasn't connected yet (packaging/build_bridge_tools.py)
 import BUILT_IN from "./tools.json";
+import { offlineCall } from "./offline.js";
+import { noteToolCall, noteOnline, placeOf } from "./activity.js";
 
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const RPC_TIMEOUT_MS = 115_000;
@@ -17,10 +19,14 @@ const OFFLINE_TEXT =
   "Ask the user to open Citrello (the app, or citrello.app/app in a browser tab), signed in as {who}, " +
   "and try again.";
 
+// the web app names its device "<browser> on <system> (web app)" (older copies "Web browser"), Word "Word add-in on ..."
+const isWebDevice = (name) => placeOf(name) !== "desktop";
+
 export class Relay extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.pending = new Map(); // request id -> {resolve, timer}
+    this.queue = Promise.resolve();  // changes to the cloud copy, one at a time
     // Answered by Cloudflare without waking the object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -29,8 +35,8 @@ export class Relay extends DurableObject {
     const url = new URL(request.url);
     if (url.pathname === "/connect") return this.connect(request);
     if (url.pathname === "/rpc") {
-      const { msg, email } = await request.json();
-      return Response.json({ reply: await this.rpc(msg, email) });
+      const { msg, email, userId } = await request.json();
+      return Response.json({ reply: await this.rpc(msg, email, userId) });
     }
     if (url.pathname === "/status") return Response.json(this.status());
     if (url.pathname === "/disconnect") {
@@ -56,6 +62,9 @@ export class Relay extends DurableObject {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment({ deviceId, name, connectedAt: Date.now() });
+    // the desktop app keeps the library on its computer: remember it (src/offline.js won't answer from a cloud copy then)
+    if (!isWebDevice(name)) this.ctx.storage.put("desktop", true);
+    this.ctx.waitUntil(noteOnline(this.env, deviceId, true));  // for the dashboard's "open right now"
     // a browser that offered the "citrello" subprotocol (the web app) must get it back, or it drops the connection
     const protocol = request.headers.get("X-Device-Protocol");
     return new Response(null, { status: 101, webSocket: pair[0],
@@ -93,6 +102,9 @@ export class Relay extends DurableObject {
   }
 
   async webSocketClose(ws, code) {
+    const a = ws.deserializeAttachment() || {};
+    // still open elsewhere with the same device (a reconnect replaced this one)? then it stays online
+    if (!this.openSockets().some((o) => o.deviceId === a.deviceId && o.ws !== ws)) await noteOnline(this.env, a.deviceId, false);
     try { ws.close(code === 1005 || code === 1006 ? 1000 : code, "closed"); } catch {}
   }
 
@@ -120,7 +132,23 @@ export class Relay extends DurableObject {
     });
   }
 
-  async rpc(msg, email) {
+  // run fn after the changes already waiting (src/offline.js changes the cloud copy one at a time)
+  lock(fn) {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  // Has this account used the desktop app? Its library is then on that computer, not in a cloud copy.
+  async hasDesktop(userId) {
+    if (await this.ctx.storage.get("desktop")) return true;
+    if (!userId || !this.env.DB) return false;
+    const r = await this.env.DB.prepare(`SELECT 1 FROM devices WHERE user_id = ? AND name != 'Web browser'
+        AND name NOT LIKE '%(web app)' AND name NOT LIKE 'Word%' LIMIT 1`).bind(userId).first();
+    return !!r;
+  }
+
+  async rpc(msg, email, userId) {
     if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") {
       return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
     }
@@ -145,9 +173,23 @@ export class Relay extends DurableObject {
     if (method === "prompts/list") return ok({ prompts: [] });
 
     const reply = await this.forward(msg);
-    if (reply) return reply;
+    const tool = method === "tools/call" ? (params && params.name) : null;
+    if (reply) {
+      if (tool) await noteToolCall(this.env, tool, reply.error || (reply.result && reply.result.isError) ? "error" : "ok");
+      return reply;
+    }
     if (method === "tools/list") return ok({ tools: (hello.tools && hello.tools.length ? hello.tools : BUILT_IN.tools) });
+    if (method === "tools/call" && userId) {
+      // nothing open: answer from the cloud copy where possible (src/offline.js)
+      const answer = await offlineCall(this.env, userId, email, params,
+        { lock: (fn) => this.lock(fn), hasDesktop: await this.hasDesktop(userId) });
+      if (answer) {
+        await noteToolCall(this.env, tool, answer.isError ? "cloud_error" : "cloud");
+        return ok(answer);
+      }
+    }
     if (method === "tools/call") {
+      await noteToolCall(this.env, tool, "closed");
       return ok({ content: [{ type: "text", text: OFFLINE_TEXT.replace("{who}", email || "the same email") }], isError: true });
     }
     return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };

@@ -318,6 +318,20 @@ add-in (Office.js, also Mac/web) and Overleaf live link; claim checking ("does t
 sentence?") with the person's own AI, Consensus recommended alongside; "what AI can't do without Citrello".
 Decisions for Armin are in its section 3.
 
+## Claude and ChatGPT without Citrello open; the dashboard (6 Dec 2026)
+- Half the accounts connected Claude/ChatGPT without ever opening Citrello, so every request failed with "isn't
+  open". Now `bridge/src/offline.js` answers from the account's cloud copy when nothing is open: search, details,
+  projects, read_paper, find_in_papers, and adding references **by DOI** (doi.org) and to projects, saved into the cloud
+  copy (device "connector"). Empty library: answers say how to start (`next_step`). Everything else (styles, Word,
+  LaTeX, imports, verify) says to open citrello.app/app. Accounts that use the desktop app and have no cloud copy still
+  get "isn't open" (Relay remembers `desktop` in its storage; desktop libraries never reach the cloud copy).
+- The web app merges what the connector added (`/api/web/cloud-merge`, never asks) and then saves the cloud copy.
+- Dashboard (mcp.citrello.app/admin): open now, active 15 min/today/7/30 days, accounts over time, sign-ups per day,
+  people active per day, connector requests per day, funnel, "came back after day one", tools table (answered / from
+  cloud copy / Citrello closed / errors), weekly retention groups, accounts table with filters and CSV.
+  Data: `activity_days` (day, account, via ai/web/desktop/word), `tool_calls` (per day/tool/outcome, no account),
+  `devices.online_since` (migration 0006). Daily activity exists only from 6 Dec 2026. Privacy policy updated.
+
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix
    what breaks; then launch posts (r/PhD, Hacker News...) led by the free checker ("find fake and retracted

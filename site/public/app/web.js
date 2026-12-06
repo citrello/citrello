@@ -318,7 +318,9 @@
         st = await (await fetch("/api/web/state")).json();
       }
       const changedHere = st.stamp !== st.cloud_stamp;
-      const changedThere = info.exists && info.device !== st.cloud_device && info.saved_at > (st.cloud_at || 0);
+      // (the server keeps whole seconds: a connector change in the same second as this browser's save counts too)
+      const changedThere = info.exists && info.device !== st.cloud_device && (info.saved_at > (st.cloud_at || 0) ||
+        (info.device === "connector" && info.saved_at >= Math.floor(st.cloud_at || 0)));
       if (!info.exists && st.items === 0 && info.reviewer) {                   // the directories' reviewers: sample papers
         const r = await fetch("/word/samples.json");
         if (r.ok) {
@@ -333,6 +335,17 @@
           await cloudSave(sess);
           if (typeof loadLibrary === "function") loadLibrary();
         }
+      } else if (changedThere && info.device === "connector" && st.items > 0) {
+        // Claude or ChatGPT added references while no Citrello tab was open (they only add): merge, keep this browser's work
+        const r = await cloudCall(sess, "GET", "/api/cloud/data");
+        if (!r.ok) throw new Error("The cloud copy couldn't be downloaded.");
+        const res = await fetch("/api/web/cloud-merge", { method: "POST", body: await r.arrayBuffer() });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || "The cloud copy couldn't be read.");
+        if (typeof loadLibrary === "function") loadLibrary();
+        if (d.added && typeof toast === "function") toast(d.added === 1 ? "1 reference added from your AI chats"
+                                                                         : `${d.added} references added from your AI chats`);
+        await cloudSave(sess, st);
       } else if (info.exists && st.items === 0) await cloudRestore(sess, info); // a new browser: it comes back
       else if (changedThere && !changedHere) await cloudRestore(sess, info);  // another browser saved newer work
       else if (changedThere && changedHere) {                                  // both changed: the person chooses

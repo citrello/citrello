@@ -202,6 +202,39 @@ def cloud_restore(raw):
     return n
 
 
+def cloud_merge(raw):
+    """Add what Claude or ChatGPT added to the cloud copy while no tab was open (bridge/src/offline.js only adds
+    references and puts them in projects) to this browser's library, keeping this browser's own changes.
+    Returns the number of references added."""
+    import gzip
+    try:
+        bundle = json.loads(gzip.decompress(raw).decode("utf-8"))
+    except (OSError, ValueError):
+        raise ValueError("The cloud copy couldn't be read.")
+    if not isinstance(bundle, dict) or bundle.get("citrello_cloud") != 1:
+        raise ValueError("That isn't a Citrello cloud copy.")
+    theirs = bundle.get("library") or {}
+    added = 0
+    with library.editing() as data:
+        by_id = {it["id"]: it for it in data["items"]}
+        for p in theirs.get("projects") or []:
+            if p not in data["projects"]:
+                data["projects"].append(p)
+        for it in theirs.get("items") or []:
+            if not isinstance(it, dict) or not isinstance(it.get("csl"), dict):
+                continue
+            mine = by_id.get(it.get("id"))
+            if mine is None:
+                extra = {k: v for k, v in it.items() if k not in ("id", "key", "csl", "projects", "tags", "added", "source")}
+                mine, created, _ = library.add_csl(data, it["csl"], source=it.get("source") or "connector", key=it.get("key"),
+                                                   extra=extra)
+                added += created
+            for p in it.get("projects") or []:
+                if p not in mine.setdefault("projects", []):
+                    mine["projects"].append(p)
+    return added
+
+
 class WebHandler(app.Handler):
     """app.Handler without a socket: the request comes from the worker and the answer goes back to it."""
 
@@ -295,6 +328,12 @@ class WebHandler(app.Handler):
                 return self.send(400, {"error": str(e)})
             _save_web_state(cloud_stamp=library_stamp(), cloud_at=time.time(), cloud_owner=_signed_in_email())
             return self.send(200, {"items": n})
+        if path == "/api/web/cloud-merge":  # what Claude or ChatGPT added while no tab was open joins this library
+            try:
+                n = cloud_merge(self._body)
+            except ValueError as e:
+                return self.send(400, {"error": str(e)})
+            return self.send(200, {"added": n})
         if path == "/api/web/restore":
             try:
                 return self.send(200, {"items": restore(self._body)})

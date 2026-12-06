@@ -119,10 +119,13 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
         expect(page.locator("#connText")).to_have_text("ChatGPT and web: connected", timeout=30000)
         assert "Wind Energy Handbook" in tool(token, "search_references", {"query": "handbook"})["content"][0]["text"]
 
-        # with the tab closed, ChatGPT is told to open Citrello
+        # with the tab closed, ChatGPT is answered from the cloud copy (bridge/src/offline.js) ...
         page.close()
         time.sleep(1.5)
         res = tool(token, "search_references", {"query": "offshore"})
+        assert not res["isError"] and "cloud copy" in res["content"][0]["text"]
+        # ... and told to open Citrello for what needs it
+        res = tool(token, "format_references", {"keys": ["X"], "style": "apa"})
         assert res["isError"] and "citrello.app/app" in res["content"][0]["text"]
 
         # signing out stops the connection
@@ -133,7 +136,8 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
         page.click("#acctSignOut")
         expect(page.locator("#connText")).to_have_text("Web connectors: not signed in", timeout=30000)
         time.sleep(1.5)
-        assert tool(token, "search_references", {"query": "offshore"})["isError"]
+        # ChatGPT's own sign-in still works: no tab answers, the cloud copy does
+        assert "cloud copy" in tool(token, "search_references", {"query": "offshore"})["content"][0]["text"]
         assert not errors, errors
         b.close()
 
@@ -536,5 +540,90 @@ def test_fix_a_paper_signed_in(browser_name, tmp_path):
         with zipfile.ZipFile(dl.value.path()) as z:
             xml = z.read("word/document.xml").decode("utf-8")
         assert "ZOTERO_ITEM" not in xml and "ADDIN CSL_CITATION" in xml and "CSL_BIBLIOGRAPHY" in xml
+        assert not errors, errors
+        b.close()
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
+def test_claude_adds_while_no_tab_is_open(browser_name, tmp_path):
+    """No Citrello tab open: Claude adds a paper by DOI to the cloud copy (bridge/src/offline.js). Opening the web app
+    again brings it in, both for someone who already has a library and for a new user who never opened Citrello."""
+    from playwright.sync_api import expect, sync_playwright
+    import test_bridge_offline_e2e as OFF
+    t = time.time_ns()
+    old, new = f"tabless-{browser_name}-{t}@example.com", f"tabless-new-{browser_name}-{t}@example.com"
+    doi = "10.1016/j.renene.2017.01.001"
+    bib = tmp_path / "two.bib"
+    bib.write_text("@article{topham2017, title={Sustainable decommissioning of an offshore wind farm}, author={Topham, Eva}, year={2017}}\n"
+                   "@article{lee2021, title={Export cable recovery costs}, author={Lee, Ann}, year={2021}}\n", encoding="utf-8")
+    errors = []
+    with OFF.pretend_doi_org(), sync_playwright() as pw:
+        b = getattr(pw, browser_name).launch()
+
+        def open_app(ctx):
+            page = ctx.new_page()
+            page.on("pageerror", lambda e: None if "access control checks" in str(e) else errors.append(str(e)))
+            page.on("dialog", lambda d: (errors.append("asked: " + d.message), d.dismiss()))  # merged, never asked
+            page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+            page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+            return page
+
+        def sign_in(page, email):
+            page.click('.side button.navb[data-tab="settings"]')
+            page.fill("#acctEmail", email)
+            page.click("#acctSend")
+            expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
+            page.fill("#acctCode", B.bc.start_sign_in(email)["dev_code"])
+            page.click("#acctVerify")
+            expect(page.locator("#acctSignOut")).to_be_visible(timeout=30000)
+
+        # someone with a library in the web app, saved to the cloud copy; then the tab is closed
+        ctx = b.new_context(viewport={"width": 1280, "height": 900})
+        page = open_app(ctx)
+        page.click("#wWebStart")
+        page.click('.side button.navb[data-tab="library"]')
+        page.click("#openImport")
+        page.click('[data-guide="imp-file"]')
+        page.set_input_files("#importFile", str(bib))
+        expect(page.locator("#gResult")).to_contain_text("2 added", timeout=60000)
+        page.keyboard.press("Escape")
+        sign_in(page, old)
+        expect(page.locator("#webCloudInfo")).to_contain_text("2 references", timeout=60000)
+        page.close()
+        token = access_token(old)
+        for _ in range(20):  # the tab's connection is gone
+            res = tool(token, "search_references", {"query": "decommissioning"})
+            if "cloud copy" in res["content"][0]["text"]:
+                break
+            time.sleep(0.5)
+        assert json.loads(res["content"][0]["text"])["matches"] == 1
+        res = tool(token, "add_reference", {"reference": doi})
+        assert not res["isError"] and json.loads(res["content"][0]["text"])["status"] == "added"
+        # the tab opens again: the paper Claude added is there, and Claude talks to the tab again
+        page = open_app(ctx)
+        page.click('.side button.navb[data-tab="library"]')
+        expect(page.locator("#libRows .ref")).to_have_count(3, timeout=60000)
+        expect(page.locator("#libRows")).to_contain_text("A pretend paper about wind")
+        page.wait_for_timeout(1000)
+        expect(page.locator("#libRows .ref")).to_have_count(3)
+        for _ in range(40):
+            res = tool(token, "search_references", {"query": "wind"})
+            if "cloud copy" not in res["content"][0]["text"]:
+                break
+            time.sleep(0.5)
+        out = json.loads(res["content"][0]["text"])
+        assert out["matches"] == 2 and "answered_from" not in out  # from the open tab
+
+        # a new user: connected Claude, never opened Citrello; Claude adds a paper; then they open the web app
+        token = access_token(new)
+        out = json.loads(tool(token, "search_references", {"query": ""})["content"][0]["text"])
+        assert out["total_in_library"] == 0 and "next_step" in out
+        assert not tool(token, "add_reference", {"reference": f"https://doi.org/{doi}"})["isError"]
+        page = open_app(b.new_context(viewport={"width": 1280, "height": 900}))
+        page.click("#wWebStart")
+        sign_in(page, new)
+        page.click('.side button.navb[data-tab="library"]')
+        expect(page.locator("#libRows .ref")).to_have_count(1, timeout=60000)
+        expect(page.locator("#libRows")).to_contain_text("A pretend paper about wind")
         assert not errors, errors
         b.close()

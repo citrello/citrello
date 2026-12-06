@@ -61,7 +61,9 @@ def test_a_new_account_sees_every_tool(monkeypatch):
     assert all("readOnlyHint" in t["annotations"] for t in tools)
     _, _, raw = rpc(access, "tools/call", {"name": "search_references", "arguments": {"query": "x"}})
     res = json.loads(raw)["result"]
-    assert res["isError"] and "open Citrello" in res["content"][0]["text"]  # a clear message, not a bare error
+    # nothing open and nothing saved yet: Claude learns how to get the new user started (src/offline.js)
+    out = json.loads(res["content"][0]["text"])
+    assert not res["isError"] and out["total_in_library"] == 0 and "citrello.app/app" in out["next_step"]
 
 
 def test_reviewer_never_runs_out_of_credits():
@@ -140,3 +142,26 @@ def test_admin_list_of_sign_ups():
     assert users[0]["places"] == "web app"  # the web app names itself "<browser> on <system> (web app)"
     rev = [u for u in users if u["email"] == REVIEWER]
     assert not rev or rev[0]["reviewer"] is True
+
+
+def test_dashboard_activity_numbers():
+    """The dashboard's activity: a connector request counts the account as active today (via Claude/ChatGPT) and is
+    counted per tool and result, without who made it; the funnel, sign-ups per day and weekly groups are there."""
+    import json
+    import test_bridge_offline_e2e as OFF
+    email, device, token = OFF._account()
+    OFF._tool(token, "search_references", {"query": "wind"})  # answered from the (empty) cloud copy
+    OFF._tool(token, "format_references", {"keys": ["X"]})      # needs Citrello open
+    auth = {"Authorization": "Bearer testadmin"}
+    s = json.loads(call("GET", "/admin/stats", headers=auth)[2])
+    assert s["now"]["active_today"] >= 1 and s["now"]["active_15min"] >= 1 and s["activity_since"]
+    assert {"signed_up", "connected_ai", "used_ai", "opened_citrello", "checked_claims", "paying"} <= set(s["funnel"])
+    assert s["funnel"]["used_ai"] >= 1 and s["funnel"]["connected_ai"] >= s["funnel"]["used_ai"]
+    tools = {(r["tool"], r["outcome"]) for r in s["tools_30d"]}
+    assert ("search_references", "cloud") in tools and ("format_references", "cloud_error") in tools
+    assert any(r["via"] == "ai" for r in s["active_by_day"]) and any(r["via"] == "all" for r in s["active_by_day"])
+    assert s["signups_by_day"][-1]["n"] >= 1 and s["cohorts"] and {"size", "w1", "w4", "starts"} <= set(s["cohorts"][0])
+    assert s["returned"]["eligible"] >= 0
+    users = json.loads(call("GET", "/admin/users?limit=500", headers=auth)[2])["users"]
+    me = next(u for u in users if u["email"] == email)
+    assert me["used_ai"] and me["active_days"] >= 1 and me["places"] == "web app"
