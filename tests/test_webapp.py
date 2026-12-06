@@ -348,7 +348,8 @@ def test_word_addin_suggest_items_and_render(web):
             {"items": [{"key": "gone-from-library", "csl": dict(csl, id="x", title="Kept in the document")}]}]
     _, d, _ = call(web, "POST", "/api/word-addin/render", {"style": "apa", "citations": cits})
     assert d["citations"][0] == "(Topham &amp; McMillan, 2017)"
-    assert "Wang et al., 2020" in d["citations"][1] and d["citations"][2] == "(2020)"
+    # two different Wang et al. 2020 papers (the 4th citation's is another work): newer citeproc-py adds a/b
+    assert "Wang et al., 2020" in d["citations"][1] and d["citations"][2] in ("(2020)", "(2020a)")
     assert len(d["bibliography"]) == 3 and any("Kept in the document" in b for b in d["bibliography"])
     _, d, _ = call(web, "POST", "/api/word-addin/render", {"style": "ieee", "citations": cits})
     assert d["citations"][:2] == ["[1]", "[1], [2]"]
