@@ -638,6 +638,14 @@ function requireAdmin(request, env) {
   if (!env.ADMIN_TOKEN || !safeEqual(bearer(request), env.ADMIN_TOKEN)) throw new HttpError(401, "unauthorized");
 }
 
+// The dashboard's numbers (/admin/stats, /admin/users): the admin key, or the read-only key READ_TOKEN, which can only
+// look (it can't email people or give credits), for the Claude sessions that read the dashboard
+function requireReader(request, env) {
+  const tok = bearer(request);
+  if (env.READ_TOKEN && tok && safeEqual(tok, env.READ_TOKEN)) return;
+  requireAdmin(request, env);
+}
+
 // Claude checks (src/ai.js): signed-in accounts only; errors are explained in plain words
 async function aiCall(request, env, fn) {
   const d = await deviceFromRequest(env, request);
@@ -712,7 +720,7 @@ async function stripeWebhook(request, env) {
 }
 
 async function adminStats(request, env) {
-  requireAdmin(request, env);
+  requireReader(request, env);
   const t = now(), d7 = t - 7 * 86400, d30 = t - 30 * 86400;
   const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).first().then((r) => r.n);
   return json({
@@ -801,7 +809,7 @@ async function adminActivity(env, t) {
 // The newest accounts, for the dashboard: who signed up, when, and whether they use Citrello with their AI or a plan.
 // For running the service; feature emails go only to those who agreed (newsletter).
 async function adminUsers(request, env) {
-  requireAdmin(request, env);
+  requireReader(request, env);
   const url = new URL(request.url), t = now();
   const limit = Math.min(500, Math.max(1, Number(url.searchParams.get("limit")) || 100));
   const { results } = await env.DB.prepare(`SELECT u.email, u.created_at, u.last_seen, u.newsletter,

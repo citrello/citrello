@@ -165,3 +165,13 @@ def test_dashboard_activity_numbers():
     users = json.loads(call("GET", "/admin/users?limit=500", headers=auth)[2])["users"]
     me = next(u for u in users if u["email"] == email)
     assert me["used_ai"] and me["active_days"] >= 1 and me["places"] == "web app"
+
+
+def test_read_only_key_sees_numbers_but_cannot_act():
+    """READ_TOKEN (the bridge runs with testreader): the dashboard's numbers, nothing else."""
+    reader = {"Authorization": "Bearer testreader"}
+    assert call("GET", "/admin/stats", headers=reader)[0] == 200
+    assert call("GET", "/admin/users?limit=5", headers=reader)[0] == 200
+    assert call("POST", "/admin/broadcast", {"subject": "s", "text": "t", "test_to": "x@example.com"}, reader)[0] == 401
+    assert call("GET", "/admin/subscribers.csv", headers=reader)[0] == 401
+    assert call("POST", "/admin/credits", {"email": "x@example.com", "credits": 5}, reader)[0] == 401
