@@ -564,7 +564,7 @@ def test_fix_a_paper_signed_in(browser_name, tmp_path):
         expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
         page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
         page.click("#siVerify")  # signed in: the fix carries on by itself
-        expect(res).to_contain_text("Duplicates merged", timeout=LOAD)
+        expect(res).to_contain_text("Merged:", timeout=LOAD)
         with page.expect_download() as dl:
             page.click("#chkResult a.btn.primary")
         with zipfile.ZipFile(dl.value.path()) as z:

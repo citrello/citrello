@@ -154,6 +154,9 @@
   ul.issues { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; }
   ul.issues li.problem { color: var(--err); } ul.issues li.check { color: var(--warn); } ul.issues li.ok { color: var(--ok); }
   .spick { margin-top: 8px; }
+  .page-head .ft-lead { font-size: 18px; line-height: 1.45; color: var(--ink); font-weight: 600; max-width: 720px; margin: 6px 0 0; }
+  .fixlist { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+  .fixlist li::before { content: "✓ "; color: var(--leaf); font-weight: 700; }
   .spick-list { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; max-height: 300px; overflow-y: auto; background: var(--card); }
   .spick-list:empty { display: none; }
   .spick-list li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); }
@@ -278,7 +281,7 @@
   .a-cur { fill: #14213d; stroke: #fff; stroke-width: 1.5; } .a-arrow { stroke: var(--accent); stroke-width: 3; fill: none; stroke-dasharray: 6 5; }
   .ftsum-text { font-size: 16px; } .ftsum .bar div { background: var(--leaf); }
   .ft-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; max-width: 980px; }
-  .ftway { margin: 0; display: flex; flex-direction: column; } .ftway h3 { margin: 10px 0 4px; font-size: 17px; }
+  .ftway { margin: 0; display: flex; flex-direction: column; } .ftway h3 { margin: 0 0 4px; font-size: 17px; }
   .ftway p { margin: 0 0 10px; font-size: 14px; }
   dialog.small-dlg { width: min(440px, calc(100vw - 32px)); }
   dialog.small-dlg .field input { font-size: 15px; }
@@ -300,8 +303,6 @@
   .g-ask p { margin: 0 0 6px; }
   @keyframes flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30%, 70% { box-shadow: 0 0 0 5px var(--lemon); } }
   .flash { animation: flash 1.6s ease 1; border-radius: 12px; }
-  .ftway-art { border-radius: 10px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
-  .ftway-art svg { display: block; width: 100%; height: auto; }
   #papersMsg { max-width: 980px; margin: 12px 0; }
   .ftlist .ftrow { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
   .ftlist .ftrow:first-child { border-top: 0; }
@@ -484,8 +485,8 @@
       <select id="projectFilter" class="hidden" aria-hidden="true"><option value="*">All projects</option></select>
       <div class="page-head lib-head"><div><h1 id="libTitle">Library</h1>
 </div>
-        <div class="actions"><button class="primary" id="openAdd">Add several</button><button id="openImport">Import</button>
-          <button id="openExport">Export</button><button id="verifyBtn" title="Check the references shown against Crossref">Verify online</button></div></div>
+        <div class="actions"><button id="openAdd">Add several</button><button id="openImport">Import</button>
+          <button id="openExport">Export</button><button class="primary" id="verifyBtn" title="Check the references shown against Crossref">Verify online</button></div></div>
 
       <div class="panel hidden" id="verifyPanel">
         <strong>Verify online</strong>
@@ -495,8 +496,8 @@
       </div>
 
       <div class="panel hidden" id="addPanel">
-        <strong>Add references</strong>
-        <p class="muted small" style="margin:2px 0 8px">One per line: a DOI (best), a link to the paper or web page, or a full reference as typed in a paper. Citrello looks each one up, checks it and skips duplicates.</p>
+        <strong>Add several</strong>
+        <p class="muted small" style="margin:2px 0 8px">One per line: DOIs, links or references as typed. Citrello checks each one and skips duplicates.</p>
         <textarea id="addText" placeholder="10.1016/j.renene.2016.10.066&#10;https://www.nature.com/articles/s41565-017-0052-4&#10;Vetters, J., Thomassen, G. and Van Passel, S. (2024) 'Sailing through end-of-life challenges…'"></textarea>
         <div class="row">
           <input type="text" id="addProject" list="projectList" placeholder="Project (optional)">
@@ -554,13 +555,14 @@
       <p class="muted small" id="libNoMatch" style="display:none">Nothing in your library matches. To add it, paste its DOI, a link, or the full reference.</p>
       <p class="small muted" style="margin-top:10px">Tick references to add them to a project, move them or delete them. Shift-click ticks a range.</p>
     </div>
-    <aside class="detail" id="detail" aria-live="polite"><div class="empty-detail"><b>Pick a reference</b>Its details, citation marker and formatted reference appear here.</div></aside>
+    <aside class="detail" id="detail" aria-live="polite"><div class="empty-detail"><b>Pick a reference</b>Its details and copy buttons appear here.</div></aside>
   </section>
 
   <!-- ================= FULL TEXTS ================= -->
   <section id="tab-papers" class="hidden">
     <div class="page-head"><div><h1>Full texts</h1>
-      <p>Claude and ChatGPT can read these papers. Only the text is kept, never the PDF.</p></div></div>
+      <p class="ft-lead" id="ftLead">To check your claims, here or with Claude and ChatGPT, Citrello needs the full text of your references.</p>
+      <p class="small muted" style="margin:4px 0 0">Only the text is kept, never the PDF.</p></div></div>
     <div class="card ftsum"><div id="ftSumText" class="ftsum-text"></div><div class="bar"><div id="ftSumBar"></div></div></div>
     <label class="small" style="display:block;margin:0 0 10px"><input type="checkbox" id="ftVerify" checked>
       Check DOIs online first (recommended)</label>
@@ -575,10 +577,9 @@
   <section id="tab-documents" class="hidden">
     <div class="card" id="chkCard">
       <h2>Check and fix a document</h2>
-      <p class="muted">A Word document, a PDF or a LaTeX project, from any reference manager. Citrello checks every reference and fixes your paper.</p>
-      <label class="drop" id="chkDrop"><input type="file" id="chkFile" accept=".docx,.pdf,.tex,.ltx,.zip,.bib" hidden>
-        <div id="chkDropText"><strong>Choose a Word file, a PDF or a LaTeX project</strong> or drag it here
-          <div class="small muted" style="margin-top:4px">.docx, .pdf, .tex, or an Overleaf .zip (Menu → Download → Source)</div></div></label>
+            <label class="drop" id="chkDrop"><input type="file" id="chkFile" accept=".docx,.pdf,.tex,.ltx,.zip,.bib" hidden>
+        <div id="chkDropText"><strong>Drop your paper here</strong> or choose it
+          <div class="small muted" style="margin-top:4px">Word, PDF, LaTeX or Overleaf .zip</div></div></label>
       <div id="chkResult"></div>
       <div id="texResult"></div>
     </div>
@@ -1158,38 +1159,6 @@ Object.assign(A, {
 });
 const fileDrop = (what) => `<label class="drop" for="importFile"><input type="file" id="importFile" accept=".ris,.bib,.json,.txt,.xml" hidden>
   <strong>Choose ${esc(what)}</strong> or drag it here</label>`;
-Object.assign(A, {
-  // the browser with the Citrello extension's button, fetching papers in background tabs
-  extension() {
-    const tab = (x, label, on) => `<rect class="${on ? "a-hi" : "a-box"}" x="${x}" y="40" width="96" height="22" rx="6"/>
-      <text class="${on ? "a-txt" : "a-mut"}" x="${x + 10}" y="55" style="font-size:11px">${label}</text>`;
-    return A.svg("The Citrello extension visiting papers in background tabs", A.win("Your browser",
-      tab(40, "Citrello", true) + tab(142, "Paper 1 ✓", false) + tab(244, "Paper 2…", false) +
-      `<circle class="a-btn" cx="430" cy="51" r="11"/><text class="a-btnt" x="430" y="56" text-anchor="middle" style="font-size:12px">C</text>
-       <text class="a-txt" x="60" y="104">Fetching full texts with your access</text>
-       <rect class="a-line" x="60" y="118" width="360" height="8" rx="4"/><rect class="a-ok" x="60" y="118" width="150" height="8" rx="4"/>
-       <text class="a-mut" x="60" y="150">12 of 30 · 10 full texts added</text>`));
-  },
-  // a list of references, the free ones getting their text
-  freeTexts() {
-    const rows = [["Topham2017", true], ["Vetters2024", true], ["LeCun2015", false]].map(([k, ok], i) => {
-      const y = 70 + i * 36;
-      return `<rect class="a-box" x="50" y="${y - 20}" width="380" height="30" rx="8"/><text class="a-txt" x="64" y="${y}">${k}</text>
-        <text class="${ok ? "a-ok" : "a-mut"}" x="300" y="${y}" style="font:700 12px Figtree,sans-serif">${ok ? "Free text ✓" : "Needs your access"}</text>`;
-    }).join("");
-    return A.svg("References getting their free full text", A.win("Citrello", rows));
-  },
-  // PDFs going into Citrello, and only their text staying
-  papers() {
-    const pdf = (x, y) => `<path class="a-win" d="M${x} ${y}h40l14 14v62a6 6 0 0 1-6 6h-48a6 6 0 0 1-6-6v-70a6 6 0 0 1 6-6z"/>
-      <text class="a-mut" x="${x + 24}" y="${y + 50}" text-anchor="middle">PDF</text>`;
-    return A.svg("PDFs going into Citrello, which keeps their text for the AI", pdf(40, 40) + pdf(70, 60) + pdf(100, 80) +
-      `<path class="a-arrow" d="M175 115h80"/><rect class="a-win" x="270" y="44" width="180" height="130" rx="12"/>
-       <text class="a-txt" x="290" y="72">Topham2017</text><text class="a-ok" x="290" y="92" style="font:700 12px Figtree,sans-serif">Full text ✓</text>
-       <rect class="a-line" x="290" y="106" width="140" height="7" rx="3"/><rect class="a-line" x="290" y="122" width="120" height="7" rx="3"/>
-       <rect class="a-line" x="290" y="138" width="130" height="7" rx="3"/><text class="a-mut" x="290" y="162">The AI can read it</text>`);
-  },
-});
 Object.assign(GUIDES, {
   "imp-file": () => ({title: "Import from a file", sections: [
     {art: A.files(), title: "RIS, BibTeX, CSL-JSON or EndNote XML", html: `<p>Exported from any reference manager: Zotero (right-click a collection → Export), Mendeley, EndNote, Papers, JabRef… Your keys and duplicates are handled for you.</p>${fileDrop("a file")}`},
@@ -1705,7 +1674,7 @@ $("projNav").onclick = (ev) => {
 
 async function renderDetail() {
   const box = $("detail");
-  if (!selKey) { box.innerHTML = `<div class="empty-detail"><b>Pick a reference</b>Its details, citation marker and formatted reference appear here.</div>`; return; }
+  if (!selKey) { box.innerHTML = `<div class="empty-detail"><b>Pick a reference</b>Its details and copy buttons appear here.</div>`; return; }
   const key = selKey;
   let it;
   try { it = await api(`/api/library/item?key=${encodeURIComponent(key)}`); } catch (e) { box.innerHTML = `<div class="notice err">${esc(e.message)}</div>`; return; }
@@ -1719,9 +1688,9 @@ async function renderDetail() {
     <div class="m">${esc(it.names.join(", ") || it.authors)}${it.year ? " · " + esc(it.year) : ""}${where ? "<br>" + esc(where) : ""}
       ${it.doi ? `<br><a href="https://doi.org/${encodeURIComponent(it.doi).replace(/%2F/g, "/")}" target="_blank" rel="noopener">${esc(it.doi)}</a>` : it.url ? `<br><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url)}</a>` : ""}</div>
     ${it.checks && it.checks.length ? `<h4>Reliability</h4>${issuesList(it.checks)}` : it.reliability === "verified" ? `<h4>Reliability</h4><ul class="issues"><li class="ok">Matches the publisher's record. Not retracted.</li></ul>` : ""}
-    ${f.reference ? `<h4>In ${esc(f.style)}</h4><div class="formatted">${esc(f.reference)}</div>
-      <div class="row small" style="margin:6px 0 0;align-items:center"><button data-copy="${esc(f.reference)}">Copy reference</button>
-        <span class="muted">In the text: ${esc(f.citation)}</span> <button class="link" data-copy="${esc(f.citation)}">Copy</button></div>` : ""}
+    ${f.reference ? `<h4>Copy in ${esc(f.style)}</h4>
+      <div class="row copyrow"><button data-copy="${esc(f.reference)}" title="${esc(f.reference)}">Reference</button>
+        <button data-copy="${esc(f.citation)}" title="${esc(f.citation)}">In-text citation</button></div>` : ""}
     <h4>Full text</h4>${fullTextBox(it)}
     <h4>Projects</h4>
     <div>${it.projects.length ? it.projects.map((p) => `<span class="tag">${esc(p)}</span>`).join("") : '<span class="small muted">None</span>'}</div>
@@ -1729,14 +1698,40 @@ async function renderDetail() {
     <p class="small muted keyline" style="margin:14px 0 0">Citation key <code class="key">${esc(it.key)}</code> · <button class="link" data-copy="\\cite{${esc(it.key)}}">Copy \\cite for LaTeX</button></p>`;
 }
 function fullTextBox(it) {
-  const ft = it.fulltext_info;
-  if (ft) return `<p class="small" style="margin:0"><span class="ftmark">Full text</span> ChatGPT and Claude can read this paper
-      (${ft.words.toLocaleString()} words, added ${esc(ft.added)}).</p>
+  if (it.fulltext_info) return `<p class="small" style="margin:0"><span class="ftmark">Full text</span> Saved: Claude and ChatGPT can read it.</p>
     <div class="row" style="margin-top:6px"><a class="btn" href="/api/fulltext/text?key=${encodeURIComponent(it.key)}">See the text</a>
       <button class="link" data-ft-remove="${esc(it.key)}">Remove</button></div>`;
-  return `<p class="small muted" style="margin:0">Add the paper's text so ChatGPT and Claude can check what it says. Only the text is kept, not the PDF.</p>
-    <label class="drop ftdrop" style="padding:12px;margin-top:6px"><input type="file" accept=".pdf" data-ft-key="${esc(it.key)}" hidden>
-      <strong>Choose the PDF</strong> or drop it here</label>`;
+  const page = it.doi ? "https://doi.org/" + encodeURIComponent(it.doi).replace(/%2F/g, "/") : it.url;
+  return (page ? `<div class="row" style="margin-top:2px"><button class="primary" data-ft-get="${esc(it.key)}">Get full text</button>
+      <a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open paper</a></div>
+    <p class="small muted" style="margin:6px 0 0">Make sure you have access to the paper.</p>
+    <div id="ftOneMsg" class="small" role="status"></div>` : "") +
+    `<label class="drop ftdrop" style="padding:10px;margin-top:8px"><input type="file" accept=".pdf" data-ft-key="${esc(it.key)}" hidden>
+      ${page ? "Or drop its PDF here" : "<strong>Choose the PDF</strong> or drop it here"}</label>`;
+}
+// One paper's full text: with the extension, it opens the paper with your access; without, a free legal copy
+async function getOneFullText(key, btn) {
+  const it = lib.items.find((i) => i.key === key) || {};
+  const say = (kind, html) => { if ($("ftOneMsg")) $("ftOneMsg").innerHTML = `<div class="notice ${kind}" style="margin-top:6px">${html}</div>`; };
+  btn.disabled = true;
+  try {
+    if (extVersion) {
+      window.postMessage({citrelloExt: "fetch", papers: [{key, doi: it.doi, url: it.url, title: it.title, type: it.type}], fast: !!window.CITRELLO_TEST_FAST}, location.origin);
+      say("ok", "Getting it in a background tab… It shows here when it's done.");
+      return;
+    }
+    const {id} = await post("/api/fulltext/find-free", {keys: [key]});
+    say("warn", "Looking for a free copy…");
+    for (let i = 0; i < 120; i++) {
+      await new Promise((r) => setTimeout(r, 700));
+      const st = await api(`/api/fulltext/find-free/${id}`);
+      if (!st.done) continue;
+      if (st.error) return say("err", esc(st.error));
+      if (st.result && st.result.found) { toast("Full text added"); loadLibrary(); return; }
+      return say("warn", `No free copy found. With the <a href="${EXT_URL}" target="_blank" rel="noopener">browser extension</a>, Citrello gets it with your access, or drop the PDF below.`);
+    }
+  } catch (e) { say("err", esc(e.message)); }
+  finally { btn.disabled = false; }
 }
 async function attachPdfTo(key, file) {
   if (!file) return;
@@ -1757,7 +1752,8 @@ $("detail").onclick = async (ev) => {
   if (t.dataset.ftRemove && confirm("Remove this paper's text? ChatGPT and Claude won't be able to read it.")) {
     await post("/api/fulltext/remove", {key: t.dataset.ftRemove}); loadLibrary();
   }
-  if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast(t.dataset.copy.length > 40 ? "Copied" : "Copied " + t.dataset.copy); }
+  if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast(t.dataset.copy.length > 40 ? "Copied the reference" : "Copied " + t.dataset.copy); }
+  if (t.dataset.ftGet) getOneFullText(t.dataset.ftGet, t);
   if (t.dataset.del && confirm(`Delete ${t.dataset.del} from your library?`)) { await post("/api/library/delete", {keys: [t.dataset.del]}); selKey = null; loadLibrary(); }
   if (t.dataset.proj) {
     const it = lib.items.find((i) => i.key === t.dataset.proj);
@@ -2045,9 +2041,9 @@ async function attachPdfs(files) {
 // ---------- the Full texts tab ----------
 let papersLib = {items: []};
 function renderPapersWays() {
-  const card = (art, title, html) => `<div class="card ftway"><div class="ftway-art">${art}</div><h3>${title}</h3>${html}</div>`;
+  const card = (title, html) => `<div class="card ftway"><h3>${title}</h3>${html}</div>`;
   $("ftWays").innerHTML =
-    card(A.extension(), "Every paper you can open", (extVersion
+    card("Every paper you can open", (extVersion
       ? `<p>Citrello opens each paper in a background tab, with your university access, and keeps its text.</p>
          <button class="primary" id="ftGet">Get the full texts</button>`
       : `<p>Free, legal copies (Unpaywall, Europe PMC, arXiv).</p>
@@ -2057,7 +2053,7 @@ function renderPapersWays() {
       `<p class="small ft-tip"><b>Tip:</b> sign in to your university library (or VPN) first.</p>
        <div class="bar hidden" id="ftFreeBarWrap"><div id="ftFreeBar"></div></div><div id="ftFreeMsg" class="small"></div>
        ${extVersion ? "" : `<p class="small muted web-only" style="margin:6px 0 0">Only the DOI goes to Citrello's server; nothing is kept.</p>`}`) +
-    card(A.papers(), "PDFs you already have", `<p>Each is matched to its reference; only the text is kept.</p>
+    card("PDFs you already have", `<p>Each is matched to its reference; only the text is kept.</p>
        <label class="drop" for="ftFiles" style="padding:14px"><input type="file" id="ftFiles" accept=".pdf" multiple hidden><strong>Choose PDFs</strong> or drag them here</label>
        <div class="row" style="margin-top:8px"><label class="btn" for="ftFolder">Choose a whole folder…</label><input type="file" id="ftFolder" webkitdirectory multiple hidden></div>
        <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="ftAdd" checked> Add papers that aren't in my library yet</label>
@@ -2272,7 +2268,7 @@ async function checkFile(file) {
   srcFilter = "all"; srcShown = 20; srcNote = null;
   if (/\.(tex|ltx|zip|bib)$/i.test(file.name)) return texUpload(file);
   if (!/\.(docx|pdf)$/i.test(file.name)) return notice("chkResult", "err", "Please choose a Word document (.docx), a PDF, or a LaTeX .tex or .zip file.");
-  $("chkDropText").innerHTML = `<strong>${esc(file.name)}</strong> · choose another file to check it`;
+  $("chkDropText").innerHTML = `<strong>${esc(file.name)}</strong> · drop another to switch`;
   notice("chkResult", "warn", "Reading the document…");
   try {
     const {id} = await api("/api/doccheck", {method: "POST", body: await file.arrayBuffer(), headers: {"X-Filename": encodeURIComponent(file.name)}});
@@ -2299,7 +2295,7 @@ function renderCheck() {
       <div class="bar"><div style="width:${c.n ? Math.round(100 * c.i / c.n) : 3}%"></div></div>`;
     return;
   }
-  const r = c.report, problems = r.counts.problem + r.citation_issues.filter((x) => x.level === "problem").length;
+  const r = c.report;
   const name = c.name.replace(/\.(docx|pdf)$/i, "");
   const newOnes = r.refs.filter((x) => !x.in_library).length;
   let h = `<div class="chips" id="chkChips" style="margin-top:14px">
@@ -2308,48 +2304,45 @@ function renderCheck() {
       ${r.counts.check ? `<span class="chip warn">${r.counts.check} to check</span>` : ""}
       ${r.counts.problem ? `<span class="chip bad">${r.counts.problem} with problems</span>` : ""}
       ${r.duplicates ? `<span class="chip bad">${r.duplicates} duplicate${r.duplicates > 1 ? "s" : ""}</span>` : ""}</div>`;
-  if (!r.online) h += `<div class="notice warn">Citrello couldn't go online, so the references weren't checked against the publishers' records. The other checks below still apply.</div>`;
-  h += r.citation_issues.length ? `<div id="chkCites" style="padding-top:1px"><h3>Citations and the reference list</h3><ul class="issues">${r.citation_issues.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join("")}</ul></div>`
-       : `<div class="notice ok" id="chkCites">Every citation matches the reference list, and there are no duplicates.</div>`;
+  if (!r.online) h += `<div class="notice warn">Offline: references weren't checked online.</div>`;
+  h += r.citation_issues.length ? `<div id="chkCites" style="padding-top:1px"><h3>Citations</h3><ul class="issues">${r.citation_issues.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join("")}</ul></div>`
+       : `<div class="notice ok" id="chkCites">Every citation matches the list. No duplicates.</div>`;
   const flagged = r.refs.filter((x) => ["problem", "check"].includes(x.reliability) && x.checks.length);
-  if (flagged.length) h += `<div id="chkRefs" style="padding-top:1px"><h3>References to look at</h3><ul class="issues">${flagged.sort((a, b) => (a.reliability === "problem" ? 0 : 1) - (b.reliability === "problem" ? 0 : 1))
+  if (flagged.length) h += `<div id="chkRefs" style="padding-top:1px"><h3>References</h3><ul class="issues">${flagged.sort((a, b) => (a.reliability === "problem" ? 0 : 1) - (b.reliability === "problem" ? 0 : 1))
       .map((x) => `<li class="${x.reliability}"><b>[${x.number}]</b> ${esc(x.authors)} (${esc(x.year || "n.d.")}) ${esc(x.title)}: ${x.checks.map((k) => esc(k.text)).join("; ")}</li>`).join("")}</ul></div>`;
   h += `<details><summary>All ${r.references} references</summary><div class="table-wrap"><table>
-      <thead><tr><th>#</th><th>Reference</th><th>Reliability</th><th class="hide-sm">Library</th></tr></thead><tbody>
+      <thead><tr><th>#</th><th>Reference</th><th>Reliability</th></tr></thead><tbody>
       ${r.refs.map((x) => `<tr class="${x.reliability || ""}"><td class="n">${x.number}</td>
         <td><div class="t">${esc(x.title)}</div><div class="meta">${[x.authors, x.year, x.container, x.doi].filter(Boolean).map(esc).join(" · ")}</div>${issuesList(x.checks)}</td>
-        <td>${relTag(x.reliability)}</td><td class="hide-sm">${x.in_library ? '<span class="tag ok">In library</span>' : '<span class="tag new">New</span>'}</td></tr>`).join("")}
+        <td>${relTag(x.reliability)}</td></tr>`).join("")}
       </tbody></table></div></details>`;
-  h += `<div class="row" style="margin-top:14px">
-      ${c.added !== null ? `<div class="notice ok" style="margin:0">${c.added} added to your library${c.added < r.references ? "; the rest were already there" : ""}.
-          <button class="link" data-open-project="${esc(name)}">See them</button></div>`
-        : `<input type="text" id="chkProject" list="projectList" value="${esc(name)}" placeholder="Project">
-           <button class="primary" id="chkAdd" ${newOnes ? "" : "disabled"}>${newOnes ? `Add ${newOnes} new reference${newOnes > 1 ? "s" : ""} to my library` : "All are in your library"}</button>`}
-      <a class="btn" href="/api/doccheck/${id}/report.csv">Download the report (.csv)</a></div>`;
   if (r.source !== "pdf") {
     const f = c.fixed;
-    h += `<div class="panel" id="chkFixPanel" style="margin-top:16px"><strong>Fix and format</strong>
-      <p class="small muted" style="margin:4px 0 0">Citrello writes a corrected Word copy: every citation (typed or from any reference manager) becomes a live citation, details are corrected from the publisher's record, duplicates are merged, and the reference list is rebuilt in the style you choose, with correct numbering. Your original file isn't changed. The references are also added to your library (they're what the live citations use).</p>`;
+    h += `<div class="panel" id="chkFixPanel" style="margin-top:16px"><strong>Fix my document</strong>`;
     if (f) {
-      h += `<div class="notice ok">Fixed: ${f.citations} citations and ${f.entries} references in ${esc(f.style)}.</div>
-        <div class="row"><a class="btn primary" id="chkFixed" href="/api/doccheck/${id}/fixed.docx">Download the fixed document</a></div>`;
+      const out = `${name}-citrello.docx`;
+      h += `<div class="notice ok">Done: ${f.citations} live citations, ${f.entries} references in ${esc(f.style)}.</div>
+        <div class="row"><a class="btn primary" id="chkFixed" href="/api/doccheck/${id}/fixed.docx" download="${esc(out)}">Download ${esc(out)}</a>
+          <button class="link" data-open-project="${esc(name)}">See the references in my library</button></div>`;
       const li = (arr) => `<ul class="issues">${arr.join("")}</ul>`;
-      if (f.corrected.length) h += `<h3>Corrected from the publisher's record</h3>` + li(f.corrected.map((x) => `<li class="ok">[${x.number}] ${esc(x.title)}: ${x.changes.map(esc).join(", ")}</li>`));
-      if (f.merged.length) h += `<h3>Duplicates merged</h3>` + li(f.merged.map((x) => `<li class="ok">${esc(x)}</li>`));
-      if (f.dropped_uncited.length) h += `<h3>Removed from the list (never cited)</h3>` + li([`<li class="check">${f.dropped_uncited.map((n) => `[${n}]`).join(", ")}</li>`]);
-      if (f.still_problems.length || f.unfixable.length) h += `<h3>Still needs you</h3>
-        <p class="small muted" style="margin:0">Citrello can't fix these by itself: a retracted paper or a DOI that doesn't exist needs a different source or a corrected reference. Change them in your Word file (or in your library), then check the document again.</p>` + li([
+      const changed = [...f.corrected.map((x) => `<li class="ok">[${x.number}] ${esc(x.title)}: ${x.changes.map(esc).join(", ")}</li>`),
+        ...f.merged.map((x) => `<li class="ok">Merged: ${esc(x)}</li>`),
+        ...(f.dropped_uncited.length ? [`<li class="check">Removed (never cited): ${f.dropped_uncited.map((n) => `[${n}]`).join(", ")}</li>`] : [])];
+      if (changed.length) h += `<details><summary>What changed (${changed.length})</summary>${li(changed)}</details>`;
+      if (f.still_problems.length || f.unfixable.length) h += `<h3>Still needs you</h3>` + li([
           ...f.still_problems.map((x) => `<li class="problem">${esc(x.title)}: ${esc(x.text)}</li>`),
           ...f.unfixable.map((t) => `<li class="problem">${esc(t)}</li>`)]);
     } else {
-      h += `<div class="row"><select id="chkStyle" aria-label="Citation style">${styles.map((st) => `<option value="${st.id}">${esc(st.title)}</option>`).join("")}</select>
-        <button class="primary" id="chkFix">Fix and format</button></div>
-        <div class="spick"><input type="search" id="chkFind" placeholder="Another journal? Type its name" aria-label="Find a journal's style" autocomplete="off">
-        <ul class="spick-list" id="chkFindList" aria-label="Matching styles"></ul><div class="small muted" id="chkFindMsg" role="status"></div></div>`;
+      h += `<ul class="fixlist"><li>Make them live citations</li><li>Correct details from the publisher</li><li>Merge duplicates</li><li>Rebuild the reference list</li></ul>
+        <div class="row"><select id="chkStyle" aria-label="Citation style">${styles.map((st) => `<option value="${st.id}">${esc(st.title)}</option>`).join("")}</select>
+        <button class="primary" id="chkFix">Fix my document</button><button class="link" id="chkOther">Another journal?</button></div>
+        <div class="spick hidden" id="chkFindBox"><input type="search" id="chkFind" placeholder="Type the journal's name" aria-label="Find a journal's style" autocomplete="off">
+        <ul class="spick-list" id="chkFindList" aria-label="Matching styles"></ul><div class="small muted" id="chkFindMsg" role="status"></div></div>
+        <p class="small muted" style="margin:6px 0 0">Your file stays as it is: you get a copy.</p>`;
     }
     h += `</div>`;
   } else {
-    h += `<p class="small muted">A PDF can't be changed. To get a fixed document, check the Word version.</p>`;
+    h += `<p class="small muted">A PDF can't be fixed: check the Word file instead.</p>`;
   }
   h += sourcesPanel(c, r, newOnes);
   $("chkResult").innerHTML = h;
@@ -2368,13 +2361,9 @@ function renderCheck() {
     }
     $("chkFix").disabled = true; $("chkFix").textContent = "Fixing…";
     try { chk = await post(`/api/doccheck/${id}/fix`, {style: $("chkStyle").value, project: name}); chk.id = id; renderCheck(); loadLibrary(); }
-    catch (e) { toast(e.message); $("chkFix").disabled = false; $("chkFix").textContent = "Fix and format"; }
+    catch (e) { toast(e.message); $("chkFix").disabled = false; $("chkFix").textContent = "Fix my document"; }
   };
-  if ($("chkAdd")) $("chkAdd").onclick = async () => {
-    $("chkAdd").disabled = true;
-    try { chk = await post(`/api/doccheck/${id}/add`, {project: $("chkProject").value}); chk.id = id; renderCheck(); toast("Added to your library"); loadLibrary(); }
-    catch (e) { toast(e.message); $("chkAdd").disabled = false; }
-  };
+  if ($("chkOther")) $("chkOther").onclick = () => { show("chkFindBox"); hide("chkOther"); $("chkFind").focus(); };
 }
 
 // ---------- documents: what the sources say ----------
@@ -2407,14 +2396,11 @@ const srcOpen = new Set();  // "More details" opened ("sentence.paper")
 const srcFinds = {};       // "sentence.paper" -> {kind: "library", state, papers, error}
 
 function sourcesPanel(c, r, newOnes) {
-  const head = `<div class="panel" id="chkSrcPanel" style="margin-top:16px"><strong>What your sources say</strong>
-    <p class="small muted" style="margin:4px 0 8px">For each sentence that cites a paper: does the paper really say it? Citrello finds the passages in the paper's full text, and Claude reads them and answers, with the exact words from the paper.</p>`;
-  if (r.source === "pdf") return head + `<p class="small">This works on Word documents for now: check the Word version of this paper to see what your sources say.</p></div>`;
+  const head = `<div class="panel" id="chkSrcPanel" style="margin-top:16px"><strong>Check my claims</strong>
+    <p class="small muted" style="margin:4px 0 8px">Does each paper say what you cite it for?</p>`;
+  if (r.source === "pdf") return head + `<p class="small">Works on Word files: check the Word version.</p></div>`;
   const s = c.sources;
-  if (!s) return head + (newOnes && c.added === null
-    ? `<button class="primary" id="chkSources" data-add="1">Add the ${newOnes} new reference${newOnes > 1 ? "s" : ""} to my library and show what they say</button>
-       <p class="small muted" style="margin:6px 0 0">Citrello looks for the papers' text in your library, so they need to be there (in the project “${esc(c.name.replace(/\.docx$/i, ""))}”).</p>`
-    : `<button class="primary" id="chkSources">Show what my sources say</button>`) + `</div>`;
+  if (!s) return head + `<button class="primary" id="chkSources">Check my claims</button></div>`;
   const n = s.counts, missing = srcMissing(s);
   const count = (k) => s.sentences.reduce((a, x) => a + x.papers.filter((p) => p.status === k).length, 0);
   let h = head + `<div class="chips" id="chkSrcChips"><span class="chip">${n.sentences} cited sentence${n.sentences === 1 ? "" : "s"}</span>
@@ -2422,18 +2408,15 @@ function sourcesPanel(c, r, newOnes) {
         .map(([k, cls, label]) => count(k) ? `<span class="chip ${cls}">${count(k)} ${label}</span>` : "").join("")}
       ${missing.length ? `<span class="chip warn">${missing.length} paper${missing.length === 1 ? "" : "s"} without text yet</span>` : ""}
       ${n.not_in_library ? `<span class="chip bad">${n.not_in_library} not in your library</span>` : ""}</div>`;
+  if (c.added) h += `<p class="small muted" style="margin:0 0 6px">${c.added} added to your library · <button class="link" data-open-project="${esc(c.name.replace(/\.(docx|pdf)$/i, ""))}">See them</button></p>`;
   h += `<div id="srcAi">${aiLine(s)}</div>`;
   if (!n.sentences) h += `<div class="notice warn">No sentence with a citation was found in this document.</div>`;
-  if (n.not_in_library && c.added === null) h += `<div class="notice warn src-act"><span>Some cited papers aren't in your library, so Citrello can't look for their text.</span>
-      <button id="srcAddRefs">Add them to my library</button></div>`;
-  if (missing.length) h += `<div class="src-get" id="srcGet"><b>${missing.length} cited paper${missing.length === 1 ? " has" : "s have"} no text yet.</b> Get ${missing.length === 1 ? "it" : "them"} here, and the sentences below fill in as the texts arrive.
+  if (missing.length) h += `<div class="src-get" id="srcGet"><b>${missing.length} paper${missing.length === 1 ? "" : "s"} without text</b>
       <div class="row" style="margin-top:8px">${extVersion
-        ? `<button class="primary" id="srcFetch">Get their full texts with my access</button>`
-        : `<button class="primary" id="srcFetch">Get the free ones now</button><a class="btn" href="${EXT_URL}" target="_blank" rel="noopener">Get the extension for the rest</a>`}
-        <label class="btn" for="srcPdfs">I have the PDFs…</label><input type="file" id="srcPdfs" accept=".pdf" multiple hidden></div>
-      <p class="small muted" style="margin:6px 0 0">${extVersion ? `The extension opens each paper in a background tab with your login, about one every 15 seconds${missing.length > 3 ? ` (about ${Math.ceil(missing.length * 15 / 60)} minutes)` : ""}. Keep working meanwhile.`
-        : "Without the browser extension, Citrello can only get legal free copies; the extension opens the others with your university login."}
-        Tip: sign in to your university library in this browser first.</p>
+        ? `<button class="primary" id="srcFetch">Get full texts</button>`
+        : `<button class="primary" id="srcFetch">Get the free ones</button><a class="btn" href="${EXT_URL}" target="_blank" rel="noopener">Get the extension for the rest</a>`}
+        <label class="btn" for="srcPdfs">Add PDFs…</label><input type="file" id="srcPdfs" accept=".pdf" multiple hidden></div>
+      <p class="small muted" style="margin:6px 0 0">Make sure you have access to the papers.</p>
       <div id="srcFetchMsg">${srcNote ? `<div class="notice ${srcNote[0]}">${srcNote[1]}</div>` : ""}</div></div>`;
   else if (srcNote) h += `<div id="srcFetchMsg"><div class="notice ${srcNote[0]}">${srcNote[1]}</div></div>`;
   if (n.sentences > 5) h += `<div class="chips src-filter" role="group" aria-label="Show">${SRC_FILTERS.map(([k, label]) => {
@@ -2474,14 +2457,14 @@ function findHtml(id) {  // better sources from the library (not the web: a web 
   const f = srcFinds[id]; if (!f) return "";
   if (f.state === "busy") return `<div class="src-found small muted">Claude is reading the best candidates in your library…</div>`;
   if (f.error) return `<div class="src-found"><div class="notice err">${esc(f.error)}</div></div>`;
-  const more = `<span class="small muted"> Papers without their full text are only checked from their abstract: add their text (Full texts) to include them fully.</span>`;
+  const more = `<span class="small muted"> Papers without full text are judged on their abstract.</span>`;
   if (!f.papers.length) return `<div class="src-found small">No paper in your library clearly supports this sentence.${more}</div>`;
   return `<div class="src-found"><p class="small" style="margin:0 0 4px"><b>Found in your library</b></p>` + f.papers.map((p) => `<div class="src-cand">
       <div><span class="tag ${p.verdict === "supports" ? "ok" : "warn"}">${p.verdict === "supports" ? "Supports this" : "Partly"}</span>
         <b>${esc(p.label)}</b> <span class="muted">${esc(p.title)}</span></div>
       ${p.quote ? `<blockquote class="src-q supports">“${esc(p.quote)}”<span class="small muted">${p.full_text ? "From the full text" : "From the abstract only (no full text yet)"}</span></blockquote>` : ""}
       ${p.reason ? `<p class="src-reason">${esc(p.reason)}</p>` : ""}
-      <div class="row" style="margin:4px 0 0"><button data-copy="[@${esc(p.key)}]">Copy citation</button><span class="small muted">Paste it into your sentence: Fix and format turns it into a real citation.</span></div></div>`).join("") + `</div>`;
+      <div class="row" style="margin:4px 0 0"><button data-copy="[@${esc(p.key)}]">Copy citation</button></div></div>`).join("") + `</div>`;
 }
 function srcMissing(s) {  // the cited papers in the library without text, once each
   const seen = new Map();
@@ -2494,7 +2477,7 @@ async function runSources(add, quiet) {
   try { chk = await post(`/api/doccheck/${id}/sources`, {add: !!add, project: chk.name.replace(/\.docx$/i, "")}); chk.id = id;
         for (const k of Object.keys(srcFinds)) delete srcFinds[k];
         renderCheck(); aiJudgeAll(); if (add) loadLibrary(); }
-  catch (e) { if (!quiet) toast(e.message); if ($("chkSources")) { $("chkSources").disabled = false; $("chkSources").textContent = "Show what my sources say"; } }
+  catch (e) { if (!quiet) toast(e.message); if ($("chkSources")) { $("chkSources").disabled = false; $("chkSources").textContent = "Check my claims"; } }
 }
 
 // ---------- Claude's verdicts (credits): through Citrello's server, with this account ----------
@@ -2687,8 +2670,7 @@ async function srcAddPdfs(files, key) {
 }
 let srcPending = false;
 function bindSources() {
-  if ($("chkSources")) $("chkSources").onclick = () => runSources($("chkSources").dataset.add === "1");
-  if ($("srcAddRefs")) $("srcAddRefs").onclick = () => runSources(true);
+  if ($("chkSources")) $("chkSources").onclick = () => runSources(true);  // the document's references go to the library first
   if ($("srcFetch")) $("srcFetch").onclick = srcFetchTexts;
   if ($("srcAiGo")) $("srcAiGo").onclick = () => { try { localStorage.setItem("citrelloAiOk", "1"); } catch {} aiJudgeAll(true); };
   if ($("srcPdfs")) $("srcPdfs").onchange = (e) => { const f = [...e.target.files]; e.target.value = ""; srcAddPdfs(f); };
@@ -2708,7 +2690,7 @@ function bindSources() {
 // ---------- documents: LaTeX ----------
 let texJob = null, texTimer = null;
 async function texUpload(file) {
-  $("chkDropText").innerHTML = `<strong>${esc(file.name)}</strong> · choose another file to check it`;
+  $("chkDropText").innerHTML = `<strong>${esc(file.name)}</strong> · drop another to switch`;
   notice("texResult", "warn", `Checking ${esc(file.name)}…`);
   try {
     texJob = await api("/api/latex/check", {method: "POST", body: await file.arrayBuffer(), headers: {"X-Filename": encodeURIComponent(file.name)}});
@@ -2940,7 +2922,7 @@ const STEP_WAIT = {el: "#chkResult", title: "Citrello checks every reference",
   text: "<p>Each reference is looked up at the publisher (Crossref and doi.org). It takes a few seconds per reference.</p>",
   done: checkDone, waitText: "Checking…"};
 const STEP_FIX = {el: "#chkFixPanel", title: "Fix it in one click",
-  text: "<p>Choose a style and click <b>Fix and format</b>: you get a corrected copy with live citations, the duplicates merged and the list rebuilt. Your own file isn't changed.</p>"};
+  text: "<p>Choose a style and click <b>Fix my document</b>: you get a copy with live citations, corrected details and a rebuilt list.</p>"};
 const STEP_CONNECT = (why) => ({tab: "settings", el: "#connCard", title: "Connect Claude or ChatGPT",
   text: `<p>${why} Click Claude or ChatGPT and follow the picture guide: it takes about two minutes, once.</p><p>Already connected? Click Next.</p>`});
 const SOURCES_PROMPT = "I've attached my paper. For every sentence with a citation, use Citrello's find_in_papers tool to read what the cited paper says, and list the sentences the paper doesn't support, quoting the passage as proof.";
@@ -2959,8 +2941,8 @@ const TOURS = {
     {tab: "papers", el: "#ftWays", title: "Give Citrello the papers' text",
      text: "<p>To show what a paper says, Citrello needs its text: from the web (free copies, and with the browser extension the papers your university gives you), or from PDFs you have. Only the text is kept, never the PDF.</p><p>Already done? Click Next.</p>"},
     STEP_DOC("your Word document", false), STEP_WAIT,
-    {el: "#chkSrcPanel", title: "Show what your sources say", done: () => !!(chk && chk.sources),
-     text: "<p>Click the button. If the references aren't in your library yet, Citrello adds them first (that's where it keeps the papers' text).</p>"},
+    {el: "#chkSrcPanel", title: "Check your claims", done: () => !!(chk && chk.sources),
+     text: "<p>Click <b>Check my claims</b>.</p>"},
     {el: "#srcGet", title: "Get the texts that are missing",
      text: "<p>Papers without text can be fetched right here: with the browser extension (your university access), as free copies, or from PDFs you have. The sentences fill in as the texts arrive.</p>",
      missing: "<p>Every cited paper has its text: nothing to fetch.</p>"},
@@ -2971,8 +2953,8 @@ const TOURS = {
      text: "<p>When a paper doesn't clearly say it, look for one that does <b>in your library</b>: Claude reads the papers you have and shows the exact sentence that says it.</p>",
      missing: "<p>Every citation is supported: nothing to replace. When one isn't, a <b>Find support</b> link appears under it.</p>"}]},
   fix: {title: "Turn typed references into live citations", steps: [STEP_DOC("the Word document"), STEP_WAIT,
-    {el: "#chkFixPanel", title: "Choose the style", text: "<p>Pick a style from the list, or type a journal's name underneath to find its own style (there are over 10,000).</p>"},
-    {el: "#chkFix", title: "Click Fix and format", text: "<p>Citrello writes a corrected copy: every citation becomes live, details are corrected from the publisher's record and the reference list is rebuilt.</p>",
+    {el: "#chkFixPanel", title: "Choose the style", text: "<p>Pick a style, or click <b>Another journal?</b> to find any journal's style.</p>"},
+    {el: "#chkFix", title: "Click Fix my document", text: "<p>Every citation becomes live, details are corrected and the list is rebuilt.</p>",
      click: true, done: () => !!(chk && chk.fixed)},
     {el: "#chkFixed", title: "Download your document", waitFor: () => !!(chk && chk.fixed),
      text: "<p>Open it in Word: the citations and the list are live. To switch style later, run it through here again with another style.</p>"}]},
@@ -2980,8 +2962,8 @@ const TOURS = {
     {tab: "library", el: "#q", title: "Find the paper", text: "<p>Type a few words to find it in your library, or paste its DOI or a link to add it.</p>"},
     {el: () => document.querySelector("#libRows .ref"), title: "Click the reference", click: true,
      text: "<p>Its details open on the right.</p>", missing: "<p>Your library is empty: add a paper with the box at the top first.</p>"},
-    {el: () => document.querySelector("#detail .formatted"), title: "Copy it",
-     text: "<p>Here it is in your style, with its in-text citation. Copy what you need.</p>"},
+    {el: () => document.querySelector("#detail .copyrow"), title: "Copy it",
+     text: "<p>Copy the reference or its in-text citation, in your default style.</p>"},
     IS_WEB ? {title: "Or cite from inside Word",
       text: `<p><b>Citrello for Word</b> does this inside Word, on Windows, Mac and the web: search your library, click <b>Cite</b>,
              and the reference list keeps itself up to date. Sign in there with the same email as here.</p>
@@ -2989,7 +2971,7 @@ const TOURS = {
       : {tab: "settings", el: "#wordCard", title: "Or cite from inside Word",
       text: "<p>On Windows, the Citrello tab in Word puts citations in directly and keeps the list up to date. On a Mac or in Word on the web, use <b>Citrello for Word</b>: citrello.app/word.</p>"},
     {tab: "documents", el: "#chkDrop", title: "Turn the markers into citations",
-     text: "<p>When you're ready, drop the Word file here and click <b>Fix and format</b>: every marker becomes a live citation and the reference list is built in your style.</p>"}]},
+     text: "<p>When you're ready, drop the Word file here and click <b>Fix my document</b>: every marker becomes a live citation and the reference list is built in your style.</p>"}]},
   aicheck: {title: "Check references an AI gave me", steps: [
     {tab: "library", el: "#openAdd", title: "Open “Add several”", click: true,
      text: "<p>Click <b>Add several</b>.</p>"},

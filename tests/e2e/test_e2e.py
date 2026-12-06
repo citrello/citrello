@@ -232,13 +232,16 @@ def test_02_import_bibtex_keeps_keys(page, env):
 def test_03_detail_panel_and_copy(page):
     page.click('#libRows .ref[data-sel="topham2017"]')
     expect(page.locator("#detail h2")).to_have_text("Sustainable decommissioning of an offshore wind farm")
-    expect(page.locator("#detail .formatted")).to_contain_text("Topham")
+    expect(page.locator("#detail h4", has_text="Copy in")).to_be_visible()
+    assert "Topham" in page.locator("#detail .copyrow button", has_text="Reference").get_attribute("data-copy")
     assert "[@" not in page.locator("#detail").inner_text()  # no markers: the reference, and the key for LaTeX
     expect(page.locator("#detail .keyline")).to_contain_text("topham2017")
     page.click("#detail .keyline button")
     expect(page.locator("#toast")).to_contain_text("Copied \\cite{topham2017}")
-    page.locator('#detail button', has_text="Copy reference").click()
-    expect(page.locator("#toast")).to_contain_text("Copied")
+    page.locator("#detail .copyrow button", has_text="Reference").click()
+    expect(page.locator("#toast")).to_contain_text("Copied the reference")
+    expect(page.locator('#detail [data-ft-get="topham2017"]')).to_be_visible()  # no text yet: get it, open the paper
+    expect(page.locator("#detail a.btn", has_text="Open paper")).to_have_attribute("href", "https://doi.org/10.1016/j.renene.2016.10.066")
     shot(page, "detail-panel")
 
 
@@ -358,16 +361,15 @@ def test_07b_check_a_document(page, env):
     expect(res).to_contain_text("Zotero", timeout=120000)
     expect(res).to_contain_text("listed more than once")
     shot(page, "document-check")
-    with page.expect_download() as dl:
-        page.click('#chkResult a.btn')
-    assert "Sustainable decommissioning" in open(dl.value.path(), encoding="utf-8-sig").read()
+    expect(res).not_to_contain_text("Download the report")  # no CSV
     # fix it: live citations, the duplicate merged, the list rebuilt in IEEE
     page.select_option("#chkStyle", "ieee")
     page.click("#chkFix")
-    expect(res).to_contain_text("Duplicates merged", timeout=60000)
+    expect(res).to_contain_text("Merged:", timeout=60000)
     shot(page, "document-fixed")
     with page.expect_download() as dl:
         page.click('#chkResult a.btn.primary')
+    assert dl.value.suggested_filename == "zotero-paper-citrello.docx"  # the same name, with -citrello
     with zipfile.ZipFile(dl.value.path()) as z:
         xml = z.read("word/document.xml").decode("utf-8")
     assert "ZOTERO_ITEM" not in xml and "ADDIN CSL_CITATION" in xml and "CSL_BIBLIOGRAPHY" in xml
@@ -400,7 +402,7 @@ def test_07b2_what_my_sources_say(page, env):
     page.click("#siClose")
     expect(page.locator("#chkSrcChips")).to_contain_text("2 cited sentences")
     # the paper without text can be fixed right here: its PDF, then the sentence fills in by itself
-    expect(page.locator("#srcGet")).to_contain_text("1 cited paper has no text yet")
+    expect(page.locator("#srcGet")).to_contain_text("1 paper without text")
     page.locator("#chkSrcPanel").scroll_into_view_if_needed()
     shot(page, "sources")
     from test_doccheck import make_pdf
@@ -445,11 +447,13 @@ def test_07b4_sources_add_the_references_first(page):
     sentences; papers without text then offer ways to get it."""
     tab(page, "documents")
     page.evaluate("useSample()")
-    expect(page.locator('#chkSources[data-add="1"]')).to_contain_text("Add the", timeout=60000)
+    expect(page.locator("#chkSources")).to_have_text("Check my claims", timeout=60000)
+    expect(page.locator("#chkResult")).not_to_contain_text("Download the report")  # no CSV, no project box
+    expect(page.locator("#chkProject")).to_have_count(0)
     page.click("#chkSources")
     expect(page.locator("#chkSrcChips")).to_contain_text("cited sentences", timeout=30000)
     expect(page.locator("#chkResult")).to_contain_text("added to your library")
-    expect(page.locator("#srcGet")).to_contain_text("have no text yet")
+    expect(page.locator("#srcGet")).to_contain_text("without text")
     page.click('#chkResult [data-open-project]')  # "See them": the document's project in the library
     expect(page.locator("#libTitle")).to_have_text("Citrello sample paper")
     page.click('#projNav [data-proj-nav="*"]')  # back to all references for the next tests
@@ -470,7 +474,7 @@ def test_07c_check_a_pdf(page, env):
     res = page.locator("#chkResult")
     expect(res).to_contain_text("2 references · PDF", timeout=120000)
     expect(res).to_contain_text("Cited but not in the reference list: [4]")
-    expect(res).to_contain_text("A PDF can't be changed")
+    expect(res).to_contain_text("A PDF can't be fixed")
     shot(page, "pdf-check")
 
 

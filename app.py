@@ -1314,7 +1314,7 @@ class Handler(BaseHTTPRequestHandler):
         if m and m.group(1) in CHECKS and CHECKS[m.group(1)].get("report"):
             c = CHECKS[m.group(1)]
             b = self.json_body()
-            out = os.path.join(c["dir"], os.path.splitext(c["name"])[0] + "_fixed.docx")
+            out = os.path.join(c["dir"], os.path.splitext(c["name"])[0] + "-citrello.docx")
             try:
                 c["fixed"] = doccheck.fix(c["path"], c["report"], out, b.get("style") or load_config().get("style"),
                                           (b.get("project") or "").strip() or None)
@@ -1379,7 +1379,7 @@ class Handler(BaseHTTPRequestHandler):
                 library.add_records([r for r in c["report"]["refs"] if r["csl"].get("title")], (b.get("project") or "").strip() or None)
                 c["added"] = len(library.load()["items"]) - before
             try:
-                c["sources"] = sources.check(c["path"])
+                c["sources"] = sources.check(c["path"], c["report"]["refs"])
             except ValueError as e:
                 return self.send(400, {"error": str(e)})
             return self.send(200, check_public(m.group(1)))

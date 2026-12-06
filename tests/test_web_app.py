@@ -613,13 +613,13 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         page.click("#chkSources", timeout=120000)
         expect(page.locator('[data-row="0.0"]')).to_contain_text("Not checked yet", timeout=60000)
         expect(page.locator('[data-row="1.0"]')).to_contain_text("No text yet")
-        expect(page.locator("#srcFetch")).to_have_text("Get the free ones now")  # no extension yet
+        expect(page.locator("#srcFetch")).to_have_text("Get the free ones")  # no extension yet
         shot(page, "sources")
         # with the extension: it's asked for exactly the papers without text, and their sentences fill in
         page.evaluate("""() => { window.sent = null;
             window.addEventListener('message', (e) => { if (e.data && e.data.citrelloExt === 'fetch') window.sent = e.data.papers; });
             window.postMessage({citrelloExt: 'hello', version: 'test'}, location.origin); }""")
-        expect(page.locator("#srcFetch")).to_have_text("Get their full texts with my access")
+        expect(page.locator("#srcFetch")).to_have_text("Get full texts")
         page.click("#srcFetch")
         page.wait_for_function("window.sent !== null")
         assert [(x["key"], x["doi"]) for x in page.evaluate("window.sent")] == [("vetters2024", "10.1016/j.rser.2024.114486")]
@@ -697,7 +697,7 @@ def test_web_app_full_texts(browser_name, tmp_path):
         expect(page.locator('#libChips [data-ft="no"]')).to_have_count(0)  # none without: no "without" chip
         page.click('#libRows .ref[data-sel="burton2011"]')
         expect(page.locator("#detail h2")).to_have_text("Wind Energy Handbook")  # its panel, not the last one's
-        expect(page.locator("#detail")).to_contain_text("ChatGPT and Claude can read this paper", timeout=30000)
+        expect(page.locator("#detail")).to_contain_text("Saved: Claude and ChatGPT can read it", timeout=30000)
         page.screenshot(path=os.path.join(shots, f"web-app-{browser_name}-fulltext-detail.png"))
         with page.expect_download() as dl:
             page.locator("#detail a.btn", has_text="See the text").click()
@@ -710,7 +710,10 @@ def test_web_app_full_texts(browser_name, tmp_path):
         page.click('#libRows .ref[data-sel="burton2011"]')
         expect(page.locator("#detail h2")).to_have_text("Wind Energy Handbook")  # its panel, not the last one's
         page.locator('#detail [data-ft-remove="burton2011"]').click()
-        expect(page.locator("#detail")).to_contain_text("Choose the PDF", timeout=30000)
+        expect(page.locator("#detail .ftdrop")).to_be_visible(timeout=30000)  # without text: get it, or drop the PDF
+        if page.locator('#detail [data-ft-get="burton2011"]').count():  # it has a DOI or a link: the paper opens too
+            expect(page.locator("#detail")).to_contain_text("Make sure you have access to the paper")
+            expect(page.locator("#detail a.btn", has_text="Open paper")).to_have_attribute("target", "_blank")
         assert not errors, errors
         b.close()
 
@@ -804,7 +807,7 @@ def test_web_app_browser_button_takes_the_full_text(browser_name, tmp_path):
             expect(page.locator("#libChips")).to_contain_text("2 with full text", timeout=30000)
             key = page.locator("#libRows .ref", has_text="Sustainable decommissioning").get_attribute("data-sel")
             page.click(f'#libRows .ref[data-sel="{key}"]')
-            expect(page.locator("#detail")).to_contain_text("ChatGPT and Claude can read this paper")
+            expect(page.locator("#detail")).to_contain_text("Claude and ChatGPT can read it")
 
             paper, pop = click_button_on("/nothing.html")  # abstract only: nothing to take
             expect(pop.locator("#ftLine")).to_contain_text("No full text on this page", timeout=30000)
@@ -891,7 +894,7 @@ def test_web_app_installs_as_an_app():
 
 def test_new_user_paths():
     """What a new user meets: the welcome screen offers signing in (and trying first), Home has "Check references an AI
-    gave me" (it opens Add several), and "Cite while I write" points to Citrello for Word."""
+    gave me" (it opens Import → Paste a list), and "Cite while I write" points to Citrello for Word."""
     from playwright.sync_api import expect, sync_playwright
     with sync_playwright() as pw:
         b = pw.chromium.launch()

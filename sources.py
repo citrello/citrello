@@ -212,8 +212,9 @@ def evidence(paper_text, sentence, n=2):
 # The report
 # ---------------------------------------------------------------------------
 
-def check(path):
-    """-> {"sentences": [...], "counts": {...}} for a .docx."""
+def check(path, refs=None):
+    """-> {"sentences": [...], "counts": {...}} for a .docx. `refs`: the document check's references (corrected from
+    the publisher's record), so typed citations are matched to the library by DOI, not only by the typed text."""
     if not path.lower().endswith(".docx"):
         raise ValueError("Checking sources works on Word documents (.docx) for now.")
     document = docx.Document(path)
@@ -247,14 +248,17 @@ def check(path):
         numeric = core.detect_mode(entries) == "numeric"
         finder = (core.numeric_finder({r["number"]: r for r in typed_refs}, {"bracket", "superscript"})
                   if numeric else core.author_year_finder(typed_refs))
+        checked = {r.get("number"): r["csl"] for r in refs or [] if r.get("csl", {}).get("title")}
+        for r in typed_refs:
+            r["match"] = checked.get(r["number"]) or r["csl"]
         if numeric:
-            numbers = {id(r["csl"]): r["number"] for r in typed_refs}
+            numbers = {id(r["match"]): r["number"] for r in typed_refs}
         for n, p_el in enumerate(els):
             segs = core.segments(p_el)
             full = "".join(sg[3] for sg in segs)
             sup = "".join(("1" if sg[4] else "0") * len(sg[3]) for sg in segs)
             for st, en, items in sorted(finder(p_el, full, sup, []), key=lambda f: -f[0]):
-                groups.append({"items": [it["ref"]["csl"] for it in items], "shown": full[st:en]})
+                groups.append({"items": [it["ref"]["match"] for it in items], "shown": full[st:en]})
                 full = full[:st] + TOKEN.format(len(groups) - 1) + full[en:]
             paras[n] = full.replace(core.OPAQUE, "")
 

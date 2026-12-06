@@ -157,3 +157,20 @@ def test_word_addin_checks_the_citation_clicked(tmp_path, monkeypatch):
     assert any("42%" in x for x in item["papers"][0]["passages"])
     assert sources.word_claim_item(para, at, ["Nope"])["item"] is None
 
+
+
+def test_typed_citations_use_the_checked_records(tmp_path, monkeypatch):
+    """A typed reference without a DOI, written loosely: the document check's corrected record finds it in the library."""
+    _library(tmp_path, monkeypatch)
+    for cite, entry in (("[1]", "1. Topham E, McMillan D. Sustainable decommissioning offshore wind farm. Renew Energy 2017;102:470-80."),
+                        ("(Topham and McMillan, 2017)", "Topham E, McMillan D (2017) Sustainable decommissioning offshore wind farm. Renew Energy 102:470-80.")):
+        d = docx.Document()
+        d.add_paragraph(f"Leaving the cables buried in place halved the cost {cite}.")
+        d.add_heading("References", level=1)
+        d.add_paragraph(entry)
+        path = str(tmp_path / "loose.docx")
+        d.save(path)
+        assert sources.check(path)["sentences"][0]["papers"][0]["status"] == "not_in_library"  # the typed text alone
+        refs = [{"number": 1, "csl": dict(TOPHAM)}]  # what the document check found online
+        p = sources.check(path, refs)["sentences"][0]["papers"][0]
+        assert p["key"] == "Topham2017" and p["status"] == "found", (cite, p)

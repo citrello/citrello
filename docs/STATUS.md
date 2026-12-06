@@ -332,6 +332,19 @@ Decisions for Armin are in its section 3.
   Data: `activity_days` (day, account, via ai/web/desktop/word), `tool_calls` (per day/tool/outcome, no account),
   `devices.online_since` (migration 0006). Daily activity exists only from 6 Dec 2026. Privacy policy updated.
 
+## Simpler reference panel and document check (6 Dec 2026)
+- Reference panel: "Copy in {style}" buttons (Reference, In-text citation) instead of the formatted box; the key and
+  "Copy \\cite for LaTeX" at the bottom. Full text box: "Get full text" (extension, else free copies) and "Open paper",
+  with "Make sure you have access to the paper."; no word count or date.
+- Library header: Add several, Import, Export (white), Verify online (blue).
+- Full texts tab: pictures removed; a large lead line says full texts are what claim checks (here, Claude, ChatGPT) need.
+- Documents: one path. Summary chips, Citations, References, then "Fix my document" (checklist: live citations,
+  corrected details, duplicates merged, list rebuilt; style; "Another journal?"). The copy is saved as
+  `<name>-citrello.docx`. No CSV link, no project box (the document's name is the project, added automatically when
+  fixing or checking claims). "Check my claims" replaces "What your sources say".
+- Bug fixed: claim checks on typed citations (no live citations) found no references, because typed entries were matched
+  to the library by their rough parse. `sources.check(path, refs)` now uses the document check's corrected records.
+
 ## Account menu, in-app billing, tabs (6 Dec 2026)
 - **Pricing is hidden on the website** (nav, footers, FAQ link removed); `/pricing` still exists for Stripe. Plans are
   shown inside the app (the Plans window, `openPro`).
