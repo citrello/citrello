@@ -268,7 +268,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     const tools = {};
     for (const r of s.tools_30d || []) { const t = tools[r.tool] = tools[r.tool] || { tool: r.tool, total: 0 }; t[r.outcome] = r.n; t.total += r.n; }
     const toolRows = Object.values(tools).sort((a, b) => b.total - a.total);
-    const allCalls = toolRows.reduce((a, t) => a + t.total, 0), closed = toolRows.reduce((a, t) => a + (t.closed || 0), 0);
+    const allCalls = toolRows.reduce((a, t) => a + t.total, 0), closed = toolRows.reduce((a, t) => a + (t.closed || 0) + (t.closed_desktop || 0), 0);
 
     const steps = [["Asked for a sign-in code", (f.signed_up || 0) + (f.sign_in_unfinished || 0)], ["Signed up", f.signed_up], ["Connected Claude or ChatGPT", f.connected_ai], ["Used Citrello from their AI", f.used_ai],
                    ["Opened Citrello (app, web or Word)", f.opened_citrello], ["Checked claims", f.checked_claims], ["Paying", f.paying]];
@@ -307,7 +307,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
         '<th class="n">From the cloud copy</th><th class="n">Citrello closed</th><th class="n">Errors</th><th class="n">Worked</th></tr>' +
         (toolRows.length ? toolRows.map((t) => { const okN = (t.ok || 0) + (t.cloud || 0);
           return '<tr><td>' + esc(t.tool) + '</td><td class="n">' + fmt(t.total) + '</td><td class="n">' + fmt(t.ok || 0) + '</td><td class="n">' + fmt(t.cloud || 0) +
-            '</td><td class="n">' + fmt(t.closed || 0) + '</td><td class="n">' + fmt((t.error || 0) + (t.cloud_error || 0)) + '</td><td class="n">' + pct(okN, t.total) + '</td></tr>'; }).join("")
+            '</td><td class="n">' + fmt((t.closed || 0) + (t.closed_desktop || 0)) + (t.closed_desktop ? ' <span class="muted">(' + t.closed_desktop + ' desktop)</span>' : '') + '</td><td class="n">' + fmt((t.error || 0) + (t.cloud_error || 0)) + '</td><td class="n">' + pct(okN, t.total) + '</td></tr>'; }).join("")
           : '<tr><td colspan="7" class="muted">No requests recorded yet</td></tr>') + '</table></div>' +
       '<h2>Do they keep using it? (weekly sign-up groups)</h2><div class="tablewrap"><table><tr><th>Signed up in the week of</th><th class="n">People</th>' +
         '<th class="n">Week 1</th><th class="n">Week 2</th><th class="n">Week 3</th><th class="n">Week 4</th></tr>' +
@@ -336,7 +336,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     charts.push(() => chart($("cAct"), act, "line", "people active", (p) => '<div class="muted">' +
       Object.keys(VIA).filter((k) => p.by[k]).map((k) => VIA[k] + " " + p.by[k]).join(" · ") + '</div>'));
     charts.push(() => chart($("cCalls"), calls, "bars", "requests", (p) => p.v ? '<div class="muted">' +
-      [["ok", "answered"], ["cloud", "from cloud copy"], ["closed", "Citrello closed"], ["error", "errors"]].filter(([k]) => p.o[k]).map(([k, t]) => t + " " + p.o[k]).join(" · ") + '</div>' : ""));
+      [["ok", "answered"], ["cloud", "from cloud copy"], ["closed", "Citrello closed"], ["closed_desktop", "desktop app closed"], ["error", "errors"]].filter(([k]) => p.o[k]).map(([k, t]) => t + " " + p.o[k]).join(" · ") + '</div>' : ""));
     drawCharts();
     renderUsers();
     $("range").onclick = (e) => { const r = e.target.dataset && e.target.dataset.r; if (r) { range = r; sessionStorage.setItem("citrelloAdminRange", r); render(); } };

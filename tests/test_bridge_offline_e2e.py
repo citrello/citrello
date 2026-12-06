@@ -193,3 +193,5 @@ def test_desktop_users_without_a_cloud_copy_still_need_the_app():
     email, device, token = _account(device_name="Armins-Laptop")
     err, out = _tool(token, "search_references", {"query": "wind"})
     assert err and "isn't open" in out
+    s = json.loads(call("GET", "/admin/stats", headers={"Authorization": "Bearer testadmin"})[2])
+    assert any(r["outcome"] == "closed_desktop" and r["tool"] == "search_references" for r in s["tools_30d"])  # told apart

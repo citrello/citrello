@@ -183,17 +183,19 @@ export class Relay extends DurableObject {
       return reply;
     }
     if (method === "tools/list") return ok({ tools: (hello.tools && hello.tools.length ? hello.tools : BUILT_IN.tools) });
+    let desktop = false;
     if (method === "tools/call" && userId) {
       // nothing open: answer from the cloud copy where possible (src/offline.js)
-      const answer = await offlineCall(this.env, userId, email, params,
-        { lock: (fn) => this.lock(fn), hasDesktop: await this.hasDesktop(userId) });
+      desktop = await this.hasDesktop(userId);
+      const answer = await offlineCall(this.env, userId, email, params, { lock: (fn) => this.lock(fn), hasDesktop: desktop });
       if (answer) {
         await noteToolCall(this.env, tool, answer.isError ? "cloud_error" : "cloud");
         return ok(answer);
       }
     }
     if (method === "tools/call") {
-      await noteToolCall(this.env, tool, "closed");
+      // the dashboard tells apart a desktop library that is closed from a cloud copy that couldn't be read
+      await noteToolCall(this.env, tool, desktop ? "closed_desktop" : "closed");
       return ok({ content: [{ type: "text", text: OFFLINE_TEXT.replace("{who}", email || "the same email") }], isError: true });
     }
     return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };
