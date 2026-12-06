@@ -27,6 +27,9 @@ def set_plan(sub_id, key=None, status=None):
 
 
 class Handler(BaseHTTPRequestHandler):
+    # keep connections open (every answer has a Content-Length): the Worker reuses them, and a connection closed after
+    # each answer could be reused just as it closed ("Network connection lost" now and then on CI)
+    protocol_version = "HTTP/1.1"
     def log_message(self, *a):
         pass
 
