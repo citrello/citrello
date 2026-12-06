@@ -9,6 +9,9 @@ import BUILT_IN from "./tools.json";
 import { offlineCall } from "./offline.js";
 import { noteToolCall, noteOnline, placeOf } from "./activity.js";
 
+// the lemon-slice icon, for the connector lists of Claude and ChatGPT (MCP serverInfo.icons)
+const ICONS = [{ src: "https://mcp.citrello.app/icon.png", mimeType: "image/png", sizes: ["192x192"] },
+               { src: "https://mcp.citrello.app/favicon.svg", mimeType: "image/svg+xml", sizes: ["any"] }];
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const RPC_TIMEOUT_MS = 115_000;
 
@@ -163,7 +166,8 @@ export class Relay extends DurableObject {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "citrello", title: "Citrello reference manager",
-                      version: (hello.serverInfo && hello.serverInfo.version) || "1" },
+                      version: (hello.serverInfo && hello.serverInfo.version) || "1",
+                      websiteUrl: "https://citrello.app", icons: ICONS },
         instructions: hello.instructions || DEFAULT_INSTRUCTIONS,
       });
     }

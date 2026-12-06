@@ -267,7 +267,7 @@ def _doi_from_pii(url, email):
     if not m:
         return None
     pii = re.sub(r"[()\-]", "", m.group(1)).upper()
-    headers = {"User-Agent": core.USER_AGENT.format(email=email or "anonymous@example.com")}
+    headers = {"User-Agent": core.USER_AGENT.format(email=email or core.CONTACT)}
     res, _ = core.http_json(core.CROSSREF + "/works?" + urllib.parse.urlencode(
         {"filter": f"alternative-id:{pii}", "rows": 1}), headers)
     items = res.get("message", {}).get("items", [])

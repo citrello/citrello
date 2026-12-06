@@ -333,8 +333,23 @@ def parse_reference(text):
 # Crossref enrichment
 # --------------------------------------------------------------------------
 
+CONTACT = "hello@citrello.app"
+
+
+def polite_crossref(url, headers=None):
+    """Crossref answers requests that name a contact from its faster "polite" pool. The User-Agent says who we are, but
+    browsers (the web app) don't send it, so the contact also goes in the address: the user's email when they gave one
+    for lookups, otherwise Citrello's."""
+    if not url.startswith(CROSSREF) or "mailto=" in url:
+        return url
+    m = re.search(r"mailto:([^\s;)]+)", (headers or {}).get("User-Agent", ""))
+    who = m.group(1) if m and not m.group(1).endswith("@example.com") else CONTACT
+    return url + ("&" if "?" in url else "?") + "mailto=" + urllib.parse.quote(who, safe="@")
+
+
 def http_json(url, headers=None, data=None, method=None, timeout=30):
     headers = dict(headers or {})
+    url = polite_crossref(url, headers)
     # some API firewalls (Mendeley's included) reject Python's default User-Agent
     headers.setdefault("User-Agent", "citrello/1.0 (reference converter)")
     headers.setdefault("Accept", "application/json")
@@ -531,7 +546,7 @@ def _same_paper(csl, raw):
 
 def crossref_lookup(raw, parsed, email):
     """Return (csl, source, meta). source: crossref-doi | doi-org | crossref-search | None."""
-    headers = {"User-Agent": USER_AGENT.format(email=email or "anonymous@example.com")}
+    headers = {"User-Agent": USER_AGENT.format(email=email or CONTACT)}
     typed_doi = parsed.get("DOI")
     meta_extra, doi_missing = {}, False
     try:

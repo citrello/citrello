@@ -3,6 +3,7 @@
 // can also look on the web for published papers that support a sentence. Nothing is stored here except a monthly
 // count per account. The API key is a secret of this Worker (ANTHROPIC_API_KEY); the model is AI_MODEL.
 import Anthropic from "@anthropic-ai/sdk";
+import { countUsage } from "./activity.js";
 import * as credits from "./credits.js";
 
 const VERDICTS = ["supports", "partly", "contradicts", "not_found"];
@@ -13,6 +14,13 @@ export const isCreditError = (e) => e instanceof credits.CreditError;
 
 export class AiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
+}
+
+// for the dashboard's capacity section: calls and tokens per day
+async function countClaude(env, calls, tin, tout) {
+  await countUsage(env, "claude_calls", calls);
+  await countUsage(env, "claude_in_tokens", tin);
+  await countUsage(env, "claude_out_tokens", tout);
 }
 
 function client(env) {
@@ -86,6 +94,7 @@ export async function judge(env, userId, body) {
   const results = (out.results || []).filter((r) => VERDICTS.includes(r.verdict)).map((r) => ({
     id: clip(r.id, 40), paper: clip(r.paper, 80), verdict: r.verdict, passage: Number(r.passage) || 0,
     quote: clip(r.quote, 400), reason: clip(r.reason, 400) }));
+  await countClaude(env, 1, msg.usage.input_tokens, msg.usage.output_tokens);
   return { results, usage: usageOf(msg), quota: await quota(env, userId) };
 }
 
@@ -136,6 +145,7 @@ export async function findOnWeb(env, userId, body) {
     doi: clip(String(p.doi || "").replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""), 200), url: clip(p.url, 500),
     verdict: p.verdict === "partly" ? "partly" : "supports", quote: clip(p.quote, 600), reason: clip(p.reason, 400) }))
     .filter((p) => p.title && !exclude.includes(p.doi.toLowerCase()));
+  await countClaude(env, 1, tin, tout);
   return { papers, usage: { ...usageOf(msg, searches), input_tokens: tin, output_tokens: tout }, quota: await quota(env, userId),
            ...(env.DEV_RETURN_CODES && !papers.length ? { raw: text.slice(-3000), stop: msg.stop_reason } : {}) };  // test copies only: why nothing came back
 }

@@ -315,6 +315,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
           [r.w1, r.w2, r.w3, r.w4].map((v, k) => '<td class="n">' + heat(v, r.size, weekAgo(r.starts, k)) + '</td>').join("") + '</tr>').join("")
           : '<tr><td colspan="6" class="muted">None yet</td></tr>') + '</table></div>' +
       '<p class="note">Share of each group active again 1, 2, 3 and 4 weeks after signing up (from the daily activity record).</p>' +
+      capacityHtml(s.capacity) +
       '<h2>Claude checks in Citrello</h2><div class="kpis">' + kpi(c.claim_checks_7d, "claim checks, 7 days") + kpi(c.claim_checks_30d, "claim checks, 30 days") +
         kpi(c.library_finds_30d, "“find another reference”, 30 days") + kpi(c.users_checking_30d, "people using them, 30 days") + kpi(c.credits_spent_30d, "credits spent, 30 days") + '</div>' +
       '<div class="tables">' + simple("Paying plans", s.plans || [], [["plan", "Plan"], ["every", "Billed"], ["n", "People", 1]]) +
@@ -342,6 +343,32 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     $("chips").onclick = (e) => { const k = e.target.dataset && e.target.dataset.f; if (k) { filter = k; [...$("chips").children].forEach((b) => b.classList.toggle("on", b.dataset.f === k)); renderUsers(); } };
     $("q").oninput = (e) => { query = e.target.value; renderUsers(); };
     $("csv").onclick = downloadCsv;
+  }
+
+  // Capacity: each service next to its limit, with a status word (never colour alone)
+  const size = (b) => b == null ? "–" : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(1) + " MB" : (b / 1073741824).toFixed(2) + " GB";
+  function meter(name, used, limit, show, note) {
+    const p = limit ? used / limit : 0;
+    const st = p >= 0.85 ? ["Act now", "var(--bad)"] : p >= 0.6 ? ["Watch", "#b7791f"] : ["OK", "var(--good)"];
+    return '<div class="row"><div>' + esc(name) + (note ? '<div class="muted">' + esc(note) + '</div>' : '') + '</div><div class="track"><div class="fill" style="width:' +
+      Math.min(100, 100 * p).toFixed(1) + '%;background:' + st[1] + '"></div></div><div class="num">' + show + ' <small style="color:' + st[1] + ';font-weight:700">' + st[0] + '</small></div></div>';
+  }
+  function capacityHtml(c) {
+    if (!c) return "";
+    const e = c.email, r = c.requests, st = c.storage, cl = c.claude, u = c.unpaywall;
+    return '<h2>Capacity and limits</h2><div class="two"><div class="card funnel">' +
+      meter("Emails today (Resend)", e.today, e.limit_day, fmt(e.today) + " / " + fmt(e.limit_day), "busiest day in 30 days: " + fmt(e.peak_day_30d)) +
+      meter("Emails this month", e.month, e.limit_month, fmt(e.month) + " / " + fmt(e.limit_month)) +
+      meter("Cloud copies (R2 storage)", st.bytes || 0, st.limit_bytes, size(st.bytes || 0) + " / " + size(st.limit_bytes),
+            st.r2_on ? fmt(st.libraries) + " libraries, biggest " + size(st.biggest) + " · " + fmt(st.bib_files) + " .bib links" : "not switched on") +
+      meter("Database (D1)", st.db_bytes || 0, st.db_limit_bytes, size(st.db_bytes) + " / " + size(st.db_limit_bytes)) +
+      meter("Connector requests today", r.connector_today, r.limit_day, fmt(r.connector_today) + " / " + fmt(r.limit_day), "busiest day: " + fmt(r.connector_peak_day_30d)) +
+      meter("Unpaywall today", u.today, u.limit_day, fmt(u.today) + " / " + fmt(u.limit_day)) +
+      '<p class="note">Limits are the free plans’ unless set otherwise. Counting since ' + (c.counting_since ? nice(c.counting_since) : "today") + '.</p></div>' +
+      '<div class="card"><h3>Claude (Anthropic), last 30 days</h3><div class="hero" style="font-size:32px">$' + (cl.est_cost_30d_usd || 0).toFixed(2) + '</div>' +
+      '<div class="muted">estimated at Sonnet’s list price · ' + fmt(cl.calls_30d) + ' calls · ' + fmt(cl.in_tokens_30d) + ' tokens in, ' + fmt(cl.out_tokens_30d) + ' out</div>' +
+      '<h3 style="margin-top:18px">Crossref and doi.org</h3><div class="muted">Reference lookups run on each person’s own computer or browser, so they never add up ' +
+      'to one limit. Citrello’s server only asks doi.org when Claude adds a paper while Citrello is closed: ' + fmt(c.doi_org.today) + ' today, busiest day ' + fmt(c.doi_org.peak_day_30d) + '.</div></div></div>';
   }
 
   const day = (t) => t ? new Date(t * 1000).toLocaleDateString() : "–";

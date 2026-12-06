@@ -162,6 +162,9 @@ def test_dashboard_activity_numbers():
     assert any(r["via"] == "ai" for r in s["active_by_day"]) and any(r["via"] == "all" for r in s["active_by_day"])
     assert s["signups_by_day"][-1]["n"] >= 1 and s["cohorts"] and {"size", "w1", "w4", "starts"} <= set(s["cohorts"][0])
     assert s["returned"]["eligible"] >= 0
+    cap = s["capacity"]  # each outside service next to its limit
+    assert cap["requests"]["connector_today"] >= 2 and cap["email"]["limit_day"] == 100 and cap["storage"]["db_bytes"] > 0
+    assert {"est_cost_30d_usd", "calls_30d"} <= set(cap["claude"]) and "today" in cap["doi_org"]
     users = json.loads(call("GET", "/admin/users?limit=500", headers=auth)[2])["users"]
     me = next(u for u in users if u["email"] == email)
     assert me["used_ai"] and me["active_days"] >= 1 and me["places"] == "web app"
@@ -175,3 +178,18 @@ def test_read_only_key_sees_numbers_but_cannot_act():
     assert call("POST", "/admin/broadcast", {"subject": "s", "text": "t", "test_to": "x@example.com"}, reader)[0] == 401
     assert call("GET", "/admin/subscribers.csv", headers=reader)[0] == 401
     assert call("POST", "/admin/credits", {"email": "x@example.com", "credits": 5}, reader)[0] == 401
+
+
+def test_connector_shows_the_citrello_icon():
+    """Claude's and ChatGPT's connector lists: the icon comes with the server's details, and is served."""
+    import json
+    import test_bridge_offline_e2e as OFF
+    email, device, token = OFF._account()
+    st, _, raw = rpc(token, "initialize", {"protocolVersion": "2025-06-18"})
+    info = json.loads(raw)["result"]["serverInfo"]
+    assert info["websiteUrl"] == "https://citrello.app"
+    assert [i["mimeType"] for i in info["icons"]] == ["image/png", "image/svg+xml"]
+    for icon in info["icons"]:
+        path = icon["src"].replace("https://mcp.citrello.app", "")
+        st, h, _ = call("HEAD", path)  # (the PNG isn't text)
+        assert st == 200 and h["Content-Type"] == icon["mimeType"]

@@ -1,3 +1,4 @@
+import { countUsage } from "./activity.js";
 // A private link to the person's .bib, for Overleaf ("New file → From external URL", then "Refresh"): the web app
 // sends the library's .bib here whenever its cloud copy is saved, and the link serves it. The link is a long random
 // token; making a new one stops the old one, and turning it off deletes the .bib. Kept in the cloud copy's R2 bucket:
@@ -64,6 +65,7 @@ export async function save(env, userId, request) {
   const text = await request.text();
   if (text.length > 20 * MB) throw new BibLinkError(413, "too_big", "That .bib is bigger than 20 MB.");
   const entries = (text.match(/^@\w+\s*\{/gm) || []).length;
+  await countUsage(env, "bib_save");
   await b.put(bibKey(token), text, { httpMetadata: { contentType: "text/plain; charset=utf-8" },
                                      customMetadata: { saved_at: String(Math.floor(Date.now() / 1000)), entries: String(entries) } });
   return info(env, userId);

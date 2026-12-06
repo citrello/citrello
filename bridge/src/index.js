@@ -9,7 +9,7 @@
 //   /device/connect            the app's WebSocket
 //   /admin/stats|broadcast     user counts and feature emails (ADMIN_TOKEN)
 import { Relay } from "./relay.js";
-import { noteActive, placeOf } from "./activity.js";
+import { noteActive, placeOf, countUsage } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
 import { isReviewer, reviewerCode } from "./reviewer.js";
 import * as pages from "./pages.js";
@@ -113,7 +113,7 @@ async function sendEmails(env, messages) {
   const from = env.MAIL_FROM || "Citrello <hello@citrello.app>";
   for (let i = 0; i < messages.length; i += 100) {
     const batch = messages.slice(i, i + 100).map((m) => ({ from, to: [m.to], subject: m.subject, text: m.text,
-      ...(m.html ? { html: m.html } : {}), ...(m.headers ? { headers: m.headers } : {}) }));
+      ...(m.html ? { html: m.html } : {}), ...(m.headers ? { headers: m.headers } : {}), ...(m.reply_to ? { reply_to: m.reply_to } : {}) }));
     const single = batch.length === 1;
     const r = await fetch(single ? "https://api.resend.com/emails" : "https://api.resend.com/emails/batch", {
       method: "POST",
@@ -124,7 +124,39 @@ async function sendEmails(env, messages) {
       console.error("Resend error", r.status, await r.text());
       throw new HttpError(502, "email_failed", "The email couldn't be sent. Please try again in a minute.");
     }
+    await countUsage(env, "email", batch.length);
   }
+}
+
+// The welcome email, once, to a new account: how to get started (half the accounts connected Claude and never got
+// further). A service email about the account, so it goes to everyone; switched on with WELCOME_EMAILS = "1".
+// A failure never stops the sign-in.
+export const WELCOME = {
+  subject: "Welcome to Citrello: three things to try",
+  text: `Hi,
+
+Thanks for signing up for Citrello. Here's how to get going in a couple of minutes.
+
+1. Bring your references in. Open https://citrello.app/app and import your Zotero, Mendeley or EndNote library, or a .bib or .ris file. Or just ask Claude or ChatGPT: "Add these DOIs to my Citrello library."
+
+2. Let your AI cite from your library. In Claude or ChatGPT, with Citrello switched on, ask: "Write a paragraph about ... and cite only papers from my Citrello library." The citations come from your own references, so none are made up.
+
+3. Check a paper before you submit it. Drop your draft on https://citrello.app/check. It finds made-up, retracted and mistyped references for free, and your paper never leaves your computer.
+
+Tip: with a Citrello tab open (or the app), Claude and ChatGPT can also format references in any style and write Word files with live citations.
+
+Questions or ideas? Just reply to this email.
+
+Armin
+Citrello · https://citrello.app`,
+};
+
+async function sendWelcome(env, email) {
+  if (env.WELCOME_EMAILS !== "1" || isReviewer(env, email)) return;
+  try {
+    await sendEmails(env, [{ to: email, subject: WELCOME.subject, text: WELCOME.text,
+                             ...(env.WELCOME_REPLY_TO ? { reply_to: env.WELCOME_REPLY_TO } : {}) }]);
+  } catch (e) { console.error("welcome email", e && e.message); }
 }
 
 // ---------------------------------------------------------------------------
@@ -200,9 +232,10 @@ async function checkLoginCode(env, rawEmail, rawCode) {
     throw new HttpError(400, "wrong_code", "That code isn't right. Check the latest email from Citrello.");
   }
   await env.DB.prepare("UPDATE login_codes SET code_hash = '', expires_at = 0, attempts = 0 WHERE email = ?").bind(email).run();
-  await env.DB.prepare("INSERT INTO users (id, email, created_at, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
+  const made = await env.DB.prepare("INSERT INTO users (id, email, created_at, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
     .bind("u_" + randomToken(12), email, t, t).run();
   await env.DB.prepare("UPDATE users SET last_seen = ? WHERE email = ?").bind(t, email).run();
+  if (made.meta && made.meta.changes === 1) await sendWelcome(env, email);
   return env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
 }
 
@@ -526,6 +559,7 @@ async function mcp(request, env) {
     await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now(), row.user_id).run();
   }
   await noteActive(env, row.user_id, "ai");  // Claude or ChatGPT used Citrello today
+  await countUsage(env, "mcp_request");
 
   let body;
   try { body = await request.json(); } catch {
@@ -552,11 +586,12 @@ async function mcp(request, env) {
 // Unpaywall lists as open access are fetched; the PDF goes straight back to the browser (which keeps only its
 // text) and nothing is stored here. Only the DOI is sent.
 const OA_UA = "Citrello/1.0 (hello@citrello.app)";
-async function oaPdf(request) {
+async function oaPdf(request, env) {
   const doi = (new URL(request.url).searchParams.get("doi") || "").trim();
   if (!/^10\.\d{4,9}\/[^\s?#]{1,300}$/.test(doi)) throw new HttpError(400, "bad_doi", "That isn't a DOI.");
   const up = await fetch(`https://api.unpaywall.org/v2/${encodeURI(doi)}?email=hello@citrello.app`,
                          { headers: { "User-Agent": OA_UA, Accept: "application/json" } });
+  await countUsage(env, "unpaywall");
   if (!up.ok) throw new HttpError(404, "not_found", "No free copy found.");
   const d = await up.json();
   const urls = [...new Set([d.best_oa_location, ...(d.oa_locations || [])]
@@ -760,6 +795,48 @@ async function adminStats(request, env) {
   });
 }
 
+// Capacity: how much of each outside service and of storage is used, next to its limit. The limits are the free
+// plans' unless set (vars LIMIT_*): Resend 100 emails a day and 3,000 a month, Workers 100,000 requests a day,
+// D1 5 GB, R2 10 GB, Unpaywall 100,000 a day. Anthropic has no fixed limit: what it costs is shown instead.
+async function adminCapacity(env, t) {
+  const day = (secs) => new Date(secs * 1000).toISOString().slice(0, 10);
+  const today = day(t), month = today.slice(0, 8) + "01", d30 = day(t - 29 * 86400);
+  const rows = (await env.DB.prepare("SELECT day, what, n FROM usage_counts WHERE day >= ?").bind(d30 < month ? d30 : month).all()).results;
+  const sum = (what, from) => rows.filter((r) => r.what === what && r.day >= from).reduce((a, r) => a + r.n, 0);
+  const peak = (what) => Math.max(0, ...rows.filter((r) => r.what === what && r.day >= d30).map((r) => r.n));
+  let r2 = null;
+  if (env.CLOUD) {
+    r2 = { libraries: 0, bib_files: 0, bytes: 0, biggest: 0 };
+    for (const prefix of ["library/", "bib/"]) {
+      let cursor;
+      do {
+        const page = await env.CLOUD.list({ prefix, cursor, limit: 1000 });
+        for (const o of page.objects) {
+          r2.bytes += o.size; r2.biggest = Math.max(r2.biggest, o.size);
+          if (prefix === "bib/") r2.bib_files++; else r2.libraries++;
+        }
+        cursor = page.truncated ? page.cursor : undefined;
+      } while (cursor);
+    }
+  }
+  const probe = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").run();
+  const lim = (name, dflt) => Number(env[name]) || dflt;
+  return {
+    email: { today: sum("email", today), peak_day_30d: peak("email"), month: sum("email", month),
+             limit_day: lim("LIMIT_EMAIL_DAY", 100), limit_month: lim("LIMIT_EMAIL_MONTH", 3000) },
+    requests: { connector_today: sum("mcp_request", today), connector_peak_day_30d: peak("mcp_request"), limit_day: lim("LIMIT_REQUESTS_DAY", 100000) },
+    claude: { calls_30d: sum("claude_calls", d30), in_tokens_30d: sum("claude_in_tokens", d30), out_tokens_30d: sum("claude_out_tokens", d30),
+              // Sonnet's list price (dollars per million tokens), for an estimate
+              est_cost_30d_usd: Math.round((sum("claude_in_tokens", d30) * 3 + sum("claude_out_tokens", d30) * 15) / 1e4) / 100 },
+    unpaywall: { today: sum("unpaywall", today), peak_day_30d: peak("unpaywall"), limit_day: lim("LIMIT_UNPAYWALL_DAY", 100000) },
+    doi_org: { today: sum("doi_org", today), peak_day_30d: peak("doi_org") },
+    storage: { ...(r2 || {}), r2_on: !!r2, limit_bytes: lim("LIMIT_R2_BYTES", 10 * 1024 ** 3),
+               saves_today: sum("cloud_save", today) + sum("bib_save", today),
+               db_bytes: (probe.meta && (probe.meta.size_after || probe.meta.db_size)) || null, db_limit_bytes: lim("LIMIT_D1_BYTES", 5 * 1024 ** 3) },
+    counting_since: rows.length ? rows.map((r) => r.day).sort()[0] : null,
+  };
+}
+
 // The dashboard's activity numbers: who is using Citrello now, every day, and how (migrations/0006_activity.sql).
 async function adminActivity(env, t) {
   const all = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then((r) => r.results);
@@ -794,6 +871,7 @@ async function adminActivity(env, t) {
     },
     tools_30d: await all(`SELECT tool, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY tool, outcome`, d30),
     tool_calls_by_day: await all(`SELECT day, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY day, outcome ORDER BY day`, d90),
+    capacity: await adminCapacity(env, t),
     // weekly sign-up groups: how many were active again 1, 2, 3... weeks after signing up
     cohorts: await all(`SELECT strftime('%Y-%W', u.created_at, 'unixepoch') AS week, MIN(date(u.created_at, 'unixepoch')) AS starts,
         COUNT(DISTINCT u.id) AS size,
@@ -894,7 +972,7 @@ async function route(request, env, ctx) {
 
   if (path === "/api/ping" && m === "POST") return usagePing(request, env);
   if (path === "/api/latest" && m === "GET") return latestRelease(request, env, ctx);
-  if (path === "/api/oa-pdf" && m === "GET") return oaPdf(request);
+  if (path === "/api/oa-pdf" && m === "GET") return oaPdf(request, env);
   if (path === "/api/auth/start" && m === "POST") return apiAuthStart(request, env);
   if (path === "/api/auth/verify" && m === "POST") return apiAuthVerify(request, env);
   if (path === "/api/me" && (m === "GET" || m === "POST")) return apiMe(request, env);

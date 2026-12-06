@@ -15,6 +15,9 @@ AI_WEB_MODEL = "claude-haiku-5-5"
 # ChatGPT's plugin submission: the token its "Connect MCP server" step shows, served at
 # /.well-known/openai-apps-challenge (empty: that address answers 404)
 OPENAI_APPS_CHALLENGE = "JJKxqi4GhfS1qed9H8V0ayBMZ2CV4bbQaai-prtWiBU"
+# The welcome email to new accounts (src/index.js WELCOME): off until Armin approves the text; "1" turns it on.
+# WELCOME_EMAILS = "1"
+# WELCOME_REPLY_TO = "..."   where replies go (default: the From address, hello@citrello.app)
 
 [[d1_databases]]
 binding = "DB"

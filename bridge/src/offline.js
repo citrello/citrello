@@ -6,6 +6,8 @@
 // Ports of the Python with the same results: library.search / short_ref / make_key, fulltext.passages, the tools'
 // summaries (mcp_server._summary). Keep them in step (tests/test_bridge_offline_e2e.py checks a few against Python).
 
+import { countUsage } from "./activity.js";
+
 const keyOf = (userId) => `library/${userId}.json.gz`;
 const MAX_BYTES = 25 * 1024 * 1024;  // compressed; bigger libraries are only answered by an open Citrello
 const WEB_APP = "citrello.app/app";
@@ -153,6 +155,7 @@ async function saveBundle(env, userId, bundle) {
   const gz = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
   const meta = { saved_at: String(Math.floor(Date.now() / 1000)), items: String(bundle.library.items.length),
                  texts: String(Object.keys(bundle.fulltext).length), device: "connector" };
+  await countUsage(env, "cloud_save");
   await env.CLOUD.put(keyOf(userId), gz, { httpMetadata: { contentType: "application/gzip" }, customMetadata: meta });
 }
 
@@ -238,6 +241,7 @@ async function lookupDoi(env, doi) {
   const base = env.DOI_ORG_BASE || "https://doi.org";
   const r = await fetch(`${base}/${encodeURI(doi)}`, { headers: { Accept: "application/vnd.citationstyles.csl+json",
     "User-Agent": "Citrello/1 (https://citrello.app)" }, redirect: "follow" });
+  await countUsage(env, "doi_org");
   if (r.status === 404) throw new Error(`The DOI ${doi} doesn't exist (doi.org doesn't know it). Check it for typos.`);
   if (!r.ok) throw new Error(`doi.org didn't answer for ${doi} (${r.status}). Try again in a moment.`);
   const csl = trimCsl(await r.json());

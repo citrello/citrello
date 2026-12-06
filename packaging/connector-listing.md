@@ -24,6 +24,36 @@ Listed at https://claude.ai/directory/connectors/citrello as a community connect
 Managed at claude.ai/directory/manage. "Verified" is decided by Anthropic after a human test; they ask for
 test access by email (use the reviewer account above).
 
+### Listing text, revision of 6 Dec 2026 (draft for Armin to paste in claude.ai/directory/manage)
+
+Why: the dashboard showed half the accounts connected Claude and never got further, because every request needed
+Citrello open. Since 6 Dec the connector answers without it (search, read papers, add by DOI), so the listing now
+leads with things that work at once, in the chat.
+
+**Short description** (one line):
+> Your reference library inside Claude: add papers by DOI, cite only real sources, and check your references.
+
+**Description:**
+> Citrello is a free reference manager made for writing with AI. Connect it and Claude works from your own library,
+> so the references it cites are real.
+>
+> - Add papers by DOI or link straight from the chat, and keep them in projects.
+> - Ask Claude to write with citations from your library only, and to quote the passage of the paper that supports a
+>   sentence (Citrello keeps the papers' text, never the PDFs).
+> - Format references in any of 10,000+ styles (APA, IEEE, Vancouver, Harvard...) and get Word files with live
+>   citations, or BibTeX for LaTeX and Overleaf.
+> - Bring your Zotero, Mendeley or EndNote library in at citrello.app/app.
+>
+> Free and open source. Your library is yours: it stays on your computer, or in your private cloud copy.
+
+**Example prompts** (they work right after connecting, with an empty library):
+1. "Add 10.1038/nature14539 and 10.1126/science.aaa8415 to my Citrello library, in a project called Thesis."
+2. "Find my papers on <topic> in Citrello and write a short paragraph citing only them."
+3. "Does <paper> in my library really support this sentence: '...'? Quote the passage."
+4. "Give me BibTeX for all the papers in my Citrello project <name>."
+
+**Category:** Research (or Productivity, whichever is offered).
+
 ## ChatGPT: plugin directory
 
 Package: `python packaging/build_chatgpt_plugin.py --demo-url <video link>` → `citrello-chatgpt-plugin.zip`

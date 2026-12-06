@@ -508,6 +508,11 @@ ANNOTATIONS = {
 }
 
 
+# the lemon-slice icon for Claude's and ChatGPT's connector lists (MCP serverInfo.icons)
+ICONS = [{"src": "https://mcp.citrello.app/icon.png", "mimeType": "image/png", "sizes": ["192x192"]},
+         {"src": "https://mcp.citrello.app/favicon.svg", "mimeType": "image/svg+xml", "sizes": ["any"]}]
+
+
 def tool_list():
     out = []
     for n, (_, d, s) in TOOLS.items():
@@ -531,7 +536,8 @@ def handle(msg):
         return {"jsonrpc": "2.0", "id": mid, "result": {
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "citrello", "title": "Citrello reference manager", "version": VERSION},
+            "serverInfo": {"name": "citrello", "title": "Citrello reference manager", "version": VERSION,
+                           "websiteUrl": "https://citrello.app", "icons": ICONS},
             "instructions": INSTRUCTIONS}}
     if method == "ping":
         return {"jsonrpc": "2.0", "id": mid, "result": {}}

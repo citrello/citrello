@@ -25,3 +25,12 @@ export async function noteOnline(env, deviceId, on) {
     await env.DB.prepare("UPDATE devices SET online_since = ? WHERE id = ?").bind(on ? Math.floor(Date.now() / 1000) : null, deviceId).run();
   } catch (e) { console.error("online", e && e.message); }
 }
+
+// how much of an outside service was used today (migrations/0007_usage.sql)
+export async function countUsage(env, what, n = 1) {
+  if (!n || !env.DB) return;
+  try {
+    await env.DB.prepare(`INSERT INTO usage_counts (day, what, n) VALUES (?, ?, ?)
+        ON CONFLICT (day, what) DO UPDATE SET n = n + excluded.n`).bind(today(), what, Math.round(n)).run();
+  } catch (e) { console.error("usage", e && e.message); }
+}

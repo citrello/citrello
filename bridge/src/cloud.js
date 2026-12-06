@@ -3,6 +3,8 @@
 // bucket in the EU (binding CLOUD, jurisdiction "eu"), one object per account; nothing else is kept about it.
 // Without the CLOUD binding the endpoints say the cloud copy isn't switched on.
 
+import { countUsage } from "./activity.js";
+
 export class CloudError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
@@ -42,6 +44,7 @@ export async function save(env, userId, request) {
   const h = (name, n) => String(request.headers.get(name) || "").slice(0, n);
   const meta = { saved_at: String(Math.floor(Date.now() / 1000)), items: h("X-Items", 12), texts: h("X-Texts", 12),
                  device: h("X-Device", 80) };
+  await countUsage(env, "cloud_save");
   await b.put(keyOf(userId), body, { httpMetadata: { contentType: "application/gzip" }, customMetadata: meta });
   return info(env, userId);
 }
