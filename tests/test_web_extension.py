@@ -61,6 +61,10 @@ def test_extension_fetches_full_texts_and_adds_from_the_toolbar(tmp_path):
             page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
             page.wait_for_function("typeof extVersion !== 'undefined' && extVersion", timeout=15000)  # the extension said hello
             page.evaluate("window.CITRELLO_TEST_FAST = true")  # no 10-20 s pause between papers (local copies only)
+            page.click("#acctBtn")
+            page.click("#acctSettings")
+            expect(page.locator("#extState")).to_contain_text("Installed (version")  # Settings knows it's there
+            page.click('.side button.navb[data-tab="library"]')
             page.click("#openImport")
             page.click('[data-guide="imp-file"]')
             page.set_input_files("#importFile", str(bib))

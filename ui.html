@@ -51,7 +51,7 @@
   .side-foot .conn i.on { background: #8fd19e; }
   .side-foot button.link { color: var(--side-muted); }
   /* account menu at the bottom of the sidebar */
-  .side-acct { position: sticky; bottom: -20px; margin: 10px -6px -20px; padding: 8px 0 14px; background: var(--side); }
+  .side-acct { position: sticky; bottom: -20px; margin: auto -6px -20px; padding: 8px 0 14px; background: var(--side); }
   .acct-btn { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px;
     border-radius: 10px; cursor: pointer; color: var(--side-ink); }
   .acct-btn:hover, .acct-btn[aria-expanded="true"] { background: rgba(255,255,255,.1); }
@@ -75,6 +75,32 @@
   .acct-menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
   .acct-menu .am-foot { padding: 4px 10px 6px; font-size: 12px; color: var(--muted); }
   .acct-menu .am-foot button.link { color: var(--muted); }
+  /* Settings: one line per setting, its control on the right */
+  .settings .card.set { max-width: 820px; }
+  .set h2 { margin-bottom: 6px; }
+  .set-lead { margin: 0 0 10px; }
+  .set-check { display: block; margin-top: 10px; }
+  .set-row { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+  .set-row:first-child, .set h2 + .set-row { border-top: 0; }
+  .set .guide-tiles { margin: 4px 0 10px; }
+  a.guide-tile { border: 1px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; }
+  a.guide-tile:hover { border-color: var(--accent); }
+  .set-row .sr-text { min-width: 0; }
+  .set-row .sr-text > b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .set-row .sr-text > span { display: block; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
+  .set-row .sr-ctl { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .set-row .sr-ctl select { max-width: 280px; }
+  .set-row-block { padding: 12px 0; }
+  #bibLinkBox, #webInstallBox { border-top: 1px solid var(--line); }
+  .set-more { margin-top: 8px; font-size: 14px; } .set-more summary { cursor: pointer; color: var(--muted); }
+  .set-foot { max-width: 820px; text-align: center; margin: 8px 0 24px; }
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch i { position: absolute; inset: 0; border-radius: 11px; background: var(--line); transition: background .15s; }
+  .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .switch input:checked + i { background: var(--leaf); } .switch input:checked + i::after { transform: translateX(18px); }
+  .switch input:focus-visible + i { outline: 3px solid var(--leaf); outline-offset: 2px; }
+  @media (max-width: 640px) { .set-row { flex-direction: column; align-items: stretch; } .set-row .sr-ctl { justify-content: flex-start; } }
   .bill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .main { min-width: 0; padding: 22px 28px 48px; }
 
@@ -214,6 +240,7 @@
   .guide-tile:hover { background: var(--sky); }
   .gt-icon { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font: 700 16px Figtree, sans-serif;
              background: var(--lemon); color: #14213d; }
+  .gt-icon.gt-logo { background: #fff; border: 1px solid var(--line); } .gt-icon.gt-dark { background: #000; border-color: #000; }
   .gt-icon.gt-2 { background: var(--ok-soft); color: var(--ok); } .gt-icon.gt-3 { background: var(--sky); color: var(--cobalt); font-size: 13px; }
   dialog.guide { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 1px solid var(--line); border-radius: 18px;
                  padding: 20px 22px 14px; background: var(--card); color: var(--ink); box-shadow: 0 20px 60px rgba(10,20,50,.35); }
@@ -387,7 +414,7 @@
   </nav>
   <h4>Projects</h4>
   <div id="projNav"></div>
-  <div class="side-foot">
+  <div class="side-foot hidden">
     <div class="conn"><i id="connDot"></i><span id="connText">Web connectors: not signed in</span></div>
   </div>
   <div class="side-acct">
@@ -572,11 +599,13 @@
   </section>
 
   <!-- ================= SETTINGS ================= -->
-  <section id="tab-settings" class="hidden">
-    <div class="card">
+  <section id="tab-settings" class="hidden settings">
+    <div class="page-head"><div><h1>Settings</h1></div></div>
+
+    <div class="card set" id="acctCard">
       <h2>Account</h2>
       <div id="acctOut">
-        <p class="muted">Sign in to use your library in ChatGPT, Claude and Word, on all your computers.</p>
+        <p class="muted set-lead">Free, no password. Use your library in Word, ChatGPT and Claude, on any computer.</p>
         <div class="row" id="acctEmailRow">
           <input type="email" id="acctEmail" class="grow" placeholder="Your email" autocomplete="email">
           <button class="primary" id="acctSend">Email me a code</button>
@@ -586,196 +615,164 @@
           <button class="primary" id="acctVerify">Sign in</button>
           <button class="link" id="acctBack">Use a different email</button>
         </div>
-        <label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="acctNews"> Email me about new features (a few times a year)</label>
-        <p class="small muted"><a href="https://citrello.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+        <label class="small set-check"><input type="checkbox" id="acctNews"> Email me about new features (a few times a year)</label>
       </div>
       <div id="acctIn" class="hidden">
-        <p>Signed in as <strong id="acctWho"></strong></p>
-        <div id="acctConn"></div>
-        <label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="acctNewsIn"> Email me about new features</label>
-        <details><summary>Signed-in computers and browsers</summary><div id="acctDevices" class="small"></div></details>
-        <div class="row">
-          <button id="acctSignOut">Sign out of this <span class="desktop-only">computer</span><span class="web-only">browser</span></button>
-          <button class="link" id="acctDelete">Delete my account</button>
-        </div>
+        <div class="set-row"><div class="sr-text"><b id="acctWho"></b><span id="acctConn"></span></div>
+          <div class="sr-ctl"><button id="acctSignOut">Sign out</button></div></div>
+        <div class="set-row"><div class="sr-text"><b>Feature news</b><span>A few emails a year.</span></div>
+          <div class="sr-ctl"><label class="switch"><input type="checkbox" id="acctNewsIn" aria-label="Feature news"><i></i></label></div></div>
+        <details class="set-more"><summary>Signed-in computers and browsers</summary><div id="acctDevices" class="small"></div></details>
       </div>
+      <div class="set-row desktop-only"><div class="sr-text"><b>Anonymous usage count</b><span>App version and system, once a day.</span></div>
+        <div class="sr-ctl"><label class="switch"><input type="checkbox" id="usageStats" aria-label="Anonymous usage count"><i></i></label></div></div>
       <div id="acctMsg"></div>
-      <label class="small desktop-only" style="display:block;margin-top:14px"><input type="checkbox" id="usageStats"> Send an anonymous daily count (app version and system only) so we know how many people use Citrello</label>
     </div>
 
-    <div class="card" id="billCard">
+    <div class="card set" id="billCard">
       <h2>Plan and billing</h2>
       <div id="billBody"><p class="muted small">Loading…</p></div>
       <div id="billMsg"></div>
     </div>
 
-    <div class="card" id="connCard">
-      <h2>Use Citrello in ChatGPT and Claude</h2>
-      <p class="muted" style="margin:0 0 4px">Search, add and cite from your library in the chat.</p>
+    <div class="card set" id="connCard">
+      <h2>Connections</h2>
       <div class="guide-tiles" role="list">
-        <button class="guide-tile" data-guide="claude" role="listitem"><span class="gt-icon" aria-hidden="true">C</span>
-          <span><b>Claude</b><span class="small muted">On the web, the desktop app and phones · 5 steps</span></span></button>
-        <button class="guide-tile" data-guide="chatgpt" role="listitem"><span class="gt-icon gt-2" aria-hidden="true">G</span>
-          <span><b>ChatGPT</b><span class="small muted">Paid plans · 5 steps</span></span></button>
-        <button class="guide-tile" data-guide="code" role="listitem"><span class="gt-icon gt-3" aria-hidden="true">&gt;_</span>
-          <span><b>Claude Code</b><span class="small muted">For programmers · 2 steps</span></span></button>
+        <button class="guide-tile" data-guide="claude" role="listitem"><span class="gt-icon gt-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="#D97757" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></span>
+          <span><b>Claude</b><span class="small muted">Web, desktop and phone</span></span></button>
+        <button class="guide-tile" data-guide="chatgpt" role="listitem"><span class="gt-icon gt-logo gt-dark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><g fill="none" stroke="#fff" stroke-width="1.5"><rect x="9.2" y="3.2" width="5.6" height="12" rx="2.8" transform="rotate(0 12 12)"/><rect x="9.2" y="3.2" width="5.6" height="12" rx="2.8" transform="rotate(60 12 12)"/><rect x="9.2" y="3.2" width="5.6" height="12" rx="2.8" transform="rotate(120 12 12)"/><rect x="9.2" y="3.2" width="5.6" height="12" rx="2.8" transform="rotate(180 12 12)"/><rect x="9.2" y="3.2" width="5.6" height="12" rx="2.8" transform="rotate(240 12 12)"/><rect x="9.2" y="3.2" width="5.6" height="12" rx="2.8" transform="rotate(300 12 12)"/></g></svg></span>
+          <span><b>ChatGPT</b><span class="small muted">Paid plans</span></span></button>
+        <a class="guide-tile web-only" href="https://citrello.app/word/" target="_blank" rel="noopener" role="listitem"><span class="gt-icon gt-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><rect x="6" y="2" width="16" height="20" rx="2" fill="#41A5EE"/><rect x="6" y="7" width="16" height="5" fill="#2B7CD3"/><rect x="6" y="12" width="16" height="5" fill="#185ABD"/><rect x="6" y="17" width="16" height="5" rx="0" fill="#103F91"/><rect x="2" y="6" width="12" height="12" rx="1.6" fill="#185ABD"/><path d="M4.4 9h1.5l.9 4.1L7.8 9h1.3l1 4.1.9-4.1h1.4l-1.6 6.1H9.5L8.5 11l-1 4.1H6Z" fill="#fff"/></svg></span>
+          <span><b>Word</b><span class="small muted">Windows, Mac and web</span></span></a>
       </div>
-      <p class="small muted" style="margin:12px 0 0">Connector address: <code id="connUrl">https://mcp.citrello.app/mcp</code> <button class="link" id="connCopy">Copy</button></p>
-      <p class="small muted desktop-only" style="margin:4px 0 0">Requests from the web can save Word files only in Citrello's Documents folder.</p>
-      <div class="web-only hidden" id="webDocsBox"><h3 style="margin:16px 0 4px">Word files ChatGPT and Claude made</h3>
-        <div id="webDocs" class="small"></div></div>
-    </div>
-    <div class="card desktop-only">
-      <h2>Updates</h2>
-      <p class="muted" style="margin:0">You have Citrello <b id="updCurrent"></b>.</p>
-      <div class="row"><button id="updCheck">Check for updates</button><span class="small muted" id="updCheckMsg"></span></div>
+      <div class="set-row"><div class="sr-text"><b>Connector address</b><span><code id="connUrl">https://mcp.citrello.app/mcp</code></span></div>
+        <div class="sr-ctl"><button id="connCopy">Copy</button></div></div>
+      <div class="web-only hidden" id="webDocsBox"><div class="set-row"><div class="sr-text"><b>Word files from ChatGPT and Claude</b><div id="webDocs" class="small"></div></div></div></div>
     </div>
 
-    <div class="card desktop-only">
-      <h2>Claude</h2>
-      <p class="muted">Use your library in the Claude desktop app.</p>
+    <div class="card set desktop-only">
+      <h2>Claude desktop app</h2>
       <div id="claudeStatus"></div>
-      <div class="row">
-        <button class="primary" id="claudeInstall">Connect to Claude Desktop</button>
-      </div>
+      <div class="set-row"><div class="sr-text"><b>Connect Citrello</b><span>Then ask Claude: “What's in my Citrello library?”</span></div>
+        <div class="sr-ctl"><button class="primary" id="claudeInstall">Connect</button></div></div>
       <div class="panel hidden" id="claudeChoice">
-        <strong>Three quick steps</strong> <span class="muted small">(File Explorer or Finder is now showing Citrello.mcpb)</span>
-        <ol style="margin:8px 0 0; padding-left:20px">
+        <ol style="margin:0; padding-left:20px">
           <li>In Claude Desktop, open <strong>Settings → Extensions</strong>.</li>
-          <li><strong>Drag Citrello.mcpb</strong> from File Explorer (Finder on Mac) onto that page. <button class="link" id="claudeShowFile">Show the file again</button></li>
-          <li>Click <strong>Install</strong>. Then ask Claude in a new chat: <em>“What's in my Citrello library?”</em></li>
+          <li>Drag <strong>Citrello.mcpb</strong> onto that page. <button class="link" id="claudeShowFile">Show the file again</button></li>
+          <li>Click <strong>Install</strong>.</li>
         </ol>
       </div>
-            <details><summary>Other ways to connect (advanced)</summary>
-        <p class="small muted">If the install window doesn't appear: in Claude Desktop open <strong>Settings → Extensions</strong> and drag <code id="mcpbPath">Citrello.mcpb</code> (next to Citrello.exe) onto it, or double-click that file.</p>
-        <div class="row"><button id="claudeAuto">Connect through Claude's settings file instead</button>
-          <span class="muted small">(fallback: closes and restarts Claude Desktop; doesn't work with every Claude version)</span></div>
-      </details>
-      <details><summary>Set it up by hand / for Claude Code</summary>
-        <p class="small muted">In Claude Desktop open <strong>Settings → Developer → Edit Config</strong>. That opens the exact file Claude uses (probably <span id="claudePath"></span>). Add the lines below, save, then fully quit Claude (tray icon → Quit) and open it again:</p>
+      <details class="set-more"><summary>Other ways to connect</summary>
+        <p class="small muted">Drag or double-click <code id="mcpbPath">Citrello.mcpb</code> (next to Citrello.exe), or:</p>
+        <div class="row"><button id="claudeAuto">Use Claude's settings file</button>
+          <span class="muted small">Restarts Claude Desktop.</span></div>
+        <p class="small muted">By hand: Claude Desktop → <strong>Settings → Developer → Edit Config</strong> (<span id="claudePath"></span>), add this, then restart Claude:</p>
         <pre id="claudeSnippet"></pre>
-      </details>
-      <details><summary>Things to ask Claude</summary>
-        <ul class="small">
-          <li>“Add 10.1016/j.renene.2016.10.066 to my Citrello library, project <em>Decommissioning review</em>.”</li>
-          <li>“Write the introduction with citations from my <em>Decommissioning review</em> project and give me a Word file in Elsevier Harvard style.”</li>
-          <li>“Edit this paragraph for clarity, but keep every [@…] marker.”</li>
-          <li>“Check that all citations in this text exist in my library.”</li>
-        </ul>
       </details>
     </div>
 
-    <div class="card desktop-only">
+    <div class="card set desktop-only">
       <h2>Codex</h2>
-      <p class="muted small" style="margin:0">Gives Codex (app, CLI, IDE) the same tools as Claude.</p>
       <div id="codexStatus"></div>
-      <div class="row"><button class="primary" id="codexConnect">Connect to Codex</button>
-        <span class="muted small">Then restart Codex (or start a new Codex session).</span></div>
-      <details><summary>Set it up by hand</summary>
+      <div class="set-row"><div class="sr-text"><b>Connect Citrello</b><span>Then restart Codex.</span></div>
+        <div class="sr-ctl"><button class="primary" id="codexConnect">Connect</button></div></div>
+      <details class="set-more"><summary>Set it up by hand</summary>
         <p class="small muted">Add this to <code id="codexPath"></code>:</p><pre id="codexSnippet"></pre>
       </details>
     </div>
 
-    <div class="card">
-      <h2>Browser button</h2>
-      <p class="muted" style="margin:0">Add the paper you're reading with one click.</p>
-      <div class="row" style="align-items:center">
-        <a class="btn primary" id="bookmarklet" href="#" title="Drag me to your bookmarks bar">＋ Add to Citrello</a>
-        <span class="small muted">← drag this to your bookmarks bar</span>
-        <button class="link" data-guide="button">Show me how</button>
-      </div>
-      <p class="small muted" style="margin:8px 0 0">Or get the <a href="https://citrello.app/extension" target="_blank" rel="noopener">browser extension</a>: it also fetches your papers' full text.</p>
-    </div>
-    <div class="card desktop-only" id="wordCard">
-      <h2>Word</h2>
-      <p class="muted">Adds a <strong>Citrello</strong> tab to Word:</p>
-      <ul class="small">
-        <li><strong>Insert / Edit citation:</strong> a search dialog with your library (results update as you type); collect several references, add a page or a prefix (“see”), or “year only” for <em>Smith et al. (2020)</em>. With the cursor in a citation, the same button edits it.</li>
-        <li><strong>Update citations:</strong> renumbers and reformats every citation and the bibliography, turns <code class="key">[@Key]</code> markers into citations, and drops citations whose text you deleted.</li>
-        <li><strong>Citation style:</strong> pick the style for this document.</li>
-      </ul>
+    <div class="card set desktop-only" id="wordCard">
+      <h2>Word tab (Windows)</h2>
       <div id="wordStatus"></div>
-      <div class="row">
-        <button class="primary" id="wordInstall">Install Word button</button>
-        <button id="wordRemove" class="hidden">Remove Word button</button>
-      </div>
-      <details><summary>Install by hand (if the button can't be installed automatically)</summary>
+      <div class="set-row"><div class="sr-text"><b>Citrello tab in Word</b><span>Insert citations, update them and the reference list, change style.</span></div>
+        <div class="sr-ctl"><button class="primary" id="wordInstall">Install</button><button id="wordRemove" class="hidden">Remove</button></div></div>
+      <details class="set-more"><summary>Install by hand</summary>
         <ol class="small">
           <li><a href="/api/word/Citrello.bas">Download Citrello.bas</a>.</li>
-          <li>In Word press <strong>Alt+F11</strong>. In the left panel select <strong>Normal</strong>, then <strong>File → Import File…</strong> and choose Citrello.bas. Close the editor.</li>
-          <li>In Word: <strong>File → Options → Quick Access Toolbar</strong>, choose <strong>Macros</strong>, add <strong>CitrelloInsertNow</strong>, <strong>CitrelloUpdateNow</strong> and <strong>CitrelloStyleNow</strong>, OK.</li>
-          <li>Click the new toolbar buttons to insert citations or update the open document. (The manual version uses simple input boxes instead of the search dialog.)</li>
+          <li>In Word press <strong>Alt+F11</strong>, select <strong>Normal</strong>, then <strong>File → Import File…</strong> and choose Citrello.bas.</li>
+          <li><strong>File → Options → Quick Access Toolbar</strong> → <strong>Macros</strong>: add <strong>CitrelloInsertNow</strong>, <strong>CitrelloUpdateNow</strong> and <strong>CitrelloStyleNow</strong>.</li>
         </ol>
       </details>
     </div>
 
-    <div class="card grid2">
-      <div>
-        <h2>Citation style</h2>
-        <label class="field">Default style <select id="defStyle"></select></label>
-        <label class="field">Find a journal's style (10,000+)
-          <input type="search" id="styleFind" placeholder="e.g. Journal of Cleaner Production, IEEE, Harvard" autocomplete="off"></label>
-        <ul class="spick-list" id="styleFindList" aria-label="Matching styles"></ul>
-        <div class="small muted" id="styleMsg" role="status"></div>
+    <div class="card set" id="extCard">
+      <h2>Browser extension</h2>
+      <p class="muted set-lead">Add the paper you're reading in one click, and get full texts with your university access.</p>
+      <div id="extState"></div>
+      <details class="set-more" id="bmDetails"><summary>No extension for your browser? Use a bookmark button</summary>
+        <div class="row" style="align-items:center">
+          <a class="btn" id="bookmarklet" href="#" title="Drag me to your bookmarks bar">＋ Add to Citrello</a>
+          <span class="small muted">← drag to your bookmarks bar</span>
+          <button class="link" data-guide="button">Show me how</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="card set">
+      <h2>Citation style</h2>
+      <div class="set-row"><div class="sr-text"><b>Default style</b><span>For copied references, fixed papers and new Word files.</span></div>
+        <div class="sr-ctl"><select id="defStyle" aria-label="Default style"></select></div></div>
+      <label class="field">Find a journal's style (10,000+)
+        <input type="search" id="styleFind" placeholder="e.g. Journal of Cleaner Production, IEEE, Harvard" autocomplete="off"></label>
+      <ul class="spick-list" id="styleFindList" aria-label="Matching styles"></ul>
+      <div class="small muted" id="styleMsg" role="status"></div>
+    </div>
+
+    <div class="card set">
+      <h2>Library</h2>
+      <div class="desktop-only">
+        <div class="set-row"><div class="sr-text"><b>Folder</b><span><code id="libPath"></code></span></div></div>
+        <div class="set-row"><div class="sr-text"><b>Backup</b><span>Library → Export.</span></div></div>
       </div>
-      <div>
-        <h2>Library</h2>
-        <div class="desktop-only">
-        <p class="small muted" style="margin:0">Stored on this computer in</p>
-        <p class="small"><code id="libPath"></code></p>
-        <p class="small muted">Back it up with Library → Export.</p>
-        </div>
-        <div class="web-only">
-        <p class="small muted" style="margin:0">Stored in this browser, with a cloud copy (in the EU) when you're signed in.</p>
-        <p class="small" id="webCloudInfo"></p>
+      <div class="web-only">
+        <div class="set-row"><div class="sr-text"><b>Cloud copy</b><span id="webCloudInfo"></span></div>
+          <div class="sr-ctl"><button class="hidden" id="webCloudOn">Turn on</button><button class="link hidden" id="webCloudOff">Turn off</button></div></div>
         <div class="notice hidden" id="webCloudMsg"></div>
-        <div class="row"><button class="hidden" id="webCloudOn">Turn the cloud copy on</button>
-          <button class="link hidden" id="webCloudOff">Turn off and delete the cloud copy</button></div>
-        <p class="small" id="webBackupInfo"></p>
-        <div class="row"><a class="btn primary" href="/api/web/backup" id="webBackup">Back up the library</a>
-          <label class="btn" for="webRestoreFile">Restore from a backup…</label>
-          <input type="file" id="webRestoreFile" accept=".json" hidden></div>
-        <p class="small muted">One file with everything. It also opens in Citrello for desktop.</p>
+        <div class="set-row"><div class="sr-text"><b>Backup file</b><span id="webBackupInfo"></span></div>
+          <div class="sr-ctl"><a class="btn" href="/api/web/backup" id="webBackup">Download</a>
+            <label class="btn" for="webRestoreFile">Restore…</label><input type="file" id="webRestoreFile" accept=".json" hidden></div></div>
         <div id="webRestoreMsg"></div>
-        </div>
-        <div class="web-only" id="bibLinkBox">
-          <h3 style="margin:16px 0 4px">A .bib link for Overleaf</h3>
-          <p class="small muted" style="margin:0 0 8px">A private link Overleaf reads your .bib from.</p>
-          <div id="bibLinkOff"><button id="bibLinkOn">Make my .bib link</button></div>
-          <div id="bibLinkOnBox" class="hidden">
+        <div id="bibLinkBox">
+          <div class="set-row" id="bibLinkOff"><div class="sr-text"><b>.bib link for Overleaf</b><span>Overleaf refreshes your references from a private link.</span></div>
+            <div class="sr-ctl"><button id="bibLinkOn">Make link</button></div></div>
+          <div id="bibLinkOnBox" class="hidden set-row-block">
+            <b>.bib link for Overleaf</b>
             <div class="g-copy"><code id="bibLinkUrl"></code><button data-copy-el="bibLinkUrl">Copy</button></div>
-            <p class="small" style="margin:6px 0">In Overleaf: <b>New file → From external URL</b>, paste the link, name it <code>references.bib</code>. After changes here, click <b>Refresh</b> on that file in Overleaf.</p>
-            <p class="small muted" style="margin:0" id="bibLinkState"></p>
-            <p class="small muted" style="margin:4px 0">Anyone with the link can read your reference list.
-              <button class="link" id="bibLinkReset">Make a new link</button> (the old one stops working) · <button class="link" id="bibLinkStop">Turn it off</button></p>
+            <p class="small" style="margin:6px 0">In Overleaf: <b>New file → From external URL</b>, paste it, name it <code>references.bib</code>. Click <b>Refresh</b> there after changes.</p>
+            <p class="small muted" style="margin:0"><span id="bibLinkState"></span> Anyone with the link can read your reference list.
+              <button class="link" id="bibLinkReset">New link</button> · <button class="link" id="bibLinkStop">Turn off</button></p>
           </div>
           <div class="notice hidden" id="bibLinkMsg"></div>
         </div>
-        <div class="web-only hidden" id="webInstallBox">
-          <h3 style="margin:16px 0 4px">Citrello as an app</h3>
-          <p class="small muted" style="margin:0 0 8px">Its own window and icon, nothing to download.</p>
-          <div class="row"><button class="primary" id="webInstall">Install Citrello as an app</button></div>
-        </div>
-        <label class="field">Email for Crossref (optional, faster lookups)<input type="email" id="email"></label>
-        <div class="row"><button id="saveEmail">Save</button></div>
+        <div class="hidden" id="webInstallBox"><div class="set-row"><div class="sr-text"><b>Install as an app</b><span>Its own window and icon, nothing to download.</span></div>
+          <div class="sr-ctl"><button id="webInstall">Install</button></div></div></div>
       </div>
     </div>
 
-    <div class="card desktop-only">
-      <div>
-        <h2>Mendeley</h2>
-        <div id="mSetup" class="hidden">
-          <p class="small muted">Enter your Mendeley app ID and secret (register a free app at <a href="https://dev.mendeley.com/myapps.html" target="_blank" rel="noopener">dev.mendeley.com</a> with the redirect URL <code>http://localhost:8585/callback</code>).</p>
-          <label class="field">Client ID<input type="text" id="cid" autocomplete="off"></label>
-          <label class="field">Client secret<input type="password" id="csec" autocomplete="off"></label>
-          <div class="row"><button id="saveCfg">Save</button></div>
-        </div>
-        <div id="mOut" class="hidden"><p class="small muted">Optional: import your Mendeley library, or send references to it.</p>
-          <a class="btn" href="/login">Connect to Mendeley</a></div>
-        <div id="mIn" class="hidden"><p>Connected as <strong id="who"></strong>. <button class="link" id="logout">Disconnect</button></p></div>
-        <div id="loginErr" class="notice err hidden"></div>
+    <div class="card set desktop-only">
+      <h2>Mendeley</h2>
+      <div id="mSetup" class="hidden">
+        <p class="small muted">Your Mendeley app ID and secret (free at <a href="https://dev.mendeley.com/myapps.html" target="_blank" rel="noopener">dev.mendeley.com</a>, redirect URL <code>http://localhost:8585/callback</code>).</p>
+        <label class="field">Client ID<input type="text" id="cid" autocomplete="off"></label>
+        <label class="field">Client secret<input type="password" id="csec" autocomplete="off"></label>
+        <div class="row"><button id="saveCfg">Save</button></div>
       </div>
+      <div id="mOut" class="hidden set-row"><div class="sr-text"><b>Mendeley account</b><span>Import your library or send references to it.</span></div>
+        <div class="sr-ctl"><a class="btn" href="/login">Connect</a></div></div>
+      <div id="mIn" class="hidden set-row"><div class="sr-text"><b>Mendeley account</b><span>Connected as <strong id="who"></strong></span></div>
+        <div class="sr-ctl"><button class="link" id="logout">Disconnect</button></div></div>
+      <div id="loginErr" class="notice err hidden"></div>
     </div>
+
+    <div class="card set desktop-only">
+      <h2>Updates</h2>
+      <div class="set-row"><div class="sr-text"><b>Citrello <span id="updCurrent"></span></b><span id="updCheckMsg"></span></div>
+        <div class="sr-ctl"><button id="updCheck">Check for updates</button></div></div>
+    </div>
+
+    <p class="set-foot small muted"><a href="https://citrello.app/privacy" target="_blank" rel="noopener">Privacy</a> ·
+      <a href="https://citrello.app/terms" target="_blank" rel="noopener">Terms</a> ·
+      <a href="mailto:hello@citrello.app">hello@citrello.app</a><span class="hidden" id="acctDelWrap"> · <button class="link" id="acctDelete">Delete my account</button></span></p>
   </section>
 
   <datalist id="projectList"></datalist>
@@ -911,7 +908,6 @@ async function loadStatus() {
   $("updCurrent").textContent = status.version;
   show("mSetup", !status.configured); show("mOut", status.configured && !status.connected); show("mIn", status.connected);
   $("who").textContent = status.name || "";
-  $("email").value = status.email || "";
   $("usageStats").checked = status.usage_stats;
 }
 async function loadStyles() {
@@ -946,7 +942,6 @@ function stylePicker(input, list, msg, onPick) {
 stylePicker($("styleFind"), $("styleFindList"), $("styleMsg"), async (id) => {
   const info = await post("/api/styles/add", {id}); await loadStyles(); toast("Default style saved"); return info;
 });
-$("saveEmail").onclick = async () => { await post("/api/config", {email: $("email").value}); toast("Saved"); };
 $("saveCfg").onclick = async () => { await post("/api/config", {client_id: $("cid").value, client_secret: $("csec").value}); loadStatus(); };
 $("logout").onclick = async () => { await post("/api/logout"); loadStatus(); };
 $("quit").onclick = async () => {
@@ -1106,13 +1101,6 @@ const GUIDES = {
     {title: "Sign in", art: A.signin(), html: `<p>Sign in with the <b>same email</b> as here, and type the code we email you.</p>`},
     {title: "Use it in a chat", art: A.chat("ChatGPT", "What's in my Citrello library?"),
      html: `<p>In a new chat, turn on Citrello (the <b>+</b> button), then ask <i>“What's in my Citrello library?”</i> ${keepOpen}</p>`},
-  ]}),
-  code: () => ({title: "Connect Claude Code", steps: [
-    {title: "Add Citrello", art: A.terminal(["$ claude mcp add --transport http citrello \\", "    " + CONNECTOR, "", "Added HTTP MCP server citrello"]),
-     html: `<p>Signed in to Claude Code with your Claude account? Once Citrello is connected on claude.ai, Claude Code has it
-            too: skip to the next step to check. Using an API key: in a terminal, run</p>${copyRow("claude mcp add --transport http citrello " + CONNECTOR)}`},
-    {title: "Sign in", art: A.terminal(["> /mcp", "", "  citrello · needs sign-in", "  → Authenticate"]),
-     html: `<p>In Claude Code, type <b>/mcp</b>, choose <b>citrello</b> and sign in with the same email as here. ${keepOpen}</p>`},
   ]}),
   button: () => ({title: "The browser button", steps: [
     {title: "Show the bookmarks bar", art: A.bookmarks("bar"),
@@ -1452,27 +1440,26 @@ function drawBilling() {
   const q = acctQuota, box = $("billBody");
   if (!box) return;
   $("billMsg").innerHTML = "";
+  const row = (title, text, ctl) => `<div class="set-row"><div class="sr-text"><b>${title}</b><span>${text}</span></div><div class="sr-ctl">${ctl}</div></div>`;
   if (!acctEmail) {
-    box.innerHTML = `<p class="muted small" style="margin:0">Sign in to see your credits.</p><div class="bill-row"><button class="primary" id="billIn">Sign in</button></div>`;
+    box.innerHTML = row("Free plan", "Sign in to see your credits.", `<button class="primary" id="billIn">Sign in</button>`);
     $("billIn").onclick = () => openSignIn(refreshAcct, "Free, no password: we email you a code.");
     return;
   }
-  if (!q) { box.innerHTML = `<p class="muted small" style="margin:0">Couldn't reach Citrello's server. <button class="link" id="billRetry">Try again</button></p>`; $("billRetry").onclick = refreshAcct; return; }
+  if (!q) { box.innerHTML = row("Plan", "Couldn't reach Citrello's server.", `<button id="billRetry">Try again</button>`); $("billRetry").onclick = refreshAcct; return; }
   const p = q.plan;
   if (!p) {
-    box.innerHTML = `<p style="margin:0"><b>Free plan</b> · ${q.credits.toLocaleString()} credits left</p>
-      <p class="small muted" style="margin:4px 0 0">A cited paper Claude checks costs 3 credits.</p>
-      <div class="bill-row"><button class="primary" id="billPlans">See plans</button></div>`;
+    box.innerHTML = row("Free plan", `${q.credits.toLocaleString()} credits left · 3 per cited paper Claude checks`, `<button class="primary" id="billPlans">See plans</button>`);
     $("billPlans").onclick = () => openPro();
     return;
   }
   const until = p.paid_until || p.renews_at;
-  box.innerHTML = `<p style="margin:0"><b>${esc(p.name)} plan</b> (${p.interval === "year" ? "yearly" : "monthly"}) ·
-      ${p.left.toLocaleString()} of ${p.per_month.toLocaleString()} credits left this month${q.bonus ? ` · ${q.bonus.toLocaleString()} free credits too` : ""}</p>
-    <p class="small muted" style="margin:4px 0 0">${p.cancels ? `Cancelled: it ends on <b>${longDate(until)}</b> and you won't be charged again.`
-      : `Renews on ${longDate(until)}. New credits on ${longDate(p.renews_at)}.`}</p>
-    <div class="bill-row">${p.cancels ? `<button class="primary" id="billResume">Keep my plan</button>` : `<button id="billCancel">Cancel plan</button>`}
-      ${q.can_manage ? `<button class="link" id="billPortal">Switch plan, card and invoices</button>` : ""}</div>`;
+  box.innerHTML = row(`${esc(p.name)} plan, ${p.interval === "year" ? "yearly" : "monthly"}`,
+      `${p.left.toLocaleString()} of ${p.per_month.toLocaleString()} credits left this month${q.bonus ? ` + ${q.bonus.toLocaleString()} free` : ""}<br>` +
+      (p.cancels ? `Cancelled: ends on <b>${longDate(until)}</b>, no more charges.` : `Renews on ${longDate(until)}`),
+      p.cancels ? `<button class="primary" id="billResume">Keep my plan</button>` : `<button id="billCancel">Cancel plan</button>`) +
+    (q.can_manage ? `<div class="set-row"><div class="sr-text"><b>Payment and invoices</b><span>Switch plan, change card, download invoices.</span></div>
+      <div class="sr-ctl"><button id="billPortal">Open</button></div></div>` : "");
   if ($("billCancel")) $("billCancel").onclick = () => billCancel(false, p, until);
   if ($("billResume")) $("billResume").onclick = () => billCancel(true, p, until);
   if ($("billPortal")) $("billPortal").onclick = async () => {
@@ -1509,10 +1496,7 @@ function askAI(which, prompt) {
 }
 
 // ---------- account ----------
-const STATE_TEXT = {online: ["ok", document.documentElement.classList.contains("web")
-    ? "Connected: ChatGPT and Claude can reach your library while this tab is open."
-    : "Connected: ChatGPT and Claude on the web can reach your library while Citrello is running."],
-  connecting: ["warn", "Connecting to the Citrello bridge…"], offline: ["warn", "Not connected to the Citrello bridge. Retrying…"]};
+const STATE_TEXT = {online: ["ok", "● Connected to ChatGPT and Claude"], connecting: ["warn", "Connecting…"], offline: ["warn", "Not connected. Retrying…"]};
 let acctTimer = null;
 function renderSideConn(a) {
   const on = a.signed_in && a.state === "online";
@@ -1523,7 +1507,7 @@ function renderAccount(a) {
   if (!lastAccount || lastAccount.signed_in !== a.signed_in || lastAccount.email !== a.email) acctSoon();
   lastAccount = a;
   renderSideConn(a);
-  show("acctOut", !a.signed_in); show("acctIn", a.signed_in);
+  show("acctOut", !a.signed_in); show("acctIn", a.signed_in); show("acctDelWrap", a.signed_in);
   $("connUrl").textContent = a.connector_url || "https://mcp.citrello.app/mcp";
   if (!a.signed_in) { if (a.error) notice("acctMsg", "warn", esc(a.error)); return; }
   $("acctMsg").innerHTML = "";
@@ -1531,7 +1515,8 @@ function renderAccount(a) {
   if (a.signed_in && typeof chk !== "undefined" && chk && chk.sources && chk.sources.ai && chk.sources.ai.state === "signin") aiJudgeAll();  // signed in from Settings: carry on
   if (a.signed_in && window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");  // the cloud copy starts
   const [kind, text] = STATE_TEXT[a.state] || STATE_TEXT.offline;
-  $("acctConn").innerHTML = `<div class="notice ${kind}">${esc(text)}${a.state === "offline" && a.error ? " <span class=small>(" + esc(a.error) + ")</span>" : ""}</div>`;
+  $("acctConn").textContent = text + (a.state === "offline" && a.error ? ` (${a.error})` : "");
+  $("acctConn").style.color = kind === "ok" ? "var(--ok)" : "";
   const acc = a.account;
   if (acc) {
     $("acctNewsIn").checked = acc.user.newsletter;
@@ -2115,13 +2100,43 @@ $("tab-papers").addEventListener("drop", (e) => { if (e.target.closest(".drop"))
 
 // ---------- the Citrello browser extension (it runs on this page: see extension/bridge.js) ----------
 let extVersion = null;
+function renderExtCard() {
+  const ua = navigator.userAgent, box = $("extState");
+  if (!box) return;
+  if (extVersion) {
+    box.innerHTML = `<div class="notice ok">✓ Installed (version ${esc(extVersion)}). On a paper's page, click the Citrello button in your browser's toolbar.</div>`;
+    return;
+  }
+  const edge = /Edg\//.test(ua), firefox = /Firefox\//.test(ua), safari = /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\//.test(ua);
+  if (firefox || safari) {
+    box.innerHTML = `<p class="small" style="margin:10px 0 0">Not available for ${firefox ? "Firefox" : "Safari"} yet: use the bookmark button below, or the extension in Chrome or Edge.</p>`;
+    $("bmDetails").open = true;
+    return;
+  }
+  if (edge) {
+    box.innerHTML = `<div class="row" style="align-items:center"><a class="btn primary" id="extAdd" href="${EXT_STORE}" target="_blank" rel="noopener">Add to Edge</a>
+        <span class="small muted">Free · Edge installs it from the Chrome Web Store</span></div>
+      <ol class="small" style="margin:10px 0 0;padding-left:20px">
+        <li>Click <b>Add to Edge</b>. On the Chrome Web Store, Edge shows a bar at the top: click <b>Allow extensions from other stores</b>, then <b>Allow</b>.</li>
+        <li>Click <b>Get</b> (or <b>Add to Chrome</b>, it's the same), then <b>Add extension</b>.</li>
+        <li>Click the puzzle icon in Edge's toolbar and turn on <b>Show in toolbar</b> for Citrello.</li>
+        <li>Reload this page.</li></ol>`;
+    return;
+  }
+  box.innerHTML = `<div class="row" style="align-items:center"><a class="btn primary" id="extAdd" href="${EXT_STORE}" target="_blank" rel="noopener">Add to Chrome</a>
+      <span class="small muted">Free · from the Chrome Web Store</span></div>
+    <ol class="small" style="margin:10px 0 0;padding-left:20px">
+      <li>Click <b>Add to Chrome</b>, then <b>Add extension</b>.</li>
+      <li>Click the puzzle icon in the toolbar and pin <b>Citrello</b>.</li>
+      <li>Reload this page.</li></ol>`;
+}
 let libReload = null;
 const reloadSoon = () => { clearTimeout(libReload); libReload = setTimeout(loadLibrary, 800); };
 const b64Bytes = (b64) => { const bin = atob(b64), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 window.addEventListener("message", async (e) => {
   if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.citrelloExt !== "string") return;
   const m = e.data;
-  if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); }
+  if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); }
   if (m.citrelloExt === "fetch-started") impNote("ok", `The extension is fetching ${m.n} paper${m.n === 1 ? "" : "s"} in its own tab. The texts appear here as they come in.`);
   if (m.citrelloExt === "fetch-failed") impNote("err", esc(m.error || "The extension didn't start."));
   if (m.citrelloExt === "fetch-failed" && srcPending) { srcPending = false; srcSay("err", esc(m.error || "The extension didn't start.")); if ($("srcFetch")) $("srcFetch").disabled = false; }
@@ -3253,7 +3268,7 @@ const wordFetchKeys = (params.get("word_fetch") || (() => { try { return session
 if (params.get("login_error")) { $("loginErr").textContent = "Mendeley login failed: " + params.get("login_error"); show("loginErr"); }
 if (params.get("connected") || params.get("login_error")) document.querySelector('.side button.navb[data-tab="settings"]').click();
 if (params.toString()) history.replaceState(null, "", location.pathname);
-loadStatus().then(maybeWelcome); loadStyles(); refreshAcct();
+loadStatus().then(maybeWelcome); loadStyles(); refreshAcct(); renderExtCard();
 loadLibrary().then(() => {  // a new library starts on Home: what Citrello can do, with a guide for each
   if (!lib.items.length && !tabChosen) goTab("home");
 });

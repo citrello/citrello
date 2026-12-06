@@ -75,11 +75,10 @@ def test_web_app(browser_name, tmp_path):
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         expect(page.locator("#quit")).to_be_hidden()
         tab(page, "settings")
-        for h in ("Claude", "Codex", "Word", "Updates", "Mendeley"):
-            expect(page.locator("#tab-settings h2", has_text=re.compile(f"^{h}$"))).to_be_hidden()
-        expect(page.locator("#tab-settings h2", has_text="Use Citrello in ChatGPT and Claude")).to_be_visible()
-        expect(page.locator("#tab-settings h2", has_text="Account")).to_be_visible()
-        expect(page.locator("#tab-settings h2", has_text="Browser button")).to_be_visible()
+        for h in ("Claude desktop app", "Codex", "Word tab (Windows)", "Updates", "Mendeley"):  # desktop only
+            expect(page.locator("#tab-settings h2", has_text=re.compile(f"^{re.escape(h)}$"))).to_be_hidden()
+        for h in ("Account", "Plan and billing", "Connections", "Browser extension", "Citation style", "Library"):
+            expect(page.locator("#tab-settings h2", has_text=re.compile(f"^{h}$"))).to_be_visible()
         expect(page.locator("#webBackup")).to_be_visible()
         expect(page.locator("#webBackupInfo")).to_contain_text("No backup yet")
         tab(page, "documents")
@@ -342,6 +341,13 @@ def test_web_app_browser_button_and_zotero(browser_name, tmp_path):
         page.click("#wWebStart")
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         tab(page, "settings")
+        # the extension card: an install button for this browser (Chrome) or, without one (Safari), the bookmark button
+        if browser_name == "chromium":
+            expect(page.locator("#extAdd")).to_have_attribute("href", re.compile("chromewebstore.google.com"))
+            expect(page.locator("#extAdd")).to_have_text("Add to Chrome")
+            page.click("#bmDetails summary")
+        else:
+            expect(page.locator("#extState")).to_contain_text("Not available for Safari yet")
         expect(page.locator("#bookmarklet")).to_be_visible()
         href = page.get_attribute("#bookmarklet", "href")
         code = urllib.parse.unquote(href[len("javascript:"):])
@@ -451,7 +457,7 @@ def test_web_app_mendeley_import(browser_name, tmp_path):
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
 def test_web_app_connection_guides(browser_name, tmp_path):
-    """Settings: the Claude, ChatGPT, Claude Code and browser-button guides open in a window, one picture per step."""
+    """Settings: the Claude, ChatGPT and bookmark-button guides open in a window, one picture per step."""
     from playwright.sync_api import expect, sync_playwright
     shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
     with sync_playwright() as pw:
@@ -464,8 +470,10 @@ def test_web_app_connection_guides(browser_name, tmp_path):
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         tab(page, "settings")
         expect(page.locator("#webDocsBox")).to_be_hidden()  # nothing to download yet: not shown
+        assert page.locator('[data-guide="code"]').count() == 0  # Claude Code isn't offered in Settings
+        page.evaluate("document.getElementById('bmDetails').open = true")
         for name, title, steps in (("claude", "Connect Claude", 4), ("chatgpt", "Connect ChatGPT", 4),
-                                   ("code", "Connect Claude Code", 2), ("button", "The browser button", 3)):
+                                   ("button", "The browser button", 3)):
             page.click(f'[data-guide="{name}"]')
             dialog = page.locator("#guide")
             expect(dialog).to_be_visible()
@@ -916,5 +924,30 @@ def test_new_user_paths():
                 break
             nxt.click()
         expect(word.first).to_be_visible()
+        assert not errors, errors
+        b.close()
+
+
+def test_web_app_extension_card_in_edge(tmp_path):
+    """Edge installs the extension from the Chrome Web Store: Settings says so, with Edge's own steps; the Claude,
+    ChatGPT and Word tiles show their logos."""
+    from playwright.sync_api import expect, sync_playwright
+    edge = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 "
+            "Safari/537.36 Edg/131.0.0.0")
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_context(viewport={"width": 1280, "height": 860}, user_agent=edge).new_page()
+        errors = []
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
+        open_app(page)
+        page.click("#wWebStart")
+        tab(page, "settings")
+        expect(page.locator("#extAdd")).to_have_text("Add to Edge")
+        expect(page.locator("#extAdd")).to_have_attribute("href", re.compile("chromewebstore.google.com"))
+        expect(page.locator("#extState")).to_contain_text("Allow extensions from other stores")
+        for name in ("claude", "chatgpt"):
+            expect(page.locator(f'[data-guide="{name}"] .gt-logo svg')).to_be_visible()
+        expect(page.locator('#connCard a[href="https://citrello.app/word/"] .gt-logo svg')).to_be_visible()
+        page.locator("#connCard").screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), "web-app-connections.png"))
         assert not errors, errors
         b.close()

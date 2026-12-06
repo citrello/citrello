@@ -347,6 +347,11 @@ Decisions for Armin are in its section 3.
   here"); after 6 s without an answer the new tab takes the lock anyway (`steal`). One tab at a time is still needed:
   each tab would otherwise keep its own copy of the library in memory and overwrite the other's changes.
 - Shorter text in Settings and Full texts.
+- **Settings redesigned** (one line per setting, control on the right; `.set-row`, `.switch`): Account, Plan and
+  billing, Connections (Claude, ChatGPT, Word tiles + connector address), Browser extension (install button for this
+  browser, "Installed" when it says hello; the bookmark button folded away for Safari/Firefox), Citation style,
+  Library (cloud copy, backup file, Overleaf link, install as app). Removed: the Claude Code tile and guide, the
+  Crossref email field (lookups use hello@citrello.app), the sidebar's connector status line.
 
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix

@@ -270,8 +270,8 @@
     const s = await r.json();
     const info = document.getElementById("webBackupInfo");
     if (info) info.textContent = s.last_backup
-      ? `Last backup: ${new Date(s.last_backup * 1000).toLocaleDateString()} (${s.backup_count} references). The library now has ${s.items}.`
-      : `No backup yet. The library has ${s.items} references.`;
+      ? `Last backup ${new Date(s.last_backup * 1000).toLocaleDateString()}: ${s.backup_count} references (${s.items} now).`
+      : `No backup yet (${s.items} references).`;
     const nag = document.getElementById("webBackupNag");
     if (nag) {
       const session = await (await fetch("/api/ai/session")).json().catch(() => ({}));
@@ -481,16 +481,16 @@
     if (!el) return;
     const sess = await cloudSession();
     const on = document.getElementById("webCloudOn"), offBtn = document.getElementById("webCloudOff");
-    if (!sess) { el.textContent = "Sign in, and Citrello keeps a copy of your library safe (stored in the EU) and brings it back on any computer.";
+    if (!sess) { el.textContent = "Sign in to keep a safe copy (in the EU) that comes back on any computer.";
       on.classList.add("hidden"); offBtn.classList.add("hidden"); return; }
     if (cloudOff()) { el.textContent = "The cloud copy is off: your library is only in this browser.";
       on.classList.remove("hidden"); offBtn.classList.add("hidden"); return; }
     const info = await (await cloudCall(sess, "GET", "/api/cloud")).json().catch(() => ({}));
     on.classList.add("hidden"); offBtn.classList.toggle("hidden", !info.ready);
-    el.textContent = !info.ready ? "The cloud copy isn't switched on yet." : !info.exists ? "Saving your library to the cloud copy…"
-      : `Cloud copy: saved ${new Date(info.saved_at * 1000).toLocaleString()}, ${info.items} references and ${info.texts} papers' text ` +
-        `(${(info.bytes / 1048576).toFixed(1)} MB of ${Math.round(info.limit_bytes / 1048576)} MB). Stored in the EU.` +
-        (st && st.stamp !== st.cloud_stamp ? " Saving the latest changes…" : "");
+    el.textContent = !info.ready ? "Not switched on yet." : !info.exists ? "Saving…"
+      : `Saved ${new Date(info.saved_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}: ${info.items} references and ${info.texts} papers' text · ` +
+        `${(info.bytes / 1048576).toFixed(1)} of ${Math.round(info.limit_bytes / 1048576)} MB · in the EU` +
+        (st && st.stamp !== st.cloud_stamp ? " · saving the latest changes…" : "");
   }
   async function cloudRemove() {
     if (!confirm("Turn off the cloud copy and delete it from Citrello's server? Your library stays in this browser.")) return;

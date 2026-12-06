@@ -484,7 +484,7 @@ def test_word_fetch_uses_the_citrello_tab_already_open(tmp_path):
             expect(web.locator("#acctCodeRow")).to_be_visible(timeout=30000)
             web.fill("#acctCode", B.bc.start_sign_in(email)["dev_code"])
             web.click("#acctVerify")
-            expect(web.locator("#acctConn")).to_contain_text("while this tab is open", timeout=30000)
+            expect(web.locator("#acctConn")).to_contain_text("Connected to ChatGPT and Claude", timeout=30000)
 
             word = ctx.new_page()
             word.set_viewport_size({"width": 360, "height": 1000})

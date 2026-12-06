@@ -81,7 +81,7 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
         code = B.bc.start_sign_in(email)["dev_code"]
         page.fill("#acctCode", code)
         page.click("#acctVerify")
-        expect(page.locator("#acctConn")).to_contain_text("while this tab is open", timeout=30000)
+        expect(page.locator("#acctConn")).to_contain_text("Connected to ChatGPT and Claude", timeout=30000)
         expect(page.locator("#connText")).to_have_text("ChatGPT and web: connected", timeout=30000)
         page.locator("#acctIn details").first.click()
         expect(page.locator("#acctDevices")).to_contain_text("(web app)", timeout=30000)
@@ -300,7 +300,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             expect(page.locator("#acctSub")).to_have_text("Student plan")
             page.once("dialog", lambda d: d.accept())
             page.click("#billCancel")
-            expect(bill).to_contain_text("Cancelled: it ends on", timeout=30000)
+            expect(bill).to_contain_text("Cancelled: ends on", timeout=30000)
             assert stripe_mock.STATE["subs"][stripe_mock.STATE["sessions"][sid]["subscription"]]["cancel_at_period_end"] is True
             page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-billing.png"))
             page.click("#billResume")
@@ -456,6 +456,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         dialogs.clear()
         page.click("#acctBtn"); page.click("#acctSettings")
         page.click("#acctSignOut")
+        expect(page.locator("#acctSend")).to_be_visible(timeout=30000)
         sign_in(page, second)
         page.click('.side button.navb[data-tab="library"]')
         expect(page.locator("#libRows .ref")).to_have_count(0, timeout=60000)
