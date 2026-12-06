@@ -92,7 +92,7 @@ def test_extension_fetches_full_texts_and_adds_from_the_toolbar(tmp_path):
             expect(page.locator('#libRows .ref[data-sel="vetters2024"] .ftmark')).to_be_visible()
             expect(page.locator('#libRows .ref[data-sel="lecun2015"] .ftmark')).to_have_count(0)
             page.click('#libRows .ref[data-sel="topham2017"]')
-            expect(page.locator("#detail")).to_contain_text("Claude and ChatGPT can read it")
+            expect(page.locator("#detail #ftSaved")).to_be_visible()
             page.screenshot(path=os.path.join(shots, "extension-library.png"))
 
             # the toolbar panel on a paper's page (a panel under the button, not a new window): it reads the page,

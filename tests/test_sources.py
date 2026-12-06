@@ -174,3 +174,20 @@ def test_typed_citations_use_the_checked_records(tmp_path, monkeypatch):
         refs = [{"number": 1, "csl": dict(TOPHAM)}]  # what the document check found online
         p = sources.check(path, refs)["sentences"][0]["papers"][0]
         assert p["key"] == "Topham2017" and p["status"] == "found", (cite, p)
+
+
+def test_every_mendeley_cite_citation_is_found(tmp_path, monkeypatch):
+    """A long Mendeley Cite paper: every citation (content control) is read, not only a few. The controls were looked
+    up by Python object id, and lxml gives an element a new object (and id) when nothing holds the old one."""
+    from test_doccheck import _mendeley_cite_citation
+    _library(tmp_path, monkeypatch)
+    d = docx.Document()
+    for n in range(40):
+        p = d.add_paragraph(f"Sentence number {n} about cable removal costs ")
+        p._p.append(_mendeley_cite_citation([dict(TOPHAM, id=f"t{n}")], "(Topham, 2017)"))
+        p.add_run(".")
+    path = str(tmp_path / "long.docx")
+    d.save(path)
+    r = sources.check(path)
+    assert r["counts"]["sentences"] == 40
+    assert all(s["papers"] and s["papers"][0]["key"] == "Topham2017" for s in r["sentences"])

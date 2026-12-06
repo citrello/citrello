@@ -555,7 +555,7 @@
       <p class="muted small" id="libNoMatch" style="display:none">Nothing in your library matches. To add it, paste its DOI, a link, or the full reference.</p>
       <p class="small muted" style="margin-top:10px">Tick references to add them to a project, move them or delete them. Shift-click ticks a range.</p>
     </div>
-    <aside class="detail" id="detail" aria-live="polite"><div class="empty-detail"><b>Pick a reference</b>Its details and copy buttons appear here.</div></aside>
+    <aside class="detail" id="detail" aria-live="polite"><div class="empty-detail"><b>Pick a reference</b>Its details appear here.</div></aside>
   </section>
 
   <!-- ================= FULL TEXTS ================= -->
@@ -1674,7 +1674,7 @@ $("projNav").onclick = (ev) => {
 
 async function renderDetail() {
   const box = $("detail");
-  if (!selKey) { box.innerHTML = `<div class="empty-detail"><b>Pick a reference</b>Its details and copy buttons appear here.</div>`; return; }
+  if (!selKey) { box.innerHTML = `<div class="empty-detail"><b>Pick a reference</b>Its details appear here.</div>`; return; }
   const key = selKey;
   let it;
   try { it = await api(`/api/library/item?key=${encodeURIComponent(key)}`); } catch (e) { box.innerHTML = `<div class="notice err">${esc(e.message)}</div>`; return; }
@@ -1688,9 +1688,6 @@ async function renderDetail() {
     <div class="m">${esc(it.names.join(", ") || it.authors)}${it.year ? " · " + esc(it.year) : ""}${where ? "<br>" + esc(where) : ""}
       ${it.doi ? `<br><a href="https://doi.org/${encodeURIComponent(it.doi).replace(/%2F/g, "/")}" target="_blank" rel="noopener">${esc(it.doi)}</a>` : it.url ? `<br><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url)}</a>` : ""}</div>
     ${it.checks && it.checks.length ? `<h4>Reliability</h4>${issuesList(it.checks)}` : it.reliability === "verified" ? `<h4>Reliability</h4><ul class="issues"><li class="ok">Matches the publisher's record. Not retracted.</li></ul>` : ""}
-    ${f.reference ? `<h4>Copy in ${esc(f.style)}</h4>
-      <div class="row copyrow"><button data-copy="${esc(f.reference)}" title="${esc(f.reference)}">Reference</button>
-        <button data-copy="${esc(f.citation)}" title="${esc(f.citation)}">In-text citation</button></div>` : ""}
     <h4>Full text</h4>${fullTextBox(it)}
     <h4>Projects</h4>
     <div>${it.projects.length ? it.projects.map((p) => `<span class="tag">${esc(p)}</span>`).join("") : '<span class="small muted">None</span>'}</div>
@@ -1698,9 +1695,7 @@ async function renderDetail() {
     <p class="small muted keyline" style="margin:14px 0 0">Citation key <code class="key">${esc(it.key)}</code> · <button class="link" data-copy="\\cite{${esc(it.key)}}">Copy \\cite for LaTeX</button></p>`;
 }
 function fullTextBox(it) {
-  if (it.fulltext_info) return `<p class="small" style="margin:0"><span class="ftmark">Full text</span> Saved: Claude and ChatGPT can read it.</p>
-    <div class="row" style="margin-top:6px"><a class="btn" href="/api/fulltext/text?key=${encodeURIComponent(it.key)}">See the text</a>
-      <button class="link" data-ft-remove="${esc(it.key)}">Remove</button></div>`;
+  if (it.fulltext_info) return `<span class="tag ok" id="ftSaved">Saved</span>`;
   const page = it.doi ? "https://doi.org/" + encodeURIComponent(it.doi).replace(/%2F/g, "/") : it.url;
   return (page ? `<div class="row" style="margin-top:2px"><button class="primary" data-ft-get="${esc(it.key)}">Get full text</button>
       <a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open paper</a></div>
@@ -1749,10 +1744,7 @@ $("detail").addEventListener("drop", (ev) => {
 });
 $("detail").onclick = async (ev) => {
   const t = ev.target;
-  if (t.dataset.ftRemove && confirm("Remove this paper's text? ChatGPT and Claude won't be able to read it.")) {
-    await post("/api/fulltext/remove", {key: t.dataset.ftRemove}); loadLibrary();
-  }
-  if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast(t.dataset.copy.length > 40 ? "Copied the reference" : "Copied " + t.dataset.copy); }
+  if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast("Copied " + t.dataset.copy); }
   if (t.dataset.ftGet) getOneFullText(t.dataset.ftGet, t);
   if (t.dataset.del && confirm(`Delete ${t.dataset.del} from your library?`)) { await post("/api/library/delete", {keys: [t.dataset.del]}); selKey = null; loadLibrary(); }
   if (t.dataset.proj) {
@@ -2406,7 +2398,6 @@ function sourcesPanel(c, r, newOnes) {
   let h = head + `<div class="chips" id="chkSrcChips"><span class="chip">${n.sentences} cited sentence${n.sentences === 1 ? "" : "s"}</span>
       ${[["supports", "ok", "supported"], ["partly", "warn", "partly"], ["contradicts", "bad", "seem to contradict"], ["unclear", "warn", "not clearly said"]]
         .map(([k, cls, label]) => count(k) ? `<span class="chip ${cls}">${count(k)} ${label}</span>` : "").join("")}
-      ${missing.length ? `<span class="chip warn">${missing.length} paper${missing.length === 1 ? "" : "s"} without text yet</span>` : ""}
       ${n.not_in_library ? `<span class="chip bad">${n.not_in_library} not in your library</span>` : ""}</div>`;
   if (c.added) h += `<p class="small muted" style="margin:0 0 6px">${c.added} added to your library · <button class="link" data-open-project="${esc(c.name.replace(/\.(docx|pdf)$/i, ""))}">See them</button></p>`;
   h += `<div id="srcAi">${aiLine(s)}</div>`;
@@ -2962,8 +2953,6 @@ const TOURS = {
     {tab: "library", el: "#q", title: "Find the paper", text: "<p>Type a few words to find it in your library, or paste its DOI or a link to add it.</p>"},
     {el: () => document.querySelector("#libRows .ref"), title: "Click the reference", click: true,
      text: "<p>Its details open on the right.</p>", missing: "<p>Your library is empty: add a paper with the box at the top first.</p>"},
-    {el: () => document.querySelector("#detail .copyrow"), title: "Copy it",
-     text: "<p>Copy the reference or its in-text citation, in your default style.</p>"},
     IS_WEB ? {title: "Or cite from inside Word",
       text: `<p><b>Citrello for Word</b> does this inside Word, on Windows, Mac and the web: search your library, click <b>Cite</b>,
              and the reference list keeps itself up to date. Sign in there with the same email as here.</p>

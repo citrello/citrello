@@ -697,23 +697,19 @@ def test_web_app_full_texts(browser_name, tmp_path):
         expect(page.locator('#libChips [data-ft="no"]')).to_have_count(0)  # none without: no "without" chip
         page.click('#libRows .ref[data-sel="burton2011"]')
         expect(page.locator("#detail h2")).to_have_text("Wind Energy Handbook")  # its panel, not the last one's
-        expect(page.locator("#detail")).to_contain_text("Saved: Claude and ChatGPT can read it", timeout=30000)
+        expect(page.locator("#detail #ftSaved")).to_have_text("Saved", timeout=30000)
+        expect(page.locator("#detail")).not_to_contain_text("See the text")
         page.screenshot(path=os.path.join(shots, f"web-app-{browser_name}-fulltext-detail.png"))
-        with page.expect_download() as dl:
-            page.locator("#detail a.btn", has_text="See the text").click()
-        assert "blade element momentum" in open(dl.value.path(), encoding="utf-8").read()
+        text = page.evaluate("fetch('/api/fulltext/text?key=burton2011').then((r) => r.text())")
+        assert "blade element momentum" in text
 
-        # still there after a reload (kept in the browser), and removable
+        # still there after a reload (kept in the browser); deleting the reference deletes its text
         page.reload()
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         expect(page.locator("#libChips")).to_contain_text("3 with full text", timeout=30000)
         page.click('#libRows .ref[data-sel="burton2011"]')
         expect(page.locator("#detail h2")).to_have_text("Wind Energy Handbook")  # its panel, not the last one's
-        page.locator('#detail [data-ft-remove="burton2011"]').click()
-        expect(page.locator("#detail .ftdrop")).to_be_visible(timeout=30000)  # without text: get it, or drop the PDF
-        if page.locator('#detail [data-ft-get="burton2011"]').count():  # it has a DOI or a link: the paper opens too
-            expect(page.locator("#detail")).to_contain_text("Make sure you have access to the paper")
-            expect(page.locator("#detail a.btn", has_text="Open paper")).to_have_attribute("target", "_blank")
+        expect(page.locator("#detail #ftSaved")).to_be_visible(timeout=30000)
         assert not errors, errors
         b.close()
 
@@ -807,7 +803,7 @@ def test_web_app_browser_button_takes_the_full_text(browser_name, tmp_path):
             expect(page.locator("#libChips")).to_contain_text("2 with full text", timeout=30000)
             key = page.locator("#libRows .ref", has_text="Sustainable decommissioning").get_attribute("data-sel")
             page.click(f'#libRows .ref[data-sel="{key}"]')
-            expect(page.locator("#detail")).to_contain_text("Claude and ChatGPT can read it")
+            expect(page.locator("#detail")).to_contain_text("Saved")
 
             paper, pop = click_button_on("/nothing.html")  # abstract only: nothing to take
             expect(pop.locator("#ftLine")).to_contain_text("No full text on this page", timeout=30000)

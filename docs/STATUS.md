@@ -344,6 +344,10 @@ Decisions for Armin are in its section 3.
   fixing or checking claims). "Check my claims" replaces "What your sources say".
 - Bug fixed: claim checks on typed citations (no live citations) found no references, because typed entries were matched
   to the library by their rough parse. `sources.check(path, refs)` now uses the document check's corrected records.
+- Bug fixed: in Mendeley Cite papers most citations were missed (a 43-citation paper showed 5 sentences): content
+  controls were looked up by `id()` of lxml elements nobody held, and lxml makes new objects. They're kept alive now.
+- Reference panel: no copy buttons; full text shows a green "Saved" tag, or Get full text / Open paper. No separate
+  "Remove text" (deleting the reference deletes its text).
 
 ## Account menu, in-app billing, tabs (6 Dec 2026)
 - **Pricing is hidden on the website** (nav, footers, FAQ link removed); `/pricing` still exists for Stripe. Plans are

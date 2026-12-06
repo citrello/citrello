@@ -226,8 +226,9 @@ def check(path, refs=None):
     except SystemExit:
         heading, entries = None, []
     bib_paras = {id(e[1]._p) for e in entries}
-    cc_payloads = {id(sdt): [c for _, c, _ in doccheck._payload_csl(pl)]
-                   for sdt, kind, pl in doccheck.content_controls(body) if kind == "citation"}
+    # keep the elements themselves alive: lxml makes a new Python object (with a new id) for an element nobody holds
+    ccs = [(sdt, pl) for sdt, kind, pl in doccheck.content_controls(body) if kind == "citation"]
+    cc_payloads = {id(sdt): [c for _, c, _ in doccheck._payload_csl(pl)] for sdt, pl in ccs}
     if any(re.match(r"\s*CITATION\s", instr) for instr, _ in doccheck._fields(document)):
         word_sources = doccheck._word_sources(path)
 
