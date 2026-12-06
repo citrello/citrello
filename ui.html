@@ -1678,7 +1678,7 @@ async function loadLibrary() {
       <div class="rb" title="${esc(REL_TEXT[i.reliability] || "")}"></div>
       <div style="min-width:0"><div class="t">${esc(i.title)}</div>
         <div class="m">${i.fulltext ? '<span class="ftmark" title="Full text: ChatGPT and Claude can read this paper">Full text</span> ' : ""}${[i.authors, i.year, i.container].filter(Boolean).map(esc).join(" · ")}${issue ? ` · <span class="${issue.level}">${esc(issue.text)}</span>` : ""}</div></div>
-      <code class="key" data-key="${esc(i.key)}" title="Copy [@${esc(i.key)}]">${esc(i.key)}</code></div>`;
+      <code class="key" data-key="${esc(i.key)}" title="Citation key (click to copy)">${esc(i.key)}</code></div>`;
   }).join("");
   renderSelection();
   if (!items.some((i) => i.key === selKey)) selKey = items.length ? items[0].key : null;
@@ -1719,14 +1719,14 @@ async function renderDetail() {
     <div class="m">${esc(it.names.join(", ") || it.authors)}${it.year ? " · " + esc(it.year) : ""}${where ? "<br>" + esc(where) : ""}
       ${it.doi ? `<br><a href="https://doi.org/${encodeURIComponent(it.doi).replace(/%2F/g, "/")}" target="_blank" rel="noopener">${esc(it.doi)}</a>` : it.url ? `<br><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url)}</a>` : ""}</div>
     ${it.checks && it.checks.length ? `<h4>Reliability</h4>${issuesList(it.checks)}` : it.reliability === "verified" ? `<h4>Reliability</h4><ul class="issues"><li class="ok">Matches the publisher's record. Not retracted.</li></ul>` : ""}
-    <h4>Cite it</h4>
-    <div class="copyline">[@${esc(it.key)}]<button data-copy="[@${esc(it.key)}]">Copy</button></div>
-    <div class="copyline">\\cite{${esc(it.key)}}<button data-copy="\\cite{${esc(it.key)}}">Copy</button></div>
-    ${f.reference ? `<h4>In ${esc(f.style)}</h4><div class="formatted">${esc(f.reference)}</div><p class="small muted" style="margin:6px 0 0">In the text: ${esc(f.citation)}</p>` : ""}
+    ${f.reference ? `<h4>In ${esc(f.style)}</h4><div class="formatted">${esc(f.reference)}</div>
+      <div class="row small" style="margin:6px 0 0;align-items:center"><button data-copy="${esc(f.reference)}">Copy reference</button>
+        <span class="muted">In the text: ${esc(f.citation)}</span> <button class="link" data-copy="${esc(f.citation)}">Copy</button></div>` : ""}
     <h4>Full text</h4>${fullTextBox(it)}
     <h4>Projects</h4>
     <div>${it.projects.length ? it.projects.map((p) => `<span class="tag">${esc(p)}</span>`).join("") : '<span class="small muted">None</span>'}</div>
-    <div class="row" style="margin-top:18px"><button data-proj="${esc(it.key)}">Change projects</button><button class="danger" data-del="${esc(it.key)}">Delete</button></div>`;
+    <div class="row" style="margin-top:18px"><button data-proj="${esc(it.key)}">Change projects</button><button class="danger" data-del="${esc(it.key)}">Delete</button></div>
+    <p class="small muted keyline" style="margin:14px 0 0">Citation key <code class="key">${esc(it.key)}</code> · <button class="link" data-copy="\\cite{${esc(it.key)}}">Copy \\cite for LaTeX</button></p>`;
 }
 function fullTextBox(it) {
   const ft = it.fulltext_info;
@@ -1757,7 +1757,7 @@ $("detail").onclick = async (ev) => {
   if (t.dataset.ftRemove && confirm("Remove this paper's text? ChatGPT and Claude won't be able to read it.")) {
     await post("/api/fulltext/remove", {key: t.dataset.ftRemove}); loadLibrary();
   }
-  if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast("Copied " + t.dataset.copy); }
+  if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast(t.dataset.copy.length > 40 ? "Copied" : "Copied " + t.dataset.copy); }
   if (t.dataset.del && confirm(`Delete ${t.dataset.del} from your library?`)) { await post("/api/library/delete", {keys: [t.dataset.del]}); selKey = null; loadLibrary(); }
   if (t.dataset.proj) {
     const it = lib.items.find((i) => i.key === t.dataset.proj);
@@ -1797,7 +1797,7 @@ async function addFromSearch() {
 let qTimer; $("q").oninput = () => { updateQAdd(); clearTimeout(qTimer); qTimer = setTimeout(loadLibrary, 200); };
 $("q").onkeydown = (e) => { if (e.key === "Enter" && looksAddable($("q").value.trim())) { e.preventDefault(); addFromSearch(); } };
 $("qAddBtn").onclick = addFromSearch;
-$("qAddResult").onclick = async (ev) => { const k = ev.target.dataset.key; if (k) { await navigator.clipboard.writeText(`[@${k}]`).catch(() => {}); toast(`Copied [@${k}]`); } };
+$("qAddResult").onclick = async (ev) => { const k = ev.target.dataset.key; if (k) { await navigator.clipboard.writeText(k).catch(() => {}); toast(`Copied ${k}`); } };
 $("projectFilter").onchange = loadLibrary;
 
 // ---------- filters and selecting many ----------
@@ -1872,7 +1872,7 @@ function pick(key) {
 $("libRows").onclick = async (ev) => {
   const t = ev.target;
   if (t.dataset.pick) { togglePick(t.dataset.pick, t.checked, ev.shiftKey); return; }
-  if (t.dataset.key) { await navigator.clipboard.writeText(`[@${t.dataset.key}]`).catch(() => {}); toast(`Copied [@${t.dataset.key}]`); }
+  if (t.dataset.key) { await navigator.clipboard.writeText(t.dataset.key).catch(() => {}); toast(`Copied ${t.dataset.key}`); }
   const row = t.closest(".ref"); if (row) pick(row.dataset.sel);
 };
 $("libRows").onkeydown = (ev) => {
@@ -2329,7 +2329,7 @@ function renderCheck() {
   if (r.source !== "pdf") {
     const f = c.fixed;
     h += `<div class="panel" id="chkFixPanel" style="margin-top:16px"><strong>Fix and format</strong>
-      <p class="small muted" style="margin:4px 0 0">Citrello writes a corrected Word copy: every citation (typed, [@Key] markers or from any reference manager) becomes a live citation, details are corrected from the publisher's record, duplicates are merged, and the reference list is rebuilt in the style you choose, with correct numbering. Your original file isn't changed. The references are also added to your library (they're what the live citations use).</p>`;
+      <p class="small muted" style="margin:4px 0 0">Citrello writes a corrected Word copy: every citation (typed or from any reference manager) becomes a live citation, details are corrected from the publisher's record, duplicates are merged, and the reference list is rebuilt in the style you choose, with correct numbering. Your original file isn't changed. The references are also added to your library (they're what the live citations use).</p>`;
     if (f) {
       h += `<div class="notice ok">Fixed: ${f.citations} citations and ${f.entries} references in ${esc(f.style)}.</div>
         <div class="row"><a class="btn primary" id="chkFixed" href="/api/doccheck/${id}/fixed.docx">Download the fixed document</a></div>`;
@@ -2481,7 +2481,7 @@ function findHtml(id) {  // better sources from the library (not the web: a web 
         <b>${esc(p.label)}</b> <span class="muted">${esc(p.title)}</span></div>
       ${p.quote ? `<blockquote class="src-q supports">“${esc(p.quote)}”<span class="small muted">${p.full_text ? "From the full text" : "From the abstract only (no full text yet)"}</span></blockquote>` : ""}
       ${p.reason ? `<p class="src-reason">${esc(p.reason)}</p>` : ""}
-      <div class="row" style="margin:4px 0 0"><button data-copy="[@${esc(p.key)}]">Copy [@${esc(p.key)}]</button><span class="small muted">Paste it into your sentence</span></div></div>`).join("") + `</div>`;
+      <div class="row" style="margin:4px 0 0"><button data-copy="[@${esc(p.key)}]">Copy citation</button><span class="small muted">Paste it into your sentence: Fix and format turns it into a real citation.</span></div></div>`).join("") + `</div>`;
 }
 function srcMissing(s) {  // the cited papers in the library without text, once each
   const seen = new Map();
@@ -2980,8 +2980,8 @@ const TOURS = {
     {tab: "library", el: "#q", title: "Find the paper", text: "<p>Type a few words to find it in your library, or paste its DOI or a link to add it.</p>"},
     {el: () => document.querySelector("#libRows .ref"), title: "Click the reference", click: true,
      text: "<p>Its details open on the right.</p>", missing: "<p>Your library is empty: add a paper with the box at the top first.</p>"},
-    {el: () => document.querySelector("#detail .copyline"), title: "Copy its marker",
-     text: "<p>Paste <code class=\"key\">[@Key]</code> into your Word text where the citation goes (<code class=\"key\">\\cite{Key}</code> in LaTeX). Write the whole paper like this; Claude and ChatGPT use the same markers.</p>"},
+    {el: () => document.querySelector("#detail .formatted"), title: "Copy it",
+     text: "<p>Here it is in your style, with its in-text citation. Copy what you need.</p>"},
     IS_WEB ? {title: "Or cite from inside Word",
       text: `<p><b>Citrello for Word</b> does this inside Word, on Windows, Mac and the web: search your library, click <b>Cite</b>,
              and the reference list keeps itself up to date. Sign in there with the same email as here.</p>
@@ -3000,7 +3000,7 @@ const TOURS = {
   ai: {title: "Write with Claude or ChatGPT from my library", steps: [
     STEP_CONNECT("Citrello lets Claude and ChatGPT search your library, cite from it and write Word files with live citations."),
     {title: "Then just ask", text: `<p>In a new chat, for example:</p>${tourCopy(WRITE_PROMPT)}
-       <p class="small muted">They cite with <code class="key">[@Key]</code> markers from your library, so no reference is made up. ${esc(keepOpen)}</p>`, actions: AI_LINKS(WRITE_PROMPT)}]},
+       <p class="small muted">They cite only papers in your library, so no reference is made up. ${esc(keepOpen)}</p>`, actions: AI_LINKS(WRITE_PROMPT)}]},
   library: {title: "Tidy up my library", steps: [
     {tab: "library", el: "#openImport", title: "Bring your library", click: true,
      text: "<p>Click <b>Import</b> and pick where it comes from: Zotero, Mendeley, EndNote or a file. Duplicates are skipped.</p><p>Your references are already here? Click Next.</p>"},

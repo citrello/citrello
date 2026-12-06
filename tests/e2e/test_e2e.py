@@ -232,10 +232,12 @@ def test_02_import_bibtex_keeps_keys(page, env):
 def test_03_detail_panel_and_copy(page):
     page.click('#libRows .ref[data-sel="topham2017"]')
     expect(page.locator("#detail h2")).to_have_text("Sustainable decommissioning of an offshore wind farm")
-    expect(page.locator("#detail")).to_contain_text("[@topham2017]")
-    expect(page.locator("#detail")).to_contain_text("\\cite{topham2017}")
     expect(page.locator("#detail .formatted")).to_contain_text("Topham")
-    page.click('#detail button[data-copy="[@topham2017]"]')
+    assert "[@" not in page.locator("#detail").inner_text()  # no markers: the reference, and the key for LaTeX
+    expect(page.locator("#detail .keyline")).to_contain_text("topham2017")
+    page.click("#detail .keyline button")
+    expect(page.locator("#toast")).to_contain_text("Copied \\cite{topham2017}")
+    page.locator('#detail button', has_text="Copy reference").click()
     expect(page.locator("#toast")).to_contain_text("Copied")
     shot(page, "detail-panel")
 
