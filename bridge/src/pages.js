@@ -262,7 +262,10 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     for (const r of callRows) (callBy[r.day] = callBy[r.day] || {})[r.outcome] = r.n;
     const calls = daily([], actFrom, today).map((d) => { const o = callBy[d.day] || {}; return { day: d.day, o, v: Object.values(o).reduce((a, b) => a + b, 0) }; });
     const week = signups.filter((r) => r.day >= iso(new Date(Date.now() - 6 * DAY))).reduce((a, r) => a + r.n, 0);
-    const stick = now.active_30d ? Math.round(100 * now.active_today / now.active_30d) + "%" : "–";
+    // does the daily record cover the whole window? (it starts on activity_since); before that, "last seen" stands in
+    const full = (n) => !!since && since <= iso(new Date(Date.now() - (n - 1) * DAY));
+    const month = full(30) ? now.active_30d : s.active_users_30d;
+    const stick = month ? Math.round(100 * now.active_today / month) + "%" : "–";
 
     // tools: one row per tool
     const tools = {};
@@ -283,8 +286,8 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
         kpi(now.open_now, "have Citrello open now", "app or web-app tab connected", true) +
         kpi(now.active_15min, "active in the last 15 minutes", "any request, incl. Claude/ChatGPT") +
         kpi(now.active_today, "active today", "since midnight UTC") +
-        kpi(now.active_7d, "active in the last 7 days", "weekly active") +
-        kpi(now.active_30d, "active in the last 30 days", "monthly active") +
+        kpi(full(7) ? now.active_7d : s.active_users_7d, "active in the last 7 days", full(7) ? "weekly active" : "from “last seen” until a week of daily records exists") +
+        kpi(full(30) ? now.active_30d : s.active_users_30d, "active in the last 30 days", full(30) ? "monthly active" : "from “last seen” until 30 days of daily records exist") +
         kpi(s.users, "accounts", "+" + fmt(week) + " in the last 7 days") +
       '</div>' + (since ? '<p class="note">Daily activity is recorded from ' + nice(since) + '. "Active in the last 15 minutes" and "came back" also cover the time before.</p>' :
                           '<p class="note">Daily activity starts being recorded with this version: the day-by-day numbers fill in from today.</p>') +
