@@ -270,7 +270,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     const toolRows = Object.values(tools).sort((a, b) => b.total - a.total);
     const allCalls = toolRows.reduce((a, t) => a + t.total, 0), closed = toolRows.reduce((a, t) => a + (t.closed || 0), 0);
 
-    const steps = [["Signed up", f.signed_up], ["Connected Claude or ChatGPT", f.connected_ai], ["Used Citrello from their AI", f.used_ai],
+    const steps = [["Asked for a sign-in code", (f.signed_up || 0) + (f.sign_in_unfinished || 0)], ["Signed up", f.signed_up], ["Connected Claude or ChatGPT", f.connected_ai], ["Used Citrello from their AI", f.used_ai],
                    ["Opened Citrello (app, web or Word)", f.opened_citrello], ["Checked claims", f.checked_claims], ["Paying", f.paying]];
     const VIA = { ai: "Claude/ChatGPT", web: "web app", desktop: "desktop", word: "Word" };
     const coh = s.cohorts || [];
@@ -296,8 +296,8 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
       '<div class="two" style="margin-top:12px"><div class="card"><h3>People active per day</h3><div class="muted">Used Citrello in any way: Claude/ChatGPT, web app, desktop or Word · today/month: ' + stick + '</div><div class="chart" id="cAct"></div></div>' +
         '<div class="card"><h3>Claude and ChatGPT requests per day</h3><div class="muted">Tool calls through the connector</div><div class="chart" id="cCalls"></div></div></div>' +
       '<h2>How far people get</h2><div class="two"><div class="card funnel">' +
-        steps.map(([t, n]) => '<div class="row"><div>' + esc(t) + '</div><div class="track"><div class="fill" style="width:' + (f.signed_up ? 100 * (n || 0) / f.signed_up : 0).toFixed(1) + '%"></div></div>' +
-          '<div class="num">' + fmt(n) + ' <small>' + pct(n || 0, f.signed_up) + '</small></div></div>').join("") +
+        steps.map(([t, n]) => '<div class="row"><div>' + esc(t) + '</div><div class="track"><div class="fill" style="width:' + (steps[0][1] ? 100 * (n || 0) / steps[0][1] : 0).toFixed(1) + '%"></div></div>' +
+          '<div class="num">' + fmt(n) + ' <small>' + pct(n || 0, steps[0][1]) + '</small></div></div>').join("") +
         '<p class="note">Each line counts the accounts that ever got there. "Used Citrello from their AI" counts from ' + (since ? nice(since) : "today") + '.</p></div>' +
         '<div class="card"><h3>Came back after their first day</h3><div class="hero">' + pct(ret.came_back, ret.eligible) + '</div>' +
           '<div class="muted">' + fmt(ret.came_back) + ' of ' + fmt(ret.eligible) + ' accounts older than a day used Citrello again on a later day.</div>' +

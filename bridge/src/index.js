@@ -857,6 +857,9 @@ async function adminActivity(env, t) {
         UNION ALL SELECT day, 'all' AS via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ? GROUP BY day ORDER BY day`, d90, d90),
     // how far people get: each step counts the accounts that got there
     funnel: {
+      // asked for a sign-in code and never got in (codes lost in spam, or people giving up)
+      sign_in_unfinished: await one(`SELECT COUNT(*) AS n FROM login_codes l WHERE l.code_hash != ''
+          AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = l.email)`),
       signed_up: users,
       connected_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM oauth_tokens"),
       used_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE via = 'ai'"),

@@ -155,6 +155,7 @@ def test_dashboard_activity_numbers():
     auth = {"Authorization": "Bearer testadmin"}
     s = json.loads(call("GET", "/admin/stats", headers=auth)[2])
     assert s["now"]["active_today"] >= 1 and s["now"]["active_15min"] >= 1 and s["activity_since"]
+    assert s["funnel"]["sign_in_unfinished"] >= 0
     assert {"signed_up", "connected_ai", "used_ai", "opened_citrello", "checked_claims", "paying"} <= set(s["funnel"])
     assert s["funnel"]["used_ai"] >= 1 and s["funnel"]["connected_ai"] >= s["funnel"]["used_ai"]
     tools = {(r["tool"], r["outcome"]) for r in s["tools_30d"]}
