@@ -332,6 +332,22 @@ Decisions for Armin are in its section 3.
   Data: `activity_days` (day, account, via ai/web/desktop/word), `tool_calls` (per day/tool/outcome, no account),
   `devices.online_since` (migration 0006). Daily activity exists only from 6 Dec 2026. Privacy policy updated.
 
+## Account menu, in-app billing, tabs (6 Dec 2026)
+- **Pricing is hidden on the website** (nav, footers, FAQ link removed); `/pricing` still exists for Stripe. Plans are
+  shown inside the app (the Plans window, `openPro`).
+- **Account menu** at the bottom of the app's sidebar (like Claude's): initial, name made from the email, credits left;
+  the menu shows the email, credits, Upgrade (Plans window), Settings, Plan and billing, Get help, sign in/out, version.
+  Settings is no longer in the sidebar list (its hidden `navb` button is still how the tab opens; tests open it with
+  `#acctBtn` → `#acctSettings`).
+- **Plan and billing** card in Settings: free credits or the plan, renewal date, **Cancel plan / Keep my plan in the
+  app** (bridge `POST /api/billing/cancel`, `{resume: true}` undoes; sets Stripe's `cancel_at_period_end`; D1 column
+  `users.plan_cancel`, migration 0008; `plan.cancels` in the quota). Stripe's portal stays for switching plan, card and
+  invoices.
+- **Tabs:** opening Citrello in a new tab takes the library over (the old tab saves, stops and shows "Use Citrello
+  here"); after 6 s without an answer the new tab takes the lock anyway (`steal`). One tab at a time is still needed:
+  each tab would otherwise keep its own copy of the library in memory and overwrite the other's changes.
+- Shorter text in Settings and Full texts.
+
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix
    what breaks; then launch posts (r/PhD, Hacker News...) led by the free checker ("find fake and retracted

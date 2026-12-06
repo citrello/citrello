@@ -67,7 +67,8 @@ export async function balance(env, userId) {
     ready: !!env.ANTHROPIC_API_KEY, billing: !!env.STRIPE_SECRET_KEY, costs: COST,
     credits, bonus, checks_left: Math.floor(credits / COST.claim),
     plan: a ? { id: u.plan, name: PLANS[u.plan].name, interval: u.plan_interval, per_month: a.per_month, left: a.left,
-                renews_at: a.window.end, paid_until: u.plan_until, status: u.plan_status } : null,
+                renews_at: a.window.end, paid_until: u.plan_until, status: u.plan_status,
+                cancels: !!u.plan_cancel } : null,
     can_manage: !!u.stripe_customer,
   };
 }

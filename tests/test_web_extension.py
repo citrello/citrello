@@ -130,10 +130,11 @@ def test_extension_fetches_full_texts_and_adds_from_the_toolbar(tmp_path):
                 pop.close()
                 paper.close()
                 assert app_tabs() == 1
-            # a second Citrello tab ("already open in another tab") doesn't confuse it
+            # a second Citrello tab takes over the library: the extension follows it
             second = ctx.new_page()
             second.goto(BASE + "/app/")
-            expect(second.locator("#webCover")).to_contain_text("already open in another tab", timeout=30000)
+            second.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+            expect(page.locator("#webMoved")).to_be_visible(timeout=30000)
             sw.evaluate("chrome.storage.session.clear()")
             paper, pop = panel_for("/article.html")
             expect(pop.locator("#existing")).to_contain_text("[@topham2017]", timeout=60000)

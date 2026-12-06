@@ -82,6 +82,17 @@ def test_plans_and_credits(mocks):
     b = q()
     assert b["plan"]["id"] == "researcher" and b["plan"]["left"] == 3994
 
+    # cancelled in the app: keeps working until the paid month ends; resuming undoes it
+    st, _, raw = call("POST", "/api/billing/cancel", {}, headers=me)
+    assert st == 200, raw
+    b = json.loads(raw)
+    assert b["plan"]["id"] == "researcher" and b["plan"]["cancels"] is True and mocks["subs"][sub]["cancel_at_period_end"] is True
+    assert q()["plan"]["cancels"] is True
+    st, _, raw = call("POST", "/api/billing/cancel", {"resume": True}, headers=me)
+    assert st == 200 and json.loads(raw)["plan"]["cancels"] is False and mocks["subs"][sub]["cancel_at_period_end"] is False
+    other = sign_in(f"bill-none{int(time.time())}@example.com")
+    assert call("POST", "/api/billing/cancel", {}, headers=other)[0] == 404
+
     # cancelled and ended: back to the free credits that are left
     stripe_mock.set_plan(sub, status="canceled")
     assert webhook("customer.subscription.deleted", sub)[0] == 200

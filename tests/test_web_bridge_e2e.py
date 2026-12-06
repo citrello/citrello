@@ -74,7 +74,7 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
         page.click("#gNext")
 
         # sign in with an emailed code (the local bridge hands the latest code to the test)
-        page.click('.side button.navb[data-tab="settings"]')
+        page.click("#acctBtn"); page.click("#acctSettings")
         page.fill("#acctEmail", email)
         page.click("#acctSend")
         expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
@@ -105,7 +105,7 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
 
         # the Word file ChatGPT made, downloaded from Settings
         page.click('.side button.navb[data-tab="library"]')
-        page.click('.side button.navb[data-tab="settings"]')
+        page.click("#acctBtn"); page.click("#acctSettings")
         link = page.locator("#webDocs a", has_text="Draft.docx")
         expect(link).to_be_visible(timeout=30000)
         with page.expect_download() as dl:
@@ -132,7 +132,7 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
         page = ctx.new_page()
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click('.side button.navb[data-tab="settings"]')
+        page.click("#acctBtn"); page.click("#acctSettings")
         page.click("#acctSignOut")
         expect(page.locator("#connText")).to_have_text("Web connectors: not signed in", timeout=30000)
         time.sleep(1.5)
@@ -194,7 +194,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
     anthropic_mock.SEEN.clear()
     email = f"ai-{browser_name}-{int(time.time())}@example.com"
     admin = {"Authorization": "Bearer testadmin"}
-    api_sign_in(email)                                                                     # the account exists...
+    me = api_sign_in(email)                                                                # the account exists...
     assert B.call("POST", "/admin/credits", {"email": email, "credits": -91}, headers=admin)[0] == 200  # ...with 9 credits
     bib = tmp_path / "two.bib"
     bib.write_text("@article{topham2017, title={Sustainable decommissioning of an offshore wind farm}, author={Topham, Eva}, year={2017}}\n"
@@ -278,6 +278,35 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             expect(src.nth(3).locator(".tag")).to_contain_text("Supports this")
             expect(page.locator("#srcAi")).to_contain_text("89 credits left")
             assert len(anthropic_mock.SEEN) == n + 1
+            # the account at the bottom of the sidebar: name from the email, credits left; its menu opens the plans
+            expect(page.locator("#acctCred")).to_contain_text("89", timeout=30000)
+            expect(page.locator("#acctName")).to_have_text(f"Ai {browser_name.title()}")  # ai-<browser>-<digits>@...
+            expect(page.locator("#acctSub")).to_have_text("Free plan")
+            page.click("#acctBtn")
+            expect(page.locator("#amWho")).to_have_text(email)
+            page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-account-menu.png"))
+            page.click("#amUp")
+            expect(page.locator("#planList .plan-card", has_text="Student")).to_be_visible(timeout=30000)
+            page.click("#proClose")
+            # a plan (paid on Stripe's page in real life), then cancelled and resumed in Settings, without Stripe's page
+            st, _, raw = B.call("POST", "/api/billing/checkout", {"plan": "student", "interval": "month"}, headers=me)
+            sid = json.loads(raw)["url"].rsplit("/", 1)[1]
+            assert B.call("POST", "/api/stripe/webhook", {"type": "checkout.session.completed", "data": {"object": {"id": sid}}})[0] == 200
+            page.click("#acctBtn")
+            page.click("#amBilling")
+            bill = page.locator("#billCard")
+            expect(bill).to_contain_text("Student plan", timeout=30000)
+            expect(bill).to_contain_text("Renews on")
+            expect(page.locator("#acctSub")).to_have_text("Student plan")
+            page.once("dialog", lambda d: d.accept())
+            page.click("#billCancel")
+            expect(bill).to_contain_text("Cancelled: it ends on", timeout=30000)
+            assert stripe_mock.STATE["subs"][stripe_mock.STATE["sessions"][sid]["subscription"]]["cancel_at_period_end"] is True
+            page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-billing.png"))
+            page.click("#billResume")
+            expect(bill).to_contain_text("Renews on", timeout=30000)
+            assert stripe_mock.STATE["subs"][stripe_mock.STATE["sessions"][sid]["subscription"]]["cancel_at_period_end"] is False
+            page.click('.side button.navb[data-tab="documents"]')
             page.locator("#chkSrcPanel").scroll_into_view_if_needed()
             page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-claude.png"))
             assert not errors, errors
@@ -329,19 +358,19 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
         a.keyboard.press("Escape")
         assert a.evaluate("""async (text) => (await fetch('/api/clip/fulltext', {method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-Key': 'topham2017'}, body: JSON.stringify({text})})).status""", PAPER) == 200
-        a.click('.side button.navb[data-tab="settings"]')
+        a.click("#acctBtn"); a.click("#acctSettings")
         a.click('.side button.navb[data-tab="library"]')
         nag = a.locator("#webBackupNag")
         expect(nag).to_contain_text("Sign in so you don't lose it", timeout=30000)
         a.click("#webNagSignIn")
         sign_in(a)
-        a.click('.side button.navb[data-tab="settings"]')
+        a.click("#acctBtn"); a.click("#acctSettings")
         expect(a.locator("#webCloudInfo")).to_contain_text("2 references and 1 papers' text", timeout=60000)
         a.click('.side button.navb[data-tab="library"]')
         expect(nag).to_be_hidden()  # signed in, with the cloud copy: no reminder
         # browser B: empty; signing in brings the library back, with the paper's text
         bb = open_app(b.new_context(viewport={"width": 1280, "height": 900}))
-        bb.click('.side button.navb[data-tab="settings"]')
+        bb.click("#acctBtn"); bb.click("#acctSettings")
         bb.fill("#acctEmail", email)
         bb.click("#acctSend")
         expect(bb.locator("#acctCodeRow")).to_be_visible(timeout=30000)
@@ -352,7 +381,7 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
         expect(bb.locator("#libChips")).to_contain_text("1 with full text")
         # Settings: turn it off (and delete it from the server)
         bb.on("dialog", lambda d: d.accept())
-        bb.click('.side button.navb[data-tab="settings"]')
+        bb.click("#acctBtn"); bb.click("#acctSettings")
         bb.click("#webCloudOff")
         expect(bb.locator("#webCloudInfo")).to_contain_text("The cloud copy is off", timeout=30000)
         assert not errors, errors
@@ -377,7 +406,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         d.accept() if answer["accept"] else d.dismiss()
 
     def sign_in(page, email):
-        page.click('.side button.navb[data-tab="settings"]')
+        page.click("#acctBtn"); page.click("#acctSettings")
         page.fill("#acctEmail", email)
         page.click("#acctSend")
         expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
@@ -425,7 +454,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
 
         answer["accept"] = True  # signing in again, OK: the second account's (empty) library opens here
         dialogs.clear()
-        page.click('.side button.navb[data-tab="settings"]')
+        page.click("#acctBtn"); page.click("#acctSettings")
         page.click("#acctSignOut")
         sign_in(page, second)
         page.click('.side button.navb[data-tab="library"]')
@@ -469,7 +498,7 @@ def test_bib_link_in_the_web_app(browser_name, tmp_path):
         page.set_input_files("#importFile", str(bib))
         expect(page.locator("#gResult")).to_contain_text("1 added", timeout=60000)
         page.keyboard.press("Escape")
-        page.click('.side button.navb[data-tab="settings"]')
+        page.click("#acctBtn"); page.click("#acctSettings")
         page.fill("#acctEmail", email)
         page.click("#acctSend")
         expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
@@ -569,7 +598,7 @@ def test_claude_adds_while_no_tab_is_open(browser_name, tmp_path):
             return page
 
         def sign_in(page, email):
-            page.click('.side button.navb[data-tab="settings"]')
+            page.click("#acctBtn"); page.click("#acctSettings")
             page.fill("#acctEmail", email)
             page.click("#acctSend")
             expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)

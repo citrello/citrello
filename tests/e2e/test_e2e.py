@@ -126,6 +126,9 @@ def shot(pg, name):
 
 
 def tab(pg, name):
+    if name == "settings":  # Settings is in the account menu at the bottom of the sidebar
+        pg.click("#acctBtn")
+        return pg.click("#acctSettings")
     pg.click(f'.side button.navb[data-tab="{name}"]')
 
 

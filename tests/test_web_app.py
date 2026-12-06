@@ -41,6 +41,9 @@ def open_app(page):
 
 
 def tab(page, name):
+    if name == "settings":  # Settings is in the account menu at the bottom of the sidebar
+        page.click("#acctBtn")
+        return page.click("#acctSettings")
     page.click(f'.side button.navb[data-tab="{name}"]')
 
 
@@ -153,10 +156,17 @@ def test_web_app(browser_name, tmp_path):
         expect(page.locator("#siLead")).to_contain_text("fix your paper")
         page.click("#siClose")
 
-        # a second tab can't open it at the same time (both would overwrite each other's library)
+        # a second tab takes over (one tab holds the library at a time, so they never overwrite each other); the
+        # first one offers to take it back
         other = ctx.new_page()
         other.goto(BASE.rstrip("/") + "/app/")
-        expect(other.locator("#webCover")).to_contain_text("already open in another tab", timeout=30000)
+        other.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        expect(other.locator("#libRows")).to_contain_text("Sailing through end-of-life", timeout=30000)
+        expect(page.locator("#webMoved")).to_contain_text("open in another tab", timeout=30000)
+        with page.expect_navigation():
+            page.click("#webUseHere")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        expect(other.locator("#webMoved")).to_be_visible(timeout=30000)
         other.close()
 
         # the library is still there after a reload, and the welcome isn't shown again

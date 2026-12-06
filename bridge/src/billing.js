@@ -96,6 +96,16 @@ export async function portal(env, d) {
   return { url: s.url };
 }
 
+// Cancel in the app: the plan stops renewing and keeps working until the paid period ends (resume undoes it)
+export async function cancel(env, d, body) {
+  const u = await env.DB.prepare("SELECT stripe_subscription FROM users WHERE id = ?").bind(d.user_id).first();
+  if (!u || !u.stripe_subscription) throw new CreditError(404, "no_plan", "You don't have a plan to cancel.");
+  const resume = !!(body && body.resume);
+  await stripe(env, "POST", `/subscriptions/${encodeURIComponent(u.stripe_subscription)}`, { cancel_at_period_end: resume ? "false" : "true" });
+  await syncSubscription(env, u.stripe_subscription, d.user_id);
+  return balance(env, d.user_id);
+}
+
 // Read a subscription from Stripe and write what it means into the account
 export async function syncSubscription(env, subId, userHint) {
   const sub = await stripe(env, "GET", `/subscriptions/${encodeURIComponent(subId)}`);
@@ -108,9 +118,10 @@ export async function syncSubscription(env, subId, userHint) {
   if (!plan) return { ignored: "not a Citrello plan" };
   const until = item.current_period_end || sub.current_period_end || sub.ended_at || now();
   const customer = typeof sub.customer === "string" ? sub.customer : sub.customer && sub.customer.id;
+  const cancels = sub.cancel_at_period_end || (sub.cancel_at && sub.status !== "canceled") ? 1 : 0;
   const r = await env.DB.prepare(`UPDATE users SET plan = ?, plan_interval = ?, plan_status = ?, plan_anchor = ?, plan_until = ?,
-      stripe_customer = COALESCE(?, stripe_customer), stripe_subscription = ? WHERE id = ?`)
-    .bind(plan, interval, sub.status, sub.start_date || item.current_period_start || now(), until, customer || null, sub.id, userId).run();
+      stripe_customer = COALESCE(?, stripe_customer), stripe_subscription = ?, plan_cancel = ? WHERE id = ?`)
+    .bind(plan, interval, sub.status, sub.start_date || item.current_period_start || now(), until, customer || null, sub.id, cancels, userId).run();
   return { user: userId, plan, status: sub.status, updated: r.meta.changes };
 }
 

@@ -993,6 +993,7 @@ async function route(request, env, ctx) {
   if (path === "/admin/credits" && m === "POST") return adminCredits(request, env);
   if (path === "/api/billing" && m === "GET") return billingCall(request, env, (d) => billing.info(env, d.user_id));
   if (path === "/api/billing/checkout" && m === "POST") return billingCall(request, env, async (d) => billing.checkout(env, d, await readBody(request)));
+  if (path === "/api/billing/cancel" && m === "POST") return billingCall(request, env, async (d) => billing.cancel(env, d, await readBody(request)));
   if (path === "/api/billing/portal" && m === "POST") return billingCall(request, env, (d) => billing.portal(env, d));
   if (path === "/api/stripe/webhook" && m === "POST") return stripeWebhook(request, env);
   if (path === "/api/cloud/available" && m === "GET") return json({ ready: !!env.CLOUD });  // is the cloud copy switched on?

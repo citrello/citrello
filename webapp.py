@@ -309,6 +309,8 @@ class WebHandler(app.Handler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        if path == "/api/web/flush":  # another tab takes over: everything is saved (the worker saves after each request)
+            return self.send(200, {"ok": True})
         if path == "/api/web/import-mendeley":
             b = self.json_body()
             return self.send(*import_mendeley(str(b.get("token", "")), str(b.get("project", ""))))

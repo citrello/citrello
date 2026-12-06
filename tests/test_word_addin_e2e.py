@@ -478,7 +478,7 @@ def test_word_fetch_uses_the_citrello_tab_already_open(tmp_path):
             web.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
             web.wait_for_selector("#webCover", state="detached", timeout=LOAD)
             web.click("#wWebStart")
-            web.click('.side button.navb[data-tab="settings"]')
+            web.click("#acctBtn"); web.click("#acctSettings")
             web.fill("#acctEmail", email)
             web.click("#acctSend")
             expect(web.locator("#acctCodeRow")).to_be_visible(timeout=30000)

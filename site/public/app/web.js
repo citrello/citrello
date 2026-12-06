@@ -95,24 +95,61 @@
     if (channel && !worker && !relay) channel.postMessage({ type: "ping", from: me });
   }
 
-  // One tab at a time: two tabs would each keep their own copy of the library and overwrite each other.
+  // One tab holds the library at a time: two tabs would each keep their own copy and overwrite each other's changes.
+  // A newly opened tab takes over: the tab that had it saves, lets go and offers "Use Citrello here" (that tab takes
+  // it back). So opening Citrello again (from the website, a link, a bookmark) always just works.
+  let release = null;  // lets go of the lock this tab holds
+  function holdLock(lock) {
+    if (!lock) return null;
+    startWorker();
+    return new Promise((res) => { release = res; });  // kept while this tab has the library
+  }
   function startHere() {
     if (!navigator.locks) return startWorker();
     navigator.locks.request("citrello-web-app", { ifAvailable: true }, (lock) => {
       if (relay) return null;
-      if (!lock) {
-        if (RELAY_OK) {  // the open tab (maybe still starting): keep asking it
-          coverText("Waiting for your open Citrello tab…");
-          setTimeout(() => { askOpenTab(); if (!relay) setTimeout(startHere, 1000); }, 500);
-          return null;
-        }
-        coverText("Citrello is already open in another tab or window. Use that one, or close it and reload this page.", true);
-        readyReject(new Error("Citrello is open in another tab"));
+      if (lock) return holdLock(lock);
+      if (RELAY_OK) {  // the open tab (maybe still starting): keep asking it
+        coverText("Waiting for your open Citrello tab…");
+        setTimeout(() => { askOpenTab(); if (!relay) setTimeout(startHere, 1000); }, 500);
         return null;
       }
-      startWorker();
-      return new Promise(() => {}); // keep the lock while this tab is open
+      takeOver();
+      return null;
     });
+  }
+  function takeOver() {
+    coverText("Opening Citrello in this tab…");
+    if (channel) channel.postMessage({ type: "takeover", from: me });
+    let got = false;
+    navigator.locks.request("citrello-web-app", (lock) => { got = true; return holdLock(lock); });
+    // the other tab didn't answer (closed mid-way, or the browser froze it): take the lock anyway
+    setTimeout(() => {
+      if (!got) navigator.locks.request("citrello-web-app", { steal: true }, (lock) => { got = true; return holdLock(lock); });
+    }, 6000);
+  }
+  // Another tab took over: save, stop, and offer to take Citrello back
+  let movedAway = false, leaving = false;
+  async function letGo() {
+    if (leaving || !worker) return;
+    leaving = true;
+    try { await Promise.race([apiFetch(new URL("/api/web/flush", location.origin), { method: "POST" }), new Promise((r) => setTimeout(r, 3000))]); } catch {}
+    movedAway = true;
+    worker.terminate();
+    worker = null;
+    delete document.documentElement.dataset.citrelloMain;
+    if (release) { release(); release = null; }
+    const box = document.createElement("div");
+    box.id = "webMoved";
+    box.setAttribute("role", "dialog");
+    box.innerHTML = '<div class="wc-box"><div class="logo">citr<span>ello</span></div>' +
+      '<p>Citrello is open in another tab now.</p><p><button class="primary" id="webUseHere">Use Citrello here</button></p></div>';
+    box.style.cssText = "position:fixed;inset:0;z-index:1001;display:grid;place-items:center;text-align:center;padding:16px;" +
+      "background:var(--bg,#f6f8fd);color:var(--ink,#14213d);font:15px/1.5 Figtree,system-ui,sans-serif";
+    box.querySelector(".logo").style.cssText = "font:40px Gloock,Georgia,serif;color:var(--cobalt,#1d3f8f)";
+    box.querySelector(".logo span").style.color = "var(--leaf,#3e7b4f)";
+    document.body.appendChild(box);
+    box.querySelector("#webUseHere").onclick = () => location.reload();
   }
 
   if (channel) channel.addEventListener("message", async (ev) => {
@@ -124,6 +161,8 @@
     } else if (m.type === "response" && m.to === me && pending.has(m.id)) {
       pending.get(m.id)(m);
       pending.delete(m.id);
+    } else if (m.type === "takeover" && m.from !== me && worker && !relay) {
+      letGo();
     } else if (m.type === "ping" && worker && !relay) {
       try { await ready; } catch (e) { return; }
       channel.postMessage({ type: "pong", to: m.from });
@@ -172,6 +211,7 @@
       // the desktop server's handler reads headers by their usual spelling (X-Filename, Content-Type…)
       headers[k.replace(/(^|-)([a-z])/g, (_, d, c) => d + c.toUpperCase())] = v;
     });
+    if (movedAway) throw new Error("Citrello is open in another tab.");
     const body = await bodyBytes(opts.body);
     const id = ++nextId;
     const m = await new Promise((resolve) => {

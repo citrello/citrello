@@ -70,6 +70,13 @@ class Handler(BaseHTTPRequestHandler):
             STATE["sessions"][sid] = {"id": sid, "object": "checkout.session", "subscription": sub_id,
                                       "client_reference_id": f.get("client_reference_id"), "params": f}
             return self.reply(200, {"id": sid, "url": f"https://checkout.stripe.test/{sid}"})
+        if self.path.startswith("/v1/subscriptions/"):  # cancel at the end of the period, or resume
+            sub = STATE["subs"].get(self.path.rsplit("/", 1)[1])
+            if not sub:
+                return self.reply(404, {"error": {"message": "No such subscription"}})
+            if "cancel_at_period_end" in f:
+                sub["cancel_at_period_end"] = f["cancel_at_period_end"] == "true"
+            return self.reply(200, sub)
         if self.path == "/v1/billing_portal/sessions":
             return self.reply(200, {"id": "bps_1", "url": "https://billing.stripe.test/portal?c=" + f.get("customer", "")})
         self.reply(404, {"error": {"message": "unknown"}})
