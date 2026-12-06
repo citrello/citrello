@@ -376,6 +376,25 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // Everything on the dashboard as text to paste into a chat with Claude: all the numbers, and one line per account
+  // without its email (signed up, last active, active days, where, AI, claim checks, plan, feature emails)
+  async function copyForClaude() {
+    const d = (t) => t ? new Date(t * 1000).toISOString().slice(0, 10) : "";
+    const accounts = U.filter((r) => !r.reviewer).map((r) => [d(r.created_at), d(r.last_seen), r.active_days || 0, r.places || "",
+      r.used_ai ? "uses AI" : r.connector ? "connected" : "", r.claim_checks || 0, r.plan || "", r.newsletter ? 1 : 0, r.online ? "open now" : ""].join("|"));
+    const text = "Citrello dashboard snapshot, " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC (no emails)\\n\\n" +
+      "NUMBERS (JSON):\\n" + JSON.stringify(S) + "\\n\\nACCOUNTS (" + accounts.length + ", newest first; signed up|last active|active days|uses|Claude or ChatGPT|claim checks|plan|feature emails|now):\\n" +
+      accounts.join("\\n");
+    const b = $("copyAi");
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied: paste it into the chat"; }
+    catch {
+      const t = document.createElement("textarea");
+      t.value = text; t.style.cssText = "width:100%;height:200px;margin-top:10px";
+      $("out").prepend(t); t.select(); b.textContent = "Select all and copy the text below";
+    }
+    setTimeout(() => { b.textContent = "Copy for Claude"; }, 4000);
+  }
+
   async function show(key) {
     $("msg").textContent = "";
     const auth = { headers: { Authorization: "Bearer " + key } };
@@ -388,10 +407,11 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     const u = await fetch("/admin/users?limit=500", auth).then((x) => x.json()).catch(() => ({}));
     U = u.users || [];
     $("when").innerHTML = "Updated " + new Date().toLocaleTimeString() + " · refreshes every minute";
-    $("tools").innerHTML = '<button class="link" id="again">Refresh now</button> · <button class="link" id="out_">Forget the key</button>';
+    $("tools").innerHTML = '<button id="copyAi">Copy for Claude</button> <button class="link" id="again">Refresh now</button> · <button class="link" id="out_">Forget the key</button>';
     render();
     $("again").onclick = () => show(key);
     $("out_").onclick = () => { sessionStorage.removeItem("citrelloAdmin"); location.reload(); };
+    $("copyAi").onclick = copyForClaude;
     clearTimeout(timer);
     timer = setTimeout(() => { if (document.visibilityState === "visible" && !document.activeElement.matches("input")) show(key).catch(() => {}); else timer = setTimeout(() => show(key).catch(() => {}), 60000); }, 60000);
   }
