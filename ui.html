@@ -1426,7 +1426,7 @@ function drawAcct() {
        <button class="primary" id="amUp">${q && q.plan ? "See plans" : "Upgrade"}</button>`;
   if ($("amIn")) $("amIn").onclick = () => { acctMenu(false); openSignIn(refreshAcct, "Free, no password: we email you a code."); };
   if ($("amUp")) $("amUp").onclick = () => { acctMenu(false); openPro(); };
-  $("amSign").textContent = acctEmail ? "Sign out" : "Sign in";
+  $("amSign").textContent = "Sign out"; show("amSign", !!acctEmail);
 }
 function acctMenu(open) {
   const m = $("acctMenu"), on = open === undefined ? m.classList.contains("hidden") : open;
