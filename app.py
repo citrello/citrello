@@ -1137,6 +1137,17 @@ class Handler(BaseHTTPRequestHandler):
                 n = library.change_projects(keys, b.get("add") or [], b.get("remove") or [],
                                             b.get("replace") if isinstance(b.get("replace"), list) else None)
                 return self.send(200, {"changed": n})
+            if path == "/api/library/project-rename":  # sidebar: rename a project everywhere
+                b = self.json_body()
+                try:
+                    return self.send(200, {"changed": library.rename_project(b.get("old"), b.get("new"))})
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
+            if path == "/api/library/project-delete":  # sidebar: delete a project, its references stay
+                try:
+                    return self.send(200, {"changed": library.delete_project(self.json_body().get("name"))})
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
             if path == "/api/library/projects":
                 b = self.json_body()
                 return self.send(200, item_public(library.set_projects(b["key"], b.get("projects", []))))

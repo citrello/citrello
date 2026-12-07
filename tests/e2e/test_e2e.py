@@ -300,6 +300,21 @@ def test_04b_filters_and_selecting_many(page):
     expect(page.locator("#selFtMsg")).to_contain_text("add the Citrello browser button")
     page.click("#selClear")
     expect(page.locator("#selBar")).to_be_hidden()
+    # a project's ⋯ menu in the sidebar: rename it everywhere, then delete it (its references stay)
+    page.click('#projNav [data-proj-nav="Books"]')
+    page.once("dialog", lambda d: d.accept("Book chapters"))
+    page.click('#projNav [data-proj-menu="Books"]')
+    page.click('#projMenu [data-pm="rename"]')
+    expect(page.locator('#projNav [data-proj-nav="Book chapters"]')).to_be_visible()
+    expect(page.locator('#projNav [data-proj-nav="Books"]')).to_have_count(0)
+    expect(page.locator('#libRows .ref[data-sel="burton2011"]')).to_be_visible()  # still open, under its new name
+    seen = []
+    page.once("dialog", lambda d: (seen.append(d.message), d.accept()))
+    page.click('#projNav [data-proj-menu="Book chapters"]')
+    page.click('#projMenu [data-pm="delete"]')
+    expect(page.locator('#projNav [data-proj-nav="Book chapters"]')).to_have_count(0)
+    assert "Its 1 reference stays in your library" in seen[0]
+    expect(page.locator("#libRows .ref")).to_have_count(3)  # back on All references, nothing deleted
 
 
 def test_05_search_box_offers_to_add_a_doi(page):

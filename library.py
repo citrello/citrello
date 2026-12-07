@@ -891,6 +891,51 @@ def set_projects(key, projects):
         return it
 
 
+def _project_name(name):
+    name = str(name or "").strip()
+    if not name or name in ("*", "-"):
+        raise ValueError("Type a project name.")
+    return name
+
+
+def rename_project(old, new):
+    """Rename a project everywhere (its references, the sidebar, .bib files kept up to date for it). A name that is
+    already a project merges the two. Returns how many references changed."""
+    old, new = _project_name(old), _project_name(new)
+    if old == new:
+        return 0
+    d = load()
+    if old not in d["projects"] and not any(old in it.get("projects", []) for it in d["items"]):
+        raise ValueError(f"There is no project called {old}.")
+    import latex
+    latex.rename_export_project(old, new)  # first, so the save below writes its .bib under the new name (never empty)
+    changed = 0
+    with editing() as data:
+        for it in data["items"]:
+            ps = it.get("projects", [])
+            if old in ps:
+                it["projects"] = list(dict.fromkeys(new if p == old else p for p in ps))
+                changed += 1
+        data["projects"] = list(dict.fromkeys(new if p == old else p for p in data["projects"] + [new]))
+    return changed
+
+
+def delete_project(name):
+    """Delete a project: its references stay in the library, only the project goes (and any .bib file kept up to date
+    for it stops being updated, as it is). Returns how many references were in it."""
+    name = _project_name(name)
+    import latex
+    latex.drop_export_project(name)  # first, so the save below doesn't empty its .bib
+    changed = 0
+    with editing() as data:
+        for it in data["items"]:
+            if name in it.get("projects", []):
+                it["projects"] = [p for p in it["projects"] if p != name]
+                changed += 1
+        data["projects"] = [p for p in data["projects"] if p != name]
+    return changed
+
+
 def change_projects(keys, add=(), remove=(), replace=None):
     """Many references at once: add them to projects, take them out of projects, or (replace) give them exactly
     these projects. Returns how many references changed."""

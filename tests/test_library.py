@@ -32,3 +32,42 @@ def test_load_and_save_wait_while_windows_holds_the_file(monkeypatch):
         monkeypatch.undo()
     finally:
         library._save(before)
+
+
+def test_rename_and_delete_a_project(tmp_path, monkeypatch):
+    import latex
+    monkeypatch.setattr(latex, "EXPORTS_FILE", str(tmp_path / "exports.json"))
+    before = library.load()
+    try:
+        library._save({"items": [
+            {"id": "1", "key": "a2020", "projects": ["Thesis", "Grant"], "csl": {"title": "A", "type": "article-journal", "issued": {"date-parts": [[2020]]}}},
+            {"id": "2", "key": "b2021", "projects": ["Thesis"], "csl": {"title": "B", "type": "article-journal", "issued": {"date-parts": [[2021]]}}},
+            {"id": "3", "key": "c2022", "projects": [], "csl": {"title": "C", "type": "article-journal", "issued": {"date-parts": [[2022]]}}}],
+            "projects": ["Thesis", "Grant", "Empty"]})
+        bib = tmp_path / "thesis.bib"
+        latex.add_export("Thesis", str(bib))
+        assert "a2020" in bib.read_text() and "b2021" in bib.read_text()
+        # rename: everywhere, and the .bib follows the new name (never emptied on the way)
+        assert library.rename_project("Thesis", "PhD thesis") == 2
+        d = library.load()
+        assert d["projects"] == ["PhD thesis", "Grant", "Empty"]
+        assert [it["projects"] for it in d["items"]] == [["PhD thesis", "Grant"], ["PhD thesis"], []]
+        assert [e["project"] for e in latex.list_exports()] == ["PhD thesis"] and "b2021" in bib.read_text()
+        # renaming onto an existing project merges them
+        assert library.rename_project("Grant", "PhD thesis") == 1
+        d = library.load()
+        assert d["projects"] == ["PhD thesis", "Empty"] and d["items"][0]["projects"] == ["PhD thesis"]
+        # delete: the references stay, the .bib is kept as it was (no longer updated)
+        text = bib.read_text()
+        assert library.delete_project("PhD thesis") == 2
+        d = library.load()
+        assert len(d["items"]) == 3 and d["projects"] == ["Empty"] and all(not it["projects"] for it in d["items"])
+        assert latex.list_exports() == [] and bib.read_text() == text
+        assert library.delete_project("Empty") == 0 and library.load()["projects"] == []
+        import pytest
+        with pytest.raises(ValueError):
+            library.rename_project("Nope", "X")
+        with pytest.raises(ValueError):
+            library.rename_project("Empty", " ")
+    finally:
+        library._save(before)

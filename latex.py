@@ -592,6 +592,25 @@ def add_export(project, path, fmt="bibtex"):
     return list_exports()
 
 
+def rename_export_project(old, new):
+    """A project was renamed: its .bib files keep following it."""
+    with _EXPORT_LOCK:
+        exports = list_exports()
+        if any(e.get("project") == old for e in exports):
+            for e in exports:
+                if e.get("project") == old:
+                    e["project"] = new
+            _save_exports(exports)
+
+
+def drop_export_project(name):
+    """A project was deleted: its .bib files are kept as they are and no longer updated (never emptied)."""
+    with _EXPORT_LOCK:
+        exports = list_exports()
+        if any(e.get("project") == name for e in exports):
+            _save_exports([e for e in exports if e.get("project") != name])
+
+
 def remove_export(path):
     with _EXPORT_LOCK:
         _save_exports([e for e in list_exports() if os.path.normcase(e["path"]) != os.path.normcase(path)])

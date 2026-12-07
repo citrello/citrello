@@ -43,6 +43,13 @@
   .side button.navb:focus-visible, .side .proj:focus-visible { outline: 3px solid var(--lemon); }
   .side small { color: var(--side-muted); font-weight: 500; }
   .side h4 { font: 600 12.5px Figtree, sans-serif; color: var(--side-muted); margin: 22px 12px 6px; }
+  .proj-more { opacity: 0; padding: 0 6px; border-radius: 6px; font-weight: 700; letter-spacing: 1px; }
+  .proj:hover .proj-more, .proj.active .proj-more, .proj:focus-visible .proj-more { opacity: .85; }
+  .proj-more:hover { background: rgba(255,255,255,.18); opacity: 1; }
+  #projMenu { position: fixed; z-index: 1000; display: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(20,30,60,.18); padding: 4px; min-width: 160px; }
+  #projMenu button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 12px; border-radius: 7px; cursor: pointer; color: var(--ink); font: inherit; }
+  #projMenu button:hover { background: var(--bg); } #projMenu button.danger { color: #b3261e; }
   .proj .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--lemon); margin-right: 9px; flex: none; }
   .proj > span { display: flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side-foot { margin-top: auto; padding: 14px 12px 0; border-top: 1px solid rgba(255,255,255,.15); font-size: 13px; color: var(--side-muted); }
@@ -1677,11 +1684,43 @@ const REL_TEXT = {verified: "Verified: matches the publisher's record", check: "
 function renderProjects() {
   const cur = $("projectFilter").value;
   const btn = (val, label, dot) => `<button class="proj ${cur === val ? "active" : ""}" data-proj-nav="${esc(val)}">
-    <span>${dot ? '<span class="dot"></span>' : ""}${esc(label)}</span></button>`;
+    <span>${dot ? '<span class="dot"></span>' : ""}${esc(label)}</span>${dot ? `<span class="proj-more" data-proj-menu="${esc(val)}" title="Rename or delete ${esc(label)}" aria-label="Rename or delete ${esc(label)}">⋯</span>` : ""}</button>`;
   $("projNav").innerHTML = btn("*", "All references", false) + lib.projects.map((x) => btn(x, x, true)).join("") +
     (lib.projects.length ? btn("-", "No project", false) : `<p class="small" style="color:var(--side-muted);padding:0 12px;margin:4px 0">Add a project name when you add references to group them.</p>`);
 }
+// A project's ⋯ menu: rename it everywhere, or delete it (its references stay in the library)
+function projMenu(name, anchor) {
+  let m = $("projMenu");
+  if (!m) { m = document.createElement("div"); m.id = "projMenu"; m.setAttribute("role", "menu"); document.body.appendChild(m); }
+  m.innerHTML = `<button role="menuitem" data-pm="rename">Rename</button><button role="menuitem" class="danger" data-pm="delete">Delete project</button>`;
+  const r = anchor.getBoundingClientRect();
+  Object.assign(m.style, {left: r.left + "px", top: (r.bottom + 4) + "px", display: "block"});
+  m.onclick = async (ev) => {
+    const what = ev.target.dataset && ev.target.dataset.pm; if (!what) return;
+    m.style.display = "none";
+    const n = lib.items.filter((i) => (i.projects || []).includes(name)).length;
+    try {
+      if (what === "rename") {
+        const to = (prompt(`Rename the project "${name}" to:`, name) || "").trim();
+        if (!to || to === name) return;
+        if (lib.projects.includes(to) && !confirm(`"${to}" is already a project. Put the references of "${name}" in it?`)) return;
+        await post("/api/library/project-rename", {old: name, new: to});
+        if ($("projectFilter").value === name) $("projectFilter").value = to;
+        toast(`Renamed to ${to}`);
+      } else {
+        if (!confirm(`Delete the project "${name}"?\n\nIts ${n} reference${n === 1 ? "" : "s"} stay${n === 1 ? "s" : ""} in your library.`)) return;
+        await post("/api/library/project-delete", {name});
+        if ($("projectFilter").value === name) $("projectFilter").value = "*";
+        toast(`Deleted the project ${name}`);
+      }
+    } catch (e) { toast(e.message); }
+    loadLibrary();
+  };
+}
+document.addEventListener("click", (ev) => { const m = $("projMenu"); if (m && !ev.target.closest("#projMenu, [data-proj-menu]")) m.style.display = "none"; });
 $("projNav").onclick = (ev) => {
+  const more = ev.target.closest("[data-proj-menu]");
+  if (more) { ev.stopPropagation(); return projMenu(more.dataset.projMenu, more); }
   const b = ev.target.closest("[data-proj-nav]"); if (!b) return;
   $("projectFilter").value = b.dataset.projNav;
   document.querySelector('.side button.navb[data-tab="library"]').click();
