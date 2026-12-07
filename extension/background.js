@@ -238,9 +238,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       type: String(p.type || "") }));
     // only a local test copy of Citrello may ask to skip the pause between papers
     const testFast = !!msg.fast && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(msg.origin || "");
-    chrome.storage.local.set({ job: { papers, citrelloTab: sender.tab.id, origin: msg.origin || "", testFast, at: Date.now() } })
-      .then(() => chrome.tabs.create({ url: chrome.runtime.getURL("fetch.html"), index: sender.tab.index + 1 }))
-      .then(() => reply({ ok: true, n: papers.length }));
+    // quiet (a claim being checked): with site access already allowed, the fetch page opens behind Citrello, starts
+    // by itself and closes when done; without it, it opens in front, as the access prompt needs a click there
+    const quiet = !!msg.quiet;
+    chrome.permissions.contains({ origins: ["<all_urls>"] }).catch(() => false).then((allowed) => {
+      const auto = quiet && (allowed || testFast);
+      return chrome.storage.local.set({ job: { papers, citrelloTab: sender.tab.id, origin: msg.origin || "", testFast, quiet, auto, at: Date.now() } })
+        .then(() => chrome.tabs.create({ url: chrome.runtime.getURL("fetch.html"), index: sender.tab.index + 1, active: !auto }))
+        .then(() => reply({ ok: true, n: papers.length, auto }));
+    });
     return true;
   }
 });

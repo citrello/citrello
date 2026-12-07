@@ -625,3 +625,59 @@ def test_pdf_link_named_like_the_page(tmp_path):
             b.close()
     finally:
         srv.shutdown()
+
+
+def test_extension_fetches_a_claims_papers_without_a_click(tmp_path):
+    # checking one claim: the extension's page opens behind Citrello, starts by itself, says which papers had no
+    # access (so Citrello stops waiting at once) and closes when done
+    from playwright.sync_api import expect, sync_playwright
+    sys.path.insert(0, os.path.dirname(__file__))
+    import test_doccheck as T
+    from test_web_app import publisher_site
+    pdf = str(tmp_path / "vetters.pdf")
+    T.make_pdf(pdf, [["Sailing through end-of-life challenges"] +
+                     [f"Review section {i}: end-of-life options for offshore wind turbines and their costs." for i in range(40)]])
+    site, srv = publisher_site(pdf)
+    ext = str(tmp_path / "ext")
+    subprocess.run([sys.executable, os.path.join(ROOT, "packaging", "build_extension.py"), "--test", ext], check=True)
+    bib = tmp_path / "refs.bib"
+    bib.write_text(f"""@article{{topham2017, title={{Sustainable decommissioning of an offshore wind farm}}, year={{2017}},
+  url={{{site}/article.html}}}}
+@article{{lecun2015, title={{Deep learning}}, year={{2015}}, url={{{site}/nothing.html}}}}
+""", encoding="utf-8")
+    try:
+        with sync_playwright() as pw:
+            ctx = pw.chromium.launch_persistent_context(str(tmp_path / "profile"), channel="chromium", headless=HEADLESS,
+                                                        args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(BASE + "/app/")
+            page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+            page.click("#wWebStart")
+            page.click('.side button.navb[data-tab="library"]')
+            page.wait_for_function("typeof extVersion !== 'undefined' && extVersion", timeout=15000)
+            page.evaluate("window.CITRELLO_TEST_FAST = true")
+            page.click("#openImport")
+            page.click('[data-guide="imp-file"]')
+            page.set_input_files("#importFile", str(bib))
+            expect(page.locator("#libRows .ref")).to_have_count(2, timeout=60000)
+            page.click("#gNext")
+            said = page.evaluate("""async () => {
+                await loadPapers();
+                const said = [], papers = papersLib.items.map((i) => ({key: i.key, url: i.url, title: i.title}));
+                const t0 = Date.now();
+                await getTexts(papers, (m) => said.push(m));
+                await loadPapers();
+                return {said, secs: (Date.now() - t0) / 1000,
+                        texts: papersLib.items.filter((i) => i.fulltext).map((i) => i.key)};
+            }""")
+            assert said["texts"] == ["topham2017"], said
+            assert "Click Start in the Citrello tab that just opened" not in said["said"]  # nothing to click
+            assert said["secs"] < 100, said  # the paper without access didn't keep it waiting for minutes
+            page.wait_for_timeout(2500)
+            assert [p for p in ctx.pages if "fetch.html" in p.url] == []  # the extension's page closed itself
+            assert not errors, errors
+            ctx.close()
+    finally:
+        srv.shutdown()

@@ -2129,17 +2129,29 @@ function renderExtCard() {
 }
 let libReload = null;
 const reloadSoon = () => { clearTimeout(libReload); libReload = setTimeout(loadLibrary, 800); };
-// Free full texts, quietly, whenever Citrello is open: two papers at a time (other requests get through in between),
+// Free full texts, quietly, whenever Citrello is open: one paper at a time (other requests get through in between),
 // no tabs; papers without a free copy are tried again after two weeks (the server remembers). Off in local tests.
 var bgFreeBusy = false, bgFreeTimer = null;  // var: loadLibrary may run before this line
 const bgFreeOff = () => IS_WEB && /^(localhost|127\.)/.test(location.hostname) && !localStorage.getItem("citrelloAutoFree");
+// The web app does one thing at a time: a paper being downloaded holds up every click. So the background downloads
+// wait while you're using Citrello (20 seconds after a click or key, or while a check or a claim is under way).
+var userActiveAt = 0;
+["pointerdown", "keydown", "drop"].forEach((ev) => document.addEventListener(ev, () => { userActiveAt = Date.now(); }, true));
+function bgFreeIdle() {
+  try {
+    if (Date.now() - userActiveAt < 20000 || srcAll || srcPending || extStarted || Object.keys(srcBusy).length) return false;
+    if (chk && (chk.state === "checking" || (chk.report && chk.report.source !== "pdf" && !chk.sources))) return false;  // a document (or its claims) being read
+  } catch { return false; }
+  return true;
+}
 function bgFreeSoon() { clearTimeout(bgFreeTimer); bgFreeTimer = setTimeout(bgFree, 4000); }
 async function bgFree() {
   try { if (bgFreeBusy || bgFreeOff()) return; } catch { return; }
   bgFreeBusy = true;
   try {
-    for (let rounds = 0; rounds < 500; rounds++) {
-      const r = await post("/api/fulltext/find-free", {auto: 2});
+    for (let rounds = 0; rounds < 1000; rounds++) {
+      while (!bgFreeIdle()) await new Promise((ok) => setTimeout(ok, 3000));
+      const r = await post("/api/fulltext/find-free", {auto: 1});
       if (!r.id) break;
       let s;
       do { await new Promise((ok) => setTimeout(ok, 1200)); s = await api(`/api/fulltext/find-free/${r.id}`); } while (!s.done);
@@ -2156,7 +2168,10 @@ window.addEventListener("message", async (e) => {
   if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.citrelloExt !== "string") return;
   const m = e.data;
   if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); }
-  if (m.citrelloExt === "fetch-started") impNote("ok", `The extension is fetching ${m.n} paper${m.n === 1 ? "" : "s"} in its own tab. The texts appear here as they come in.`);
+  if (m.citrelloExt === "fetch-started" && m.quiet) { if (extStarted) { extStarted(m); extStarted = null; } }
+  else if (m.citrelloExt === "fetch-started") impNote("ok", `The extension is fetching ${m.n} paper${m.n === 1 ? "" : "s"} in its own tab. The texts appear here as they come in.`);
+  if (m.citrelloExt === "fetch-done") for (const p of m.papers || []) if (!p.ok) wakeText(p.key, false);  // no access: stop waiting
+  if (m.citrelloExt === "fetch-failed" && extStarted) { extStarted(null); extStarted = null; }
   if (m.citrelloExt === "fetch-failed") impNote("err", esc(m.error || "The extension didn't start."));
   if (m.citrelloExt === "fetch-failed" && srcPending) { srcPending = false; srcSay("err", esc(m.error || "The extension didn't start.")); if ($("srcFetch")) $("srcFetch").disabled = false; }
   if (m.citrelloExt === "hello" && chk && chk.sources && $("chkSrcPanel")) renderCheck();  // the extension arrived: its button
@@ -2168,7 +2183,7 @@ window.addEventListener("message", async (e) => {
       ok = r.ok; if (!ok) error = (await r.json().catch(() => ({}))).error || r.statusText;
     } catch (err) { error = err.message; }
     window.postMessage({citrelloExt: "saved", id: m.id, ok, error}, location.origin);
-    if (ok) { reloadSoon(); srcRefreshSoon(); wordFetchSaved(m.key); (textWaiters[m.key] || []).forEach((f) => f()); delete textWaiters[m.key]; }
+    if (ok) { reloadSoon(); srcRefreshSoon(); wordFetchSaved(m.key); wakeText(m.key, true); }
   }
 });
 // the extension's toolbar panel: look a paper up, add it, keep its text (only "Add to Citrello" requests)
@@ -2425,6 +2440,8 @@ function markWords(passage, sentence) {  // highlight the sentence's words in th
 // text (get them here), texts that arrive later (the sentences update by themselves), long papers (filters, 20 at a
 // time). Verdicts come from Claude (a pro feature, through Citrello's server); without it, word matches are shown.
 let srcFilter = "all", srcShown = 20, srcNote = null, srcTimer = null;
+var extStarted = null;  // a claim's "fetch these papers" waiting for the extension to answer
+const wakeText = (key, arrived) => { (textWaiters[key] || []).forEach((f) => f(arrived)); delete textWaiters[key]; };
 let srcBusy = {}, srcTried = new Set(), srcAll = null, srcAfterConsent = null, srcReps = {};  // srcReps: better sources chosen, by row  // per claim: what it is doing; papers tried
 const textWaiters = {};  // paper key -> callbacks waiting for its text (from the extension)
 const SRC_FILTERS = [["all", "All", () => true], ["todo", "Not checked", (x) => !claimDone(x)],
@@ -2638,18 +2655,28 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // The texts one claim needs: free copies first (no tabs), then, with the extension, only these papers with your access
 async function getTexts(papers, say) {
   const has = (k) => !!(papersLib.items.find((i) => i.key === k) || {}).fulltext;
+  say("Looking for a free copy…");
   const r = await post("/api/fulltext/find-free", {keys: papers.map((p) => p.key)}).catch(() => null);
   if (r && r.id) { let st; do { await sleep(900); st = await api(`/api/fulltext/find-free/${r.id}`); } while (!st.done); }
   await loadPapers();
   const go = papers.filter((p) => !has(p.key) && (p.doi || p.url));
   if (!go.length || !extVersion) return;
   say(`Opening ${go.length === 1 ? "the paper" : go.length + " papers"} with your access…`);
-  window.postMessage({citrelloExt: "fetch", papers: go.map((p) => ({key: p.key, doi: p.doi, url: p.url, title: p.title, type: p.type})),
+  // the extension answers "started" (auto: it runs by itself behind this tab; else its page waits for a click on
+  // Start, the first time, to ask for access to publishers' sites) and, from version 1.0.3, "done" with each paper
+  const started = new Promise((ok) => { extStarted = ok; setTimeout(() => ok(null), 15000); });
+  window.postMessage({citrelloExt: "fetch", quiet: true, papers: go.map((p) => ({key: p.key, doi: p.doi, url: p.url, title: p.title, type: p.type})),
                       fast: !!window.CITRELLO_TEST_FAST}, location.origin);
+  const st = await started;
+  if (!st) return;  // the extension didn't answer
+  if (!st.auto) say("Click Start in the Citrello tab that just opened");
   let got = 0;
   await Promise.all(go.map((p) => new Promise((ok) => {
-    const t = setTimeout(ok, 30000 + 40000 * go.length);  // no answer for a paper: no access (the others go on)
-    (textWaiters[p.key] = textWaiters[p.key] || []).push(() => { clearTimeout(t); got++; if (go.length > 1) say(`Getting the texts: ${got} of ${go.length}…`); ok(); });
+    const t = setTimeout(ok, st.auto ? 120000 * go.length : 600000);  // no answer for a paper: no access (the others go on)
+    (textWaiters[p.key] = textWaiters[p.key] || []).push((arrived) => {
+      clearTimeout(t); if (arrived !== false) got++;
+      if (go.length > 1) say(`Getting the texts: ${got} of ${go.length}…`); ok();
+    });
   })));
 }
 // One claim: get the texts it needs, then Claude reads them. false = stopped (sign in, consent, credits)

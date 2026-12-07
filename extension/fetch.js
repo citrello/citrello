@@ -26,6 +26,14 @@ async function load() {
   }
   results = job.papers.map(() => "wait");
   render();
+  if (job.auto) run();  // a claim being checked: no Start button to click
+}
+
+// tell Citrello which papers came through (so it stops waiting for the others), then close a quiet page
+function finished() {
+  const papers = job.papers.map((p, i) => ({ key: p.key, ok: results[i] === "page" || results[i] === "pdf" }));
+  chrome.tabs.sendMessage(job.citrelloTab, { action: "fetch-done", papers }).catch(() => {});
+  if (job.quiet) setTimeout(() => window.close(), 1500);
 }
 
 function render() {
@@ -279,6 +287,7 @@ async function run() {
       (ok < job.papers.length ? " The others had no access or no text; you can add their PDFs in Citrello." : "") + `</div>`;
     $("pause").classList.add("hidden"); $("stop").classList.add("hidden");
     chrome.storage.local.remove("job");
+    finished();
   } else if (state === "paused" || state === "check") {
     $("start").textContent = state === "check" ? "Continue" : "Resume";
     $("start").classList.remove("hidden"); $("pause").classList.add("hidden");
@@ -310,6 +319,7 @@ $("pause").onclick = () => { if (state !== "running") return; state = "paused"; 
                               $("pause").classList.add("hidden"); $("msg").innerHTML = `<div class="notice">Pausing after the papers being read now.</div>`; };
 $("stop").onclick = () => { state = "stopped"; Object.values(checkTabs).forEach((t) => chrome.tabs.remove(t).catch(() => {}));
                              chrome.storage.local.remove("job"); $("pause").classList.add("hidden"); $("stop").classList.add("hidden");
+                             if (job) finished();
                              $("msg").innerHTML = `<div class="notice">Stopped. What was fetched is in Citrello.</div>`;
                              if (reports.some(Boolean)) $("report").classList.remove("hidden"); };
 load();

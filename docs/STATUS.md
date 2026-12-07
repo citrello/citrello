@@ -341,6 +341,11 @@ Decisions for Armin are in its section 3.
   `fulltext.auto_free_keys`); items get `free_tried` and are retried after 14 days. Paywalled papers are fetched
   only for a check or on "Get all full texts" (Armin chose this safer option). `CITRELLO_NO_AUTO_FREE=1` turns it
   off (tests); on localhost the web app skips it unless `localStorage.citrelloAutoFree`.
+- Speed (7 Dec, after Armin waited ages): the web app's Python does one thing at a time, so a background download
+  held up every click. Background downloads now take one paper at a time and wait while the person is using the app
+  (20 s after a click/key, during a document check or a claim check). Extension 1.0.3: a claim's fetch (`quiet`)
+  opens the fetch page behind Citrello, starts without the Start button once site access is allowed, sends
+  `fetch-done` (which papers had no access) and closes itself. Older extensions still need Start: the claim says so.
 - Library suggestions: "Use this instead" / "Add to this citation" (replaces the broken "Copy citation"); applied
   in the fixed copy by `doccheck.apply_replacements` (Mendeley Cite, Zotero, typed, `[@Key]` markers), with Undo.
 

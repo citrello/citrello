@@ -13,8 +13,8 @@
     const m = e.data;
     if (m.citrelloExt === "ping") hello();
     if (m.citrelloExt === "fetch") {
-      chrome.runtime.sendMessage({ action: "fetch", papers: m.papers, origin: location.origin, fast: !!m.fast })
-        .then((r) => toPage({ citrelloExt: "fetch-started", n: r && r.n }))
+      chrome.runtime.sendMessage({ action: "fetch", papers: m.papers, origin: location.origin, fast: !!m.fast, quiet: !!m.quiet })
+        .then((r) => toPage({ citrelloExt: "fetch-started", n: r && r.n, auto: !!(r && r.auto), quiet: !!m.quiet }))
         .catch((err) => toPage({ citrelloExt: "fetch-failed", error: String(err && err.message || err) }));
     }
   });
@@ -27,6 +27,7 @@
     if (done) { waiting.delete(e.data.id); done({ ok: !!e.data.ok, error: e.data.error || "" }); }
   });
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (msg && msg.action === "fetch-done") { toPage({ citrelloExt: "fetch-done", papers: msg.papers || [] }); return; }
     if (!msg || msg.action !== "fulltext") return;
     const id = Math.random().toString(36).slice(2);
     waiting.set(id, reply);
