@@ -187,6 +187,7 @@ def test_00b_home_and_a_guided_check_of_the_sample_paper(page):
     page.click('.home-tile[data-tour="sources"]')
     expect(page.locator("#tab-documents")).to_be_visible()
     expect(page.locator("#chkDrop")).to_have_class(re.compile("flash"))
+    expect(page.locator("#chkPrivacy")).to_contain_text("Your paper never leaves your computer")  # said where it is dropped
     expect(tip).to_have_count(0)
     page.reload()
     tab(page, "home")

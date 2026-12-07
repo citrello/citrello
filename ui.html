@@ -129,6 +129,7 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; margin-bottom: 16px; max-width: 980px; }
   .panel { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 0 0 14px; background: var(--card); }
   .panel > strong { font: 400 19px var(--serif); color: var(--cobalt); }
+  .drop-privacy { margin: 8px 2px 0; font-size: 14px; color: var(--leaf); }
   .drop { display: block; border: 2px dashed var(--line); border-radius: 14px; padding: 24px 16px; text-align: center; cursor: pointer; margin-top: 10px; background: var(--bg); }
   .drop.over, .drop:hover { border-color: var(--accent); background: var(--sky); }
   .drop strong { color: var(--accent); }
@@ -590,6 +591,8 @@
             <label class="drop" id="chkDrop"><input type="file" id="chkFile" accept=".docx,.pdf,.tex,.ltx,.zip,.bib" hidden>
         <div id="chkDropText"><strong>Drop your paper here</strong> or choose it
           <div class="small muted" style="margin-top:4px">Word, PDF, LaTeX or Overleaf .zip</div></div></label>
+      <p class="drop-privacy" id="chkPrivacy">🔒 Your paper never leaves your computer. To check a claim, Claude sees only that
+        sentence and short passages of the papers it cites.</p>
       <div id="chkResult"></div>
       <div id="texResult"></div>
     </div>
