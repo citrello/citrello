@@ -1,6 +1,7 @@
 """Full texts: a paper's text kept next to its reference (never the PDF), matched by DOI or title, and read by the AI."""
 import json
 import os
+import time
 import sys
 
 import pytest
@@ -237,6 +238,13 @@ def test_find_free_full_texts(lib, tmp_path, monkeypatch, web):
         assert items["Sailing through end-of-life challenges"]["fulltext"]["source"] == "open access"
         assert not items["Deep learning"].get("fulltext")
         assert fulltext.find_free()["checked"] == 1  # only the one still without text
+        # the automatic background search: tried papers wait two weeks; papers with text or no DOI aren't asked for
+        dl = next(it for it in library.load()["items"] if it["csl"]["title"] == "Deep learning")
+        assert dl["free_tried"] == time.strftime("%Y-%m-%d")
+        assert fulltext.auto_free_keys(5) == []
+        with library.editing() as data:
+            next(it for it in data["items"] if it["key"] == dl["key"])["free_tried"] = "2020-01-01"
+        assert fulltext.auto_free_keys(5) == [dl["key"]]
     finally:
         srv.shutdown()
 

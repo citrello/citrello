@@ -515,3 +515,74 @@ def test_reference_with_only_et_al_as_author():
     assert None not in (item.get("author") or [])
     recs = [core.resolve_reference(1, "et al. (2021). Some title here about stuff. Energy, 12, 3.", offline=True)]
     core.assess_references(recs)
+
+
+def test_fix_with_a_better_source(tmp_path, monkeypatch):
+    """"Use this instead" / "Add to this citation" from the claim checks: the citation inside that sentence changes in
+    the fixed copy (and the reference list follows); other citations of the same paper stay."""
+    import library
+    monkeypatch.setattr(library, "HOME", str(tmp_path / "lib"))
+    lee = {"type": "article-journal", "title": "Export cable recovery costs", "author": [{"family": "Lee", "given": "Ann"}],
+           "issued": {"date-parts": [[2021]]}, "container-title": "Ocean Engineering"}
+    with library.editing() as data:
+        library.add_csl(data, dict(lee), key="lee2021")
+    path, out = str(tmp_path / "mc.docx"), str(tmp_path / "mc_fixed.docx")
+    make_mendeley_cite_doc(path)  # "Decommissioning is costly (Topham) and reviewed (Vetters; Topham)."
+    rep = doccheck.check(path, offline=True)
+    sentence = "Decommissioning is costly (Topham, 2017) and reviewed (Vetters, 2024; Topham, 2017)."
+    topham = library.add_records([r for r in rep["refs"] if r["csl"].get("title")])  # the keys the fix will use
+    key = next(it["key"] for it in topham.values() if it["csl"]["title"].startswith("Sustainable"))
+    vkey = next(it["key"] for it in topham.values() if it["csl"]["title"].startswith("Sailing"))
+    res = doccheck.fix(path, rep, out, "apa", replacements=[{"sentence": sentence, "old": vkey, "new": "lee2021"}])
+    assert res["replaced"] == 1
+    text = "\n".join(p.text for p in doccheck.core.body_paragraphs(docx.Document(out)))
+    assert "Lee" in text and "Export cable recovery costs" in text      # cited, and in the list
+    assert "Sailing through" not in text                                 # no longer cited anywhere: out of the list
+    assert "Topham" in text
+    # keep both: added next to the cited paper
+    res = doccheck.fix(path, rep, out, "apa", replacements=[{"sentence": sentence, "old": key, "new": "lee2021", "keep": True}])
+    assert res["replaced"] == 1
+    text = "\n".join(p.text for p in doccheck.core.body_paragraphs(docx.Document(out)))
+    assert "Lee" in text and "Topham" in text and "Sailing through" in text
+    # a sentence that isn't in the document changes nothing
+    assert doccheck.fix(path, rep, out, "apa", replacements=[{"sentence": "Not in the paper.", "old": key, "new": "lee2021"}])["replaced"] == 0
+
+
+def test_fix_typed_citations_with_a_better_source(tmp_path, monkeypatch):
+    import library
+    monkeypatch.setattr(library, "HOME", str(tmp_path / "lib"))
+    with library.editing() as data:
+        library.add_csl(data, {"type": "article-journal", "title": "Export cable recovery costs", "author": [{"family": "Lee", "given": "Ann"}],
+                               "issued": {"date-parts": [[2021]]}}, key="lee2021")
+    d = docx.Document()
+    d.add_paragraph("Cable removal dominates the cost [1]. Reviews disagree [2].")
+    d.add_heading("References", level=1)
+    d.add_paragraph("1. Topham, E. and McMillan, D. (2017) Sustainable decommissioning of an offshore wind farm. Renewable Energy, 102, pp. 470-480.")
+    d.add_paragraph("2. Vetters, J. (2024) Sailing through end-of-life challenges: A comprehensive review. Renewable and Sustainable Energy Reviews.")
+    path, out = str(tmp_path / "t.docx"), str(tmp_path / "t_fixed.docx")
+    d.save(path)
+    rep = doccheck.check(path, offline=True)
+    keys = {it["csl"]["title"][:8]: it["key"] for it in library.add_records([r for r in rep["refs"] if r["csl"].get("title")]).values()}
+    res = doccheck.fix(path, rep, out, "apa", replacements=[{"sentence": "Reviews disagree [2].", "old": keys["Sailing "], "new": "lee2021"}])
+    assert res["replaced"] == 1
+    text = "\n".join(p.text for p in doccheck.core.body_paragraphs(docx.Document(out)))
+    assert "Lee" in text and "Sailing through" not in text and "Topham" in text
+
+
+def test_fix_markers_with_a_better_source(tmp_path, monkeypatch):
+    import library
+    monkeypatch.setattr(library, "HOME", str(tmp_path / "lib"))
+    with library.editing() as data:
+        library.add_csl(data, dict(TOPHAM), key="topham2017")
+        library.add_csl(data, {"type": "article-journal", "title": "Export cable recovery costs", "author": [{"family": "Lee", "given": "Ann"}],
+                               "issued": {"date-parts": [[2021]]}}, key="lee2021")
+    d = docx.Document()
+    d.add_paragraph("Cables cost most [@topham2017]. Leaving them buried doubled the cost [@topham2017].")
+    path, out = str(tmp_path / "m.docx"), str(tmp_path / "m_fixed.docx")
+    d.save(path)
+    rep = doccheck.check(path, offline=True)
+    res = doccheck.fix(path, rep, out, "apa", replacements=[{"sentence": "Leaving them buried doubled the cost [@topham2017].",
+                                                             "old": "topham2017", "new": "lee2021"}])
+    assert res["replaced"] == 1
+    body = docx.Document(out).paragraphs[0].text
+    assert body.count("Topham") == 1 and "Lee" in body   # only that sentence's citation changed

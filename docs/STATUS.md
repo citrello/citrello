@@ -332,6 +332,18 @@ Decisions for Armin are in its section 3.
   Data: `activity_days` (day, account, via ai/web/desktop/word), `tool_calls` (per day/tool/outcome, no account),
   `devices.online_since` (migration 0006). Daily activity exists only from 6 Dec 2026. Privacy policy updated.
 
+## Claims checked one by one (7 Dec 2026)
+- Documents → "Check my claims" lists every claim as soon as the check ends; nothing goes to Claude until a click.
+  Each claim has "Check · N credits" (3 per cited paper): it adds the document's references, asks sign-in/plans if
+  needed, gets only the missing texts (free copies, then the extension), then asks Claude. "Check all" (3 at a time),
+  "Get all full texts" (slow, uses the user's access), filters (Not checked, Supports, Doubtful, No access).
+- Free full texts download in the background whenever the app is open (`/api/fulltext/find-free` with `{auto: 2}`,
+  `fulltext.auto_free_keys`); items get `free_tried` and are retried after 14 days. Paywalled papers are fetched
+  only for a check or on "Get all full texts" (Armin chose this safer option). `CITRELLO_NO_AUTO_FREE=1` turns it
+  off (tests); on localhost the web app skips it unless `localStorage.citrelloAutoFree`.
+- Library suggestions: "Use this instead" / "Add to this citation" (replaces the broken "Copy citation"); applied
+  in the fixed copy by `doccheck.apply_replacements` (Mendeley Cite, Zotero, typed, `[@Key]` markers), with Undo.
+
 ## Simpler reference panel and document check (6 Dec 2026)
 - Reference panel: "Copy in {style}" buttons (Reference, In-text citation) instead of the formatted box; the key and
   "Copy \\cite for LaTeX" at the bottom. Full text box: "Get full text" (extension, else free copies) and "Open paper",

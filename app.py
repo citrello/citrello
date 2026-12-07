@@ -1093,6 +1093,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, res)
             if path == "/api/fulltext/find-free":  # free copies for the references shown that have no full text
                 b = self.json_body()
+                if b.get("auto"):  # the automatic background search, a few papers at a time
+                    keys = [] if os.environ.get("CITRELLO_NO_AUTO_FREE") else fulltext.auto_free_keys(max(1, min(int(b["auto"]), 10)))
+                    return self.send(200, {"id": start_find_free(keys) if keys else None, "n": len(keys)})
                 data = library.load()
                 project = b.get("project") or ""
                 if b.get("keys"):  # just these (e.g. the papers a document cites)
@@ -1317,7 +1320,7 @@ class Handler(BaseHTTPRequestHandler):
             out = os.path.join(c["dir"], os.path.splitext(c["name"])[0] + "-citrello.docx")
             try:
                 c["fixed"] = doccheck.fix(c["path"], c["report"], out, b.get("style") or load_config().get("style"),
-                                          (b.get("project") or "").strip() or None)
+                                          (b.get("project") or "").strip() or None, b.get("replacements") or None)
                 c["fixed_path"] = out
             except ValueError as e:
                 return self.send(400, {"error": str(e)})

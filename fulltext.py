@@ -294,20 +294,31 @@ def _free_pdf(doi):
     return None
 
 
+AUTO_RETRY_DAYS = 14  # a paper with no free copy is looked for again after this many days
+
+
+def auto_free_keys(n):
+    """The next references the automatic background search should try: no text yet, a DOI, not tried recently."""
+    cutoff = time.strftime("%Y-%m-%d", time.localtime(time.time() - AUTO_RETRY_DAYS * 86400))
+    return [it["key"] for it in library.load()["items"] if not it.get("fulltext") and it["csl"].get("DOI")
+            and (it.get("free_tried") or "") < cutoff][:n]
+
+
 def find_free(keys=None, progress=None):
     """For references without full text (all, or the given keys) that have a DOI: look for a free copy (Europe PMC,
     then Unpaywall's open-access locations) and keep its text. Returns a summary; never stops over one paper."""
     data = library.load()
     items = [it for it in data["items"] if not it.get("fulltext") and it["csl"].get("DOI")
              and (not keys or it["key"] in keys)]
-    found, missing, n = [], [], len(items)
+    found, missing, tried, n = [], [], [], len(items)
     for i, it in enumerate(items):
         if progress:
             progress(i, n, it["key"])
         doi = it["csl"]["DOI"]
-        text, source = None, None
+        text, source, answered = None, None, False
         try:
             text, source = _epmc_text(doi), "open access (Europe PMC)"
+            answered = True  # the service replied (offline, nothing is marked as tried)
         except Exception:
             pass
         if not text:
@@ -325,7 +336,15 @@ def find_free(keys=None, progress=None):
             except (ValueError, KeyError):
                 pass
         missing.append(it["key"])
+        if answered:
+            tried.append(it["key"])
     if progress:
         progress(n, n, "")
+    if tried:  # remembered, so the automatic search doesn't ask again for a while
+        today = time.strftime("%Y-%m-%d")
+        with library.editing() as d:
+            for it in d["items"]:
+                if it["key"] in tried:
+                    it["free_tried"] = today
     no_doi = sum(1 for it in data["items"] if not it.get("fulltext") and not it["csl"].get("DOI"))
     return {"checked": n, "found": len(found), "found_keys": found, "missing": len(missing), "no_doi": no_doi}

@@ -632,7 +632,104 @@ def _unwrap_mendeley_cite(body, by_ident, lib_items):
                     first.append(r)
 
 
-def fix(path, report, out, style_id=None, project=None):
+def _squash(text):
+    return re.sub(r"\s+", " ", text or "").strip().lower()
+
+
+def _same_item(item, key, lib_items):
+    """Is this citation item the library reference `key`? By its key, or (typed citations) by DOI or title."""
+    if key in (item.get("citrello-key"), item.get("id")):
+        return True
+    ref, data = (lib_items.get(key) or {}).get("csl") or {}, item.get("itemData") or {}
+    if ref.get("DOI") and data.get("DOI"):
+        return core.norm_doi(ref["DOI"]) == core.norm_doi(data["DOI"])
+    return bool(ref.get("title")) and core.norm(ref["title"]) == core.norm(data.get("title", ""))
+
+
+def apply_replacements(path, replacements, lib_items):
+    """Change citations in a document with live citations (CSL_CITATION fields): each replacement
+    {"sentence", "old", "new", "keep"} finds the citation inside that sentence that cites `old` and puts `new` in its
+    place (or next to it with keep). Returns how many were applied."""
+    document = docx.Document(path)
+    body = document.element.body
+    fields = [f for f in citeformat.find_fields(body) if "CSL_CITATION" in f["instr"].upper()]
+    begins = {id(f["begin"]): f for f in fields}  # the fields list keeps these elements (and their ids) alive
+    placed, marks = [], []  # per paragraph: its text (squashed) and where each citation field / text piece starts
+    for p in body.iter(qn("w:p")):
+        text, at, ts = "", [], []
+        for r in p.iter(qn("w:r")):
+            if id(r) in begins:
+                at.append((begins[id(r)], len(_squash(text))))
+            for t in r.iter(qn("w:t")):
+                if "@" in (t.text or ""):
+                    ts.append((t, len(_squash(text))))
+                text += t.text or ""
+        if at:
+            placed.append((_squash(text), at))
+        if ts:
+            marks.append((_squash(text), ts))
+    done = 0
+    for rep in replacements:
+        new = lib_items.get(rep.get("new"))
+        if not new:
+            continue
+        sent = _squash(rep.get("sentence", ""))
+        probe = sent[:60]
+        old_marker = re.compile(r"@" + re.escape(rep.get("old") or "\0") + r"(?![\w:.#$%&+?<>~/-])")
+        hit_marker = False
+        for ptext, ts in marks:  # [@Key] markers (they become live citations later)
+            start = ptext.find(probe) if probe else -1
+            if start < 0:
+                continue
+            for t, off in ts:
+                for m in old_marker.finditer(t.text or ""):
+                    pos = off + len(_squash(t.text[:m.start()] + "x")) - 1  # where this marker is in the paragraph
+                    if start <= pos <= start + len(sent) + 2:
+                        new_text = ("@" + rep["old"] + "; @" if rep.get("keep") else "@") + new["key"]
+                        t.text = t.text[:m.start()] + new_text + t.text[m.end():]
+                        hit_marker = True
+                        break
+                if hit_marker:
+                    break
+            if hit_marker:
+                break
+        if hit_marker:
+            done += 1
+            continue
+        for ptext, at in placed:
+            start = ptext.find(probe) if probe else -1
+            if start < 0:
+                continue
+            end = start + len(sent) + 2
+            for f, off in at:
+                if not start <= off <= end:
+                    continue
+                payload = json.loads(f["instr"].split("CSL_CITATION", 1)[1].strip() or "{}")
+                items = payload.get("citationItems", [])
+                hit = next((i for i, it in enumerate(items) if _same_item(it, rep.get("old"), lib_items)), None)
+                if hit is None:
+                    continue
+                item = {"id": new["key"], "itemData": dict(new["csl"], id=new["key"]), "citrello-key": new["key"]}
+                if any(_same_item(it, new["key"], lib_items) for it in items):
+                    pass  # already cited there
+                elif rep.get("keep"):
+                    items.insert(hit + 1, item)
+                else:
+                    items[hit] = item
+                if not rep.get("keep") and any(_same_item(it, new["key"], lib_items) for i, it in enumerate(items) if i != hit):
+                    items.pop(hit)  # the new one was already there: just drop the old
+                payload["citationItems"] = items
+                _set_instr(f, "ADDIN CSL_CITATION " + json.dumps(payload, ensure_ascii=False))
+                done += 1
+                break
+            else:
+                continue
+            break
+    document.save(path)
+    return done
+
+
+def fix(path, report, out, style_id=None, project=None, replacements=None):
     """Write a corrected copy of the document: live citations, corrected details, duplicates merged, the
     reference list rebuilt in the chosen style. The references are added to the library (they're what the live
     citations point to). Returns a summary of the changes."""
@@ -679,6 +776,7 @@ def fix(path, report, out, style_id=None, project=None):
                 _set_instr(f, "ADDIN CSL_CITATION " + json.dumps(
                     {"citationItems": group, "properties": {"noteIndex": 0}}, ensure_ascii=False))
         document.save(work)
+    replaced = apply_replacements(work, replacements, {it["key"]: it for it in library.load()["items"]}) if replacements else 0
     res = citeformat.update_document(work, out, style_id, add_missing=False)
     try:
         import os
@@ -709,7 +807,7 @@ def fix(path, report, out, style_id=None, project=None):
     unfixable = [i["text"] for i in report["citation_issues"] if i["level"] == "problem"
                  and not re.search(r"listed more than once|Refresh the bibliography|skips", i["text"])]
     return {"style": res["style"]["title"], "citations": res["citations"], "entries": res["entries"],
-            "corrected": corrected, "merged": merged, "dropped_uncited": dropped, "still_problems": still,
+            "corrected": corrected, "merged": merged, "dropped_uncited": dropped, "still_problems": still, "replaced": replaced,
             "unfixable": unfixable + [m for m in res["report"] if "not found" in m.lower()]}
 
 

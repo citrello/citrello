@@ -63,7 +63,7 @@ def env():
              CITRELLO_BIB_EXPORTS=os.path.join(tmp, "exports.json"), CODEX_HOME=os.path.join(tmp, "codex"),
              CITRELLO_LEGACY_HOME=os.path.join(tmp, "none"), CITRELLO_BRIDGE="http://127.0.0.1:9",
              CITRELLO_APP_CONFIG=os.path.join(tmp, "app.json"), CITRELLO_INSTALL_FILE=os.path.join(tmp, "install.json"),
-             CITRELLO_ZOTERO_DIR=os.path.join(tmp, "Zotero"))
+             CITRELLO_ZOTERO_DIR=os.path.join(tmp, "Zotero"), CITRELLO_NO_AUTO_FREE="1")
     if ONLINE:  # the unit tests' conftest points lookups at a dead address; use the real services here
         e.pop("CITRELLO_CROSSREF", None)
         e.pop("CITRELLO_DOIORG", None)
@@ -387,19 +387,17 @@ def test_07b2_what_my_sources_say(page, env):
     d.save(path)
     tab(page, "documents")
     page.set_input_files("#chkFile", path)
-    page.click("#chkSources", timeout=60000)
-    # not signed in: no word matches, only an invitation to let Claude check (signing in opens a window)
-    expect(page.locator("#srcAi")).to_contain_text("Let Claude check your citations", timeout=30000)
-    expect(page.locator('[data-row="0.0"]')).to_contain_text("Not checked yet")
-    expect(page.locator('[data-row="0.0"] .src-cite')).to_have_text("[@topham2017]")  # the citation as in the paper
+    # the claims show by themselves, each with its own Check button; nothing is sent to Claude until it's clicked
+    expect(page.locator('[data-check="0"]')).to_contain_text("Check · 3 credits", timeout=60000)
     expect(page.locator("#chkSrc .src").nth(0).locator(".cite")).to_have_text("[@topham2017]")  # and in colour in the sentence
-    expect(page.locator('[data-row="1.0"]')).to_contain_text("No text yet")  # Vetters has no text
-    page.click("#srcAi [data-signin]")
+    expect(page.locator("#chkSrc .src").nth(1).locator(".src-papers .nt")).to_have_count(1)  # Vetters: no text yet (one compact line)
+    page.click('[data-check="0"]')  # not signed in: checking opens the sign-in window
     expect(page.locator("#signinDlg")).to_be_visible()
     page.click("#siClose")
-    expect(page.locator("#chkSrcChips")).to_contain_text("2 cited sentences")
-    # the paper without text can be fixed right here: its PDF, then the sentence fills in by itself
-    expect(page.locator("#srcGet")).to_contain_text("1 paper without text")
+    expect(page.locator("#chkSrcChips")).to_contain_text("2 claims")
+    expect(page.locator("#srcAll")).to_contain_text("Check all · 6 credits")
+    # the paper without text: its PDF, then the claim fills in by itself
+    expect(page.locator("#srcFetch")).to_have_text("Get all full texts")
     page.locator("#chkSrcPanel").scroll_into_view_if_needed()
     shot(page, "sources")
     from test_doccheck import make_pdf
@@ -408,8 +406,8 @@ def test_07b2_what_my_sources_say(page, env):
                    [f"Part {i}. Reviews compare the end-of-life options for offshore wind farms: repowering, life "
                     f"extension and full removal, each with different costs." for i in range(14)]])
     page.set_input_files("#srcPdfs", pdf)
-    expect(page.locator('[data-row="1.0"]')).to_contain_text("Not checked yet", timeout=30000)  # it has its text now
-    expect(page.locator("#srcGet")).to_have_count(0)  # nothing missing any more
+    expect(page.locator("#chkSrc .src").nth(1).locator(".src-papers .nt")).to_have_count(0, timeout=30000)  # it has its text now
+    expect(page.locator("#srcFetch")).to_have_count(0)  # nothing missing any more
     expect(page.locator("#srcFetchMsg")).to_contain_text("Text added for 1 paper")
     # a long paper isn't one wall of text: filters, and 20 sentences at a time
     d = docx.Document()
@@ -418,13 +416,11 @@ def test_07b2_what_my_sources_say(page, env):
     long_path = os.path.join(env["_TMP"], "long.docx")
     d.save(long_path)
     page.set_input_files("#chkFile", long_path)
-    page.click("#chkSources", timeout=60000)
-    expect(page.locator("#chkSrc .src")).to_have_count(20, timeout=30000)
+    expect(page.locator("#chkSrc .src")).to_have_count(20, timeout=60000)
     page.click("#srcMore")
     expect(page.locator("#chkSrc .src")).to_have_count(23)
-    page.click('[data-src-filter="no_text"]')
-    expect(page.locator("#chkSrc .src")).to_have_count(1)
-    expect(page.locator("#chkSrc")).to_contain_text("Something nobody has written about")
+    expect(page.locator('[data-src-filter="todo"]')).to_have_text("Not checked · 23")
+    expect(page.locator('[data-src-filter="supports"]')).to_have_count(0)  # no verdicts yet: no empty filters
 
 
 def test_07b3_a_document_without_references_offers_a_way_forward(page, env):
@@ -444,13 +440,15 @@ def test_07b4_sources_add_the_references_first(page):
     sentences; papers without text then offer ways to get it."""
     tab(page, "documents")
     page.evaluate("useSample()")
-    expect(page.locator("#chkSources")).to_have_text("Check my claims", timeout=60000)
+    expect(page.locator("#chkSrcChips")).to_contain_text("claims", timeout=60000)  # by themselves, no click
     expect(page.locator("#chkResult")).not_to_contain_text("Download the report")  # no CSV, no project box
     expect(page.locator("#chkProject")).to_have_count(0)
-    page.click("#chkSources")
-    expect(page.locator("#chkSrcChips")).to_contain_text("cited sentences", timeout=30000)
+    expect(page.locator("#chkResult")).not_to_contain_text("added to your library")  # nothing added just by looking
+    expect(page.locator("#srcFetch")).to_have_text("Get all full texts")
+    page.click('[data-check="0"]')  # checking a claim adds the document's references first (then asks to sign in)
+    expect(page.locator("#signinDlg")).to_be_visible(timeout=30000)
+    page.click("#siClose")
     expect(page.locator("#chkResult")).to_contain_text("added to your library")
-    expect(page.locator("#srcGet")).to_contain_text("without text")
     page.click('#chkResult [data-open-project]')  # "See them": the document's project in the library
     expect(page.locator("#libTitle")).to_have_text("Citrello sample paper")
     page.click('#projNav [data-proj-nav="*"]')  # back to all references for the next tests

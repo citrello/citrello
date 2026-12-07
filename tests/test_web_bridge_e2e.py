@@ -228,12 +228,11 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
                     headers: {'Content-Type': 'application/json', 'X-Key': key}, body: JSON.stringify({text})})).status""", [key, text]) == 200
             page.click('.side button.navb[data-tab="documents"]')
             page.set_input_files("#chkFile", str(doc))
-            page.click("#chkSources", timeout=120000)
             src = page.locator("#chkSrc .src")
-            # not signed in: no word matches, an invitation; signing in happens in a window, right here
-            expect(page.locator("#srcAi")).to_contain_text("Let Claude check your citations", timeout=30000)
-            expect(src.nth(0)).to_contain_text("Not checked yet")
-            page.click("#srcAi [data-signin]")
+            # the claims show by themselves; nothing goes to Claude until a claim's Check is clicked
+            expect(src).to_have_count(4, timeout=120000)
+            expect(src.nth(0).locator("[data-check]")).to_have_text("Check · 3 credits")
+            src.nth(0).locator("[data-check]").click()  # not signed in: signing in happens in a window, right here
             expect(page.locator("#signinDlg")).to_be_visible()
             page.fill("#siEmail", email)
             page.click("#siSend")
@@ -241,14 +240,20 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
             page.click("#siVerify")
             expect(page.locator("#signinDlg")).to_be_hidden(timeout=30000)
-            # straight on to Claude (no second question): 9 credits cover 3 citations, the 4th is blurred
+            # straight on to Claude for that one claim (no second question)
             expect(src.nth(0)).to_contain_text("Supports this", timeout=60000)
-            expect(src.nth(1)).to_contain_text("Seems to contradict this")
-            expect(src.nth(3).locator(".src-locked")).to_be_visible()
-            expect(page.locator("#srcAi")).to_contain_text("1 more citation to check: not enough credits left")
+            expect(src.nth(0)).to_contain_text("✓ Checked")
+            expect(src.nth(1).locator("[data-check]")).to_be_visible()  # the others wait for their own click
+            src.nth(1).locator("[data-check]").click()
+            expect(src.nth(1)).to_contain_text("Seems to contradict this", timeout=60000)
+            src.nth(2).locator("[data-check]").click()
+            expect(src.nth(2)).to_contain_text("✓ Checked", timeout=60000)
             expect(page.locator("#srcAi")).to_contain_text("0 credits left")
+            src.nth(3).locator("[data-check]").click()  # 9 credits covered 3 claims: the 4th opens the plans
+            expect(page.locator("#proDlg")).to_be_visible(timeout=30000)
+            page.click("#proClose")
             expect(src.nth(0).locator(".src-cite")).to_have_text("[@topham2017]")  # the citation as in the paper
-            assert not any("thirty turbines" in json.dumps(r["body"]) for r in anthropic_mock.SEEN)  # the blurred one was never sent
+            assert not any("thirty turbines" in json.dumps(r["body"]) for r in anthropic_mock.SEEN)  # the 4th was never sent
             # More details: the paper, Claude's reason and the exact words, highlighted
             src.nth(1).locator("[data-src-more]").click()
             expect(src.nth(1).locator("mark")).to_contain_text("halved that cost")
@@ -261,21 +266,29 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             page.check("#planEvery input[value=year]")
             expect(page.locator("#planList .plan-card", has_text="Researcher")).to_contain_text("£150")
             page.click("#proLater")
-            src.nth(3).locator(".src-locked").click()
-            expect(page.locator("#proDlg")).to_be_visible()
-            page.click("#proClose")
             # more credits (given by the admin here; a plan in real life): a better source from the library
             assert B.call("POST", "/admin/credits", {"email": email, "credits": 100}, headers=admin)[0] == 200
             src.nth(1).locator('[data-src-find="library"]').click()
             expect(src.nth(1).locator(".src-found")).to_contain_text("Found in your library", timeout=60000)
-            expect(src.nth(1).locator('.src-found button[data-copy="[@lee2021]"]')).to_be_visible()
             assert src.nth(1).locator('[data-src-find="web"]').count() == 0          # no web search (switched off)
             expect(src.nth(1).locator(".src-found")).to_contain_text("From the")      # where the verdict comes from
-            # checking again: the blurred citation is checked now, the others come from this browser
+            # use it instead: it goes into the fixed copy (and can be undone)
+            src.nth(1).locator('.src-found [data-use="lee2021"]:not([data-keep])').click()
+            expect(src.nth(1).locator(".src-rep")).to_contain_text("Replaced by")
+            expect(page.locator("#chkFixPanel")).to_contain_text("1 better source from your claims")
+            page.locator("#chkSrcPanel").screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-claims.png"))
+            page.click("#chkFix")
+            expect(page.locator("#chkFixPanel")).to_contain_text("1 better source.", timeout=60000)
+            with page.expect_download() as dl:
+                page.click("#chkFixed")
+            assert dl.value.suggested_filename == "claims-citrello.docx"
+            fixed = "\n".join(p.text for p in docx.Document(dl.value.path()).paragraphs)
+            assert "Lee" in fixed and "Export cable recovery costs" in fixed  # the better source, cited and listed
+            # Check all: only the claim not checked yet goes to Claude
             n = len(anthropic_mock.SEEN)
-            page.click("#chkSources")
-            expect(src.nth(3).locator(".src-locked")).to_have_count(0, timeout=60000)
-            expect(src.nth(3).locator(".tag")).to_contain_text("Supports this")
+            page.click("#srcAll")
+            expect(src.nth(3).locator(".tag")).to_contain_text("Supports this", timeout=60000)
+            expect(page.locator("#srcAll")).to_have_count(0)  # everything checked
             expect(page.locator("#srcAi")).to_contain_text("89 credits left")
             assert len(anthropic_mock.SEEN) == n + 1
             # the account at the bottom of the sidebar: name from the email, credits left; its menu opens the plans

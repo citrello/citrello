@@ -610,24 +610,22 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         d.save(str(doc))
         tab(page, "documents")
         page.set_input_files("#chkFile", str(doc))
-        page.click("#chkSources", timeout=120000)
-        expect(page.locator('[data-row="0.0"]')).to_contain_text("Not checked yet", timeout=60000)
-        expect(page.locator('[data-row="1.0"]')).to_contain_text("No text yet")
-        expect(page.locator("#srcFetch")).to_have_text("Get the free ones")  # no extension yet
+        expect(page.locator('[data-check="0"]')).to_contain_text("Check · 3 credits", timeout=120000)  # by themselves
+        expect(page.locator("#chkSrc .src").nth(1).locator(".src-papers .nt")).to_have_count(1)
+        expect(page.locator("#srcFetch")).to_have_text("Get all full texts")
         shot(page, "sources")
         # with the extension: it's asked for exactly the papers without text, and their sentences fill in
         page.evaluate("""() => { window.sent = null;
             window.addEventListener('message', (e) => { if (e.data && e.data.citrelloExt === 'fetch') window.sent = e.data.papers; });
             window.postMessage({citrelloExt: 'hello', version: 'test'}, location.origin); }""")
-        expect(page.locator("#srcFetch")).to_have_text("Get full texts")
         page.click("#srcFetch")
         page.wait_for_function("window.sent !== null")
         assert [(x["key"], x["doi"]) for x in page.evaluate("window.sent")] == [("vetters2024", "10.1016/j.rser.2024.114486")]
         text = "Sailing through end-of-life challenges.\n\n" + " ".join(
             f"Part {i}. Reviews compare the end-of-life options for offshore wind: repowering, life extension and full removal." for i in range(20))
         page.evaluate("(text) => window.postMessage({citrelloExt: 'fulltext', key: 'vetters2024', text, id: 1}, location.origin)", text)
-        expect(page.locator('[data-row="1.0"]')).to_contain_text("Not checked yet", timeout=60000)  # its text arrived
-        expect(page.locator("#srcGet")).to_have_count(0)
+        expect(page.locator("#chkSrc .src").nth(1).locator(".src-papers .nt")).to_have_count(0, timeout=60000)  # its text arrived
+        expect(page.locator("#srcFetch")).to_have_count(0)
         assert not errors, errors
         b.close()
 
