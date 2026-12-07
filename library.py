@@ -81,10 +81,26 @@ def _lock(timeout=10):
             os.remove(path)
 
 
+def _retry(fn, tries=40):
+    """On Windows a file being replaced can't be opened for a moment (and can't be replaced while it's being read):
+    wait a little instead of failing."""
+    for i in range(tries):
+        try:
+            return fn()
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.05)
+
+
+def _read():
+    with open(library_path(), encoding="utf-8") as f:
+        return json.load(f)
+
+
 def load():
     try:
-        with open(library_path(), encoding="utf-8") as f:
-            data = json.load(f)
+        data = _retry(_read)
     except FileNotFoundError:
         data = {}
     data.setdefault("version", 1)
@@ -98,7 +114,7 @@ def _save(data):
     tmp = library_path() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, library_path())
+    _retry(lambda: os.replace(tmp, library_path()))
     try:  # keep automatic .bib exports (LaTeX) up to date
         import latex
         latex.run_exports(data)
