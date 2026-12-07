@@ -628,7 +628,7 @@ def test_pdf_link_named_like_the_page(tmp_path):
 
 
 def test_extension_fetches_a_claims_papers_without_a_click(tmp_path):
-    # checking one claim: the extension's page opens behind Citrello, starts by itself, says which papers had no
+    # Library → select → Get full texts (and checking one claim, the same path): the extension's page opens behind Citrello, starts by itself, says which papers had no
     # access (so Citrello stops waiting at once) and closes when done
     from playwright.sync_api import expect, sync_playwright
     sys.path.insert(0, os.path.dirname(__file__))
@@ -663,18 +663,17 @@ def test_extension_fetches_a_claims_papers_without_a_click(tmp_path):
             page.set_input_files("#importFile", str(bib))
             expect(page.locator("#libRows .ref")).to_have_count(2, timeout=60000)
             page.click("#gNext")
-            said = page.evaluate("""async () => {
-                await loadPapers();
-                const said = [], papers = papersLib.items.map((i) => ({key: i.key, url: i.url, title: i.title}));
-                const t0 = Date.now();
-                await getTexts(papers, (m) => said.push(m));
-                await loadPapers();
-                return {said, secs: (Date.now() - t0) / 1000,
-                        texts: papersLib.items.filter((i) => i.fulltext).map((i) => i.key)};
-            }""")
-            assert said["texts"] == ["topham2017"], said
-            assert "Click Start in the Citrello tab that just opened" not in said["said"]  # nothing to click
-            assert said["secs"] < 100, said  # the paper without access didn't keep it waiting for minutes
+            # the Library's "Get full texts" for the selected references (the same path as checking a claim)
+            import time
+            page.check("#selAll")
+            expect(page.locator("#selFt")).to_have_text("Get full texts")
+            t0 = time.time()
+            page.click("#selFt")
+            expect(page.locator("#selFtMsg")).to_contain_text("1 of 2 full texts saved.", timeout=150000)
+            assert time.time() - t0 < 100  # the paper without access didn't keep it waiting for minutes
+            expect(page.locator("#selFtMsg")).to_contain_text("No access to the others")  # nothing to click on the way
+            expect(page.locator('#libRows .ref[data-sel="topham2017"] .ftmark')).to_be_visible()
+            expect(page.locator("#selFt")).to_have_text("Get full text")  # only the one without text is left
             page.wait_for_timeout(2500)
             assert [p for p in ctx.pages if "fetch.html" in p.url] == []  # the extension's page closed itself
             assert not errors, errors

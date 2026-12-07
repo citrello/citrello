@@ -552,6 +552,8 @@
       </div>
       <div class="selbar hidden" id="selBar" role="region" aria-label="Selected references">
         <b id="selCount"></b>
+        <button id="selFt" class="primary hidden" title="Free copies first, then the papers you can open (with the Citrello browser button)">Get full text</button>
+        <span id="selFtMsg" class="small muted"></span>
         <input type="text" id="selProject" list="projectList" placeholder="Project name" aria-label="Project name">
         <button id="selAdd" title="Keep their other projects too">Add to project</button>
         <button id="selMove" title="Take them out of their other projects">Move to project</button>
@@ -1816,9 +1818,12 @@ $("libChips").onclick = (ev) => {
   loadLibrary();
 };
 function renderSelection() {
-  const n = picked.size, cur = $("projectFilter").value, inProject = !["*", "-"].includes(cur);
+  const n = picked.size, cur = $("projectFilter").value, inProject = !!cur && !["*", "-"].includes(cur);
   show("selBar", n > 0);
   $("selCount").textContent = `${n} selected`;
+  const lacking = [...picked].filter((k) => !((lib && lib.items.find((i) => i.key === k)) || {}).fulltext).length;
+  if (!n && !selFtBusy) $("selFtMsg").textContent = "";
+  if (!selFtBusy) { show("selFt", lacking > 0); $("selFt").textContent = lacking > 1 && lacking < n ? `Get ${lacking} full texts` : lacking > 1 ? "Get full texts" : "Get full text"; }
   $("selRemove").textContent = `Remove from ${cur}`;
   show("selRemove", inProject);
   $("selAll").checked = n > 0 && n === shown.length;
@@ -1846,10 +1851,28 @@ async function bulk(body, done) {
   } catch (e) { toast(e.message); }
 }
 const selTarget = () => { const p = $("selProject").value.trim(); if (!p) { $("selProject").focus(); toast("Type or choose a project name"); } return p; };
+// The selected references' full texts: free copies first (no tabs), then, with the browser button, the papers you can open
+var selFtBusy = false;  // var: renderSelection can run before this line
+$("selFt").onclick = async () => {
+  const want = lib.items.filter((i) => picked.has(i.key) && !i.fulltext);
+  if (!want.length || selFtBusy) return;
+  selFtBusy = true; $("selFt").disabled = true;
+  const say = (m) => { $("selFtMsg").textContent = m; };
+  try {
+    await getTexts(want.map((i) => ({key: i.key, doi: i.doi, url: i.url, title: i.title, type: i.type})), say);
+    await loadPapers();
+    const has = (k) => !!(papersLib.items.find((i) => i.key === k) || {}).fulltext;
+    const got = want.filter((i) => has(i.key)).length, left = want.length - got;
+    say(`${got} of ${want.length} full text${want.length === 1 ? "" : "s"} saved.` + (!left ? ""
+      : extVersion ? " No access to the others: drop their PDFs in Full texts."
+      : " For the others, add the Citrello browser button (Full texts) or drop their PDFs."));
+  } catch (e) { say(e.message); }
+  finally { selFtBusy = false; $("selFt").disabled = false; await loadLibrary(); }
+};
 $("selAdd").onclick = () => { const p = selTarget(); if (p) bulk({add: [p]}, (n) => `Added ${picked.size} to ${p}`); };
 $("selMove").onclick = () => {
   const p = selTarget(); if (!p) return;
-  const cur = $("projectFilter").value, inProject = !["*", "-"].includes(cur);
+  const cur = $("projectFilter").value, inProject = !!cur && !["*", "-"].includes(cur);
   // inside a project: move from that project; elsewhere: this becomes their only project
   bulk(inProject ? {add: [p], remove: [cur]} : {replace: [p]}, () => `Moved ${picked.size} to ${p}`);
 };

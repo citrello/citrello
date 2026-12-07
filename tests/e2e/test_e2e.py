@@ -63,7 +63,8 @@ def env():
              CITRELLO_BIB_EXPORTS=os.path.join(tmp, "exports.json"), CODEX_HOME=os.path.join(tmp, "codex"),
              CITRELLO_LEGACY_HOME=os.path.join(tmp, "none"), CITRELLO_BRIDGE="http://127.0.0.1:9",
              CITRELLO_APP_CONFIG=os.path.join(tmp, "app.json"), CITRELLO_INSTALL_FILE=os.path.join(tmp, "install.json"),
-             CITRELLO_ZOTERO_DIR=os.path.join(tmp, "Zotero"), CITRELLO_NO_AUTO_FREE="1")
+             CITRELLO_ZOTERO_DIR=os.path.join(tmp, "Zotero"), CITRELLO_NO_AUTO_FREE="1",
+             CITRELLO_EPMC="http://127.0.0.1:9/", CITRELLO_UNPAYWALL="http://127.0.0.1:9/")  # no free copies found here
     if ONLINE:  # the unit tests' conftest points lookups at a dead address; use the real services here
         e.pop("CITRELLO_CROSSREF", None)
         e.pop("CITRELLO_DOIORG", None)
@@ -292,6 +293,11 @@ def test_04b_filters_and_selecting_many(page):
     # select all, then clear
     page.check("#selAll")
     expect(page.locator("#selCount")).to_have_text("3 selected")
+    # the selected ones' full texts: free copies first; without the browser button, it says how to get the others
+    expect(page.locator("#selFt")).to_have_text("Get full texts")
+    page.click("#selFt")
+    expect(page.locator("#selFtMsg")).to_contain_text("0 of 3 full texts saved.", timeout=60000)
+    expect(page.locator("#selFtMsg")).to_contain_text("add the Citrello browser button")
     page.click("#selClear")
     expect(page.locator("#selBar")).to_be_hidden()
 
