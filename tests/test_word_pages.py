@@ -25,3 +25,10 @@ def test_each_word_has_steps_and_help():
         assert "greyed out" in html and "How do I remove it?" in html and 'href="/word/"' in html
     win = read("windows.html")
     assert re.search(r"WEF\\Developer -Name Citrello -Value \$f", win)  # the line that works when add-ins are off
+
+
+def test_panel_loads_office_js_from_microsofts_current_address():
+    """Microsoft's store requires the Microsoft-hosted Office.js at its current address (certification, Dec 2026)."""
+    html = read("taskpane.html")
+    assert '<script src="https://officeapis.public.onecdn.static.microsoft/1/office.js"></script>' in html
+    assert "appsforoffice.microsoft.com" not in html

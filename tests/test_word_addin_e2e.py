@@ -110,7 +110,7 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         page = b.new_page(viewport={"width": 360, "height": 900})
-        page.route("https://appsforoffice.microsoft.com/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
         page.on("pageerror", lambda e: errors.append(str(e)))
         controls = lambda: page.evaluate("__doc.controls()")  # noqa: E731
         page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
@@ -154,7 +154,7 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         page = b.new_page(viewport={"width": 360, "height": 900})
-        page.route("https://appsforoffice.microsoft.com/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", lambda d: d.accept("Nature"))
         doc = lambda js: page.evaluate(js)  # noqa: E731
@@ -259,7 +259,7 @@ def test_word_addin_checks_a_claim_and_finds_another(tmp_path):
         with sync_playwright() as pw:
             b = pw.chromium.launch()
             page = b.new_page(viewport={"width": 360, "height": 1000})
-            page.route("https://appsforoffice.microsoft.com/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+            page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
             page.on("pageerror", lambda e: errors.append(str(e)))
             doc = lambda js: page.evaluate(js)  # noqa: E731
             page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
@@ -396,7 +396,7 @@ def test_word_addin_gets_paywalled_papers_through_the_web_app(tmp_path):
             b = pw.chromium.launch()
             ctx = b.new_context(viewport={"width": 360, "height": 1000})
             word = ctx.new_page()
-            word.route("https://appsforoffice.microsoft.com/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+            word.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
             word.on("pageerror", lambda e: errors.append("word: " + str(e)))
             word.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
             word.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
@@ -488,7 +488,7 @@ def test_word_fetch_uses_the_citrello_tab_already_open(tmp_path):
 
             word = ctx.new_page()
             word.set_viewport_size({"width": 360, "height": 1000})
-            word.route("https://appsforoffice.microsoft.com/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+            word.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
             word.on("pageerror", lambda e: errors.append("word: " + str(e)))
             word.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
             word.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
@@ -560,7 +560,7 @@ def test_word_addin_fixes_its_own_citations_and_comments_the_rest(tmp_path):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         page = b.new_page(viewport={"width": 360, "height": 1000})
-        page.route("https://appsforoffice.microsoft.com/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
         page.on("pageerror", lambda e: errors.append(str(e)))
         controls = lambda: page.evaluate("__doc.controls()")  # noqa: E731
         page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
@@ -607,7 +607,7 @@ def test_word_addin_try_it_without_an_account(tmp_path):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         page = b.new_page(viewport={"width": 360, "height": 1000})
-        page.route("https://appsforoffice.microsoft.com/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
