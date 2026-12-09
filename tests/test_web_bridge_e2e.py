@@ -171,12 +171,13 @@ def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
         page.click("#ftGet")
         # the paywalled one may gain a free copy over time (Unpaywall found one for lecun2015 in Dec 2026): 2 or 3 of 3
         expect(page.locator("#papersMsg")).to_contain_text(re.compile(r"Free full text found for [23] of 3"), timeout=240000)
-        if "2 of 3" in page.locator("#papersMsg").inner_text():
+        paywalled = "2 of 3" in page.locator("#papersMsg").inner_text()
+        if paywalled:
             expect(page.locator("#papersMsg")).to_contain_text("1 need your access")
         page.click('.side button.navb[data-tab="library"]')
         expect(page.locator('#libRows .ref[data-sel="vetters2024"] .ftmark')).to_be_visible()
         expect(page.locator('#libRows .ref[data-sel="plos2007"] .ftmark')).to_be_visible()
-        expect(page.locator('#libRows .ref[data-sel="lecun2015"] .ftmark')).to_have_count(0)
+        expect(page.locator('#libRows .ref[data-sel="lecun2015"] .ftmark')).to_have_count(0 if paywalled else 1)
         assert not errors, errors
         b.close()
 
