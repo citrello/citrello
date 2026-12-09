@@ -40,7 +40,12 @@ BIB = b"""@article{Topham2017,
 
 def test_status_says_web_and_hides_desktop_parts(web):
     st, out, _ = call(web, "GET", "/api/status")
-    assert st == 200 and out["web"] is True and out["usage_stats"] is False
+    assert st == 200 and out["web"] is True
+    # the anonymous feature counts: on unless switched off (Settings → Account), as on the desktop
+    assert out["usage_stats"] is True
+    call(web, "POST", "/api/config", {"usage_stats": "off"})
+    assert call(web, "GET", "/api/status")[1]["usage_stats"] is False
+    call(web, "POST", "/api/config", {"usage_stats": "on"})
     assert call(web, "GET", "/api/update")[1]["available"] is False
     for path in ("/api/claude/connect", "/api/word/install", "/api/library/import-zotero-local", "/api/quit",
                  "/api/bibexports/add", "/api/update/install"):

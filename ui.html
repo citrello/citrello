@@ -646,7 +646,7 @@
           <div class="sr-ctl"><label class="switch"><input type="checkbox" id="acctNewsIn" aria-label="Feature news"><i></i></label></div></div>
         <details class="set-more"><summary>Signed-in computers and browsers</summary><div id="acctDevices" class="small"></div></details>
       </div>
-      <div class="set-row desktop-only"><div class="sr-text"><b>Anonymous usage count</b><span>App version and system, once a day.</span></div>
+      <div class="set-row"><div class="sr-text"><b>Anonymous usage count</b><span>Which features are used, and the app version, once a day. Never your references, documents or anything you type.</span></div>
         <div class="sr-ctl"><label class="switch"><input type="checkbox" id="usageStats" aria-label="Anonymous usage count"><i></i></label></div></div>
       <div id="acctMsg"></div>
     </div>
@@ -900,6 +900,8 @@ async function api(path, opts = {}) {
   return data;
 }
 const post = (path, body) => api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+// anonymous feature counts (usage.py): only the feature's name, counted on this computer; off with the usage switch
+const track = (name) => { post("/api/usage/feature", {name}).catch(() => {}); };
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
 function notice(el, kind, html) { $(el).innerHTML = `<div class="notice ${kind}">${html}</div>`; }
 
@@ -2287,7 +2289,7 @@ async function verifyFirst() {
   return fixed ? `${fixed} DOI${fixed === 1 ? " was" : "s were"} corrected first. ` : "";
 }
 async function fetchWithExtension() {
-  $("ftGet").disabled = true;
+  $("ftGet").disabled = true; track("extension_fetch");
   try {
     const first = await verifyFirst();
     const papers = papersLib.items.filter((i) => !i.fulltext && (i.doi || i.url)).map((i) => ({key: i.key, doi: i.doi, url: i.url, title: i.title, type: i.type}));
@@ -2766,6 +2768,7 @@ async function checkClaim(i) {
       await runSources(false, true);  // the new texts' passages
     }
     srcBusy[i] = "Claude is reading…"; renderCheck();
+    track("claim_check");
     await aiJudge([i]);
   } catch (e) {
     delete srcBusy[i]; renderCheck();
@@ -3080,7 +3083,7 @@ $("wWebStart").onclick = closeWelcome;
 document.addEventListener("click", async (e) => {  // the empty library: import, or six sample papers to try things with
   if (e.target.closest("[data-empty-import]")) return $("openImport").click();
   if (e.target.id !== "trySamples") return;
-  e.target.disabled = true;
+  e.target.disabled = true; track("sample_library");
   try {
     const r = await fetch(IS_WEB ? "/word/samples.json" : "https://citrello.app/word/samples.json");
     await api("/api/library/import", {method: "POST", body: await r.arrayBuffer(),
@@ -3094,7 +3097,7 @@ document.addEventListener("click", async (e) => {  // the empty library: import,
     toast("Six sample papers are in the project “Sample papers”: delete it when you're done");
   } catch (err) { toast("The sample papers couldn't be loaded: " + err.message); e.target.disabled = false; }
 });
-$("wFinish").onclick = closeWelcome;
+$("wFinish").onclick = () => { track("welcome_finish"); closeWelcome(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("welcome").classList.contains("hidden")) closeWelcome(); });
 
 $("usageStats").onchange = async () => {
@@ -3254,12 +3257,14 @@ function tourEls() {
   return {spot, tip};
 }
 function startTour(key, at = 0) {
+  if (!at) track("tour_start");
   tour = {key, i: -1, seen: new Set(), showAll: false};
   for (let n = 0; n < at; n++) tour.seen.add(n);
   show("tourResume", false);
   tourGo(at);
 }
 function endTour(finished) {
+  if (finished) track("tour_finish");
   clearInterval(tourTimer); tourTimer = null;
   if (tour && tour.el && tour.onClick) tour.el.removeEventListener("click", tour.onClick, true);
   const k = tour && tour.key; tour = null; tourSave();
@@ -3439,7 +3444,7 @@ const wordFetchKeys = (params.get("word_fetch") || (() => { try { return session
 if (params.get("login_error")) { $("loginErr").textContent = "Mendeley login failed: " + params.get("login_error"); show("loginErr"); }
 if (params.get("connected") || params.get("login_error")) document.querySelector('.side button.navb[data-tab="settings"]').click();
 if (params.toString()) history.replaceState(null, "", location.pathname);
-loadStatus().then(maybeWelcome); loadStyles(); refreshAcct(); renderExtCard();
+loadStatus().then(maybeWelcome); loadStyles(); refreshAcct(); renderExtCard(); track("app_open");
 loadLibrary().then(() => {  // a new library starts on Home: what Citrello can do, with a guide for each
   if (!lib.items.length && !tabChosen) goTab("home");
 });

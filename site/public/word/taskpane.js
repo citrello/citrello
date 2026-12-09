@@ -64,6 +64,8 @@
   }
   const get = (path) => api("GET", path);
   const post = (path, body) => api("POST", path, body ?? {});
+  // anonymous feature counts (usage.py, in the panel's own worker): only the feature's name; off in Citrello's Settings
+  const track = (name) => { post("/api/usage/feature", { name }).catch(() => {}); };
 
   // ---------- signing in, and the library from the cloud copy ----------
   let session = null;
@@ -227,6 +229,7 @@
     say("");
     const items = await itemsFor(keys);
     if (!items.length) return say("That reference isn't in your library any more.");
+    track("word_cite");
     try {
       await Word.run(async (ctx) => {
         const sel = ctx.document.getSelection();
@@ -339,6 +342,7 @@
   $("refresh").onclick = () => refresh(true);
 
   $("bib").onclick = async () => {
+    track("word_bibliography");
     try {
       await Word.run(async (ctx) => {
         const { bibs } = await readCitations(ctx);
@@ -885,6 +889,7 @@
     if (!current || claimBusy) return;
     if (!session || !session.signed_in) return needAccount("Checking a claim with Claude");
     claimBusy = true;
+    track("word_claim_check");
     const cit = current, items = cit.payload.citationItems;
     const need = items.length * ((quota && quota.costs && quota.costs.claim) || 3);
     if (quota && quota.credits < need) {
@@ -1040,6 +1045,9 @@
     startEngine();
     try { await ready; } catch { return; }
     show("loading", false);
+    track("word_open");
+    get("/api/status").then((st) => { $("usageStats").checked = !!st.usage_stats; }).catch(() => {});
+    $("usageStats").onchange = () => post("/api/config", { usage_stats: $("usageStats").checked ? "on" : "off" }).catch(() => {});
     Office.context.document.addHandlerAsync(Office.EventType.DocumentSelectionChanged, onSelection);
     session = await get("/api/ai/session");
     if (session.signed_in) await openMain();

@@ -57,7 +57,7 @@ async function setup() {
   py.runPython(`
 import os, sys
 os.environ["HOME"] = "${DATA}"
-os.environ["CITRELLO_NO_USAGE"] = "1"
+os.environ["CITRELLO_WHERE"] = "${WORD ? "word" : "web"}"  # for the anonymous feature counts (usage.py)
 os.environ["CITRELLO_BRIDGE"] = ${JSON.stringify(BRIDGE)}
 if ${JSON.stringify(MENDELEY_API)}:
     os.environ["CITRELLO_API"] = ${JSON.stringify(MENDELEY_API)}   # app.py points Mendeley calls there (tests)

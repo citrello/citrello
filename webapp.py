@@ -263,6 +263,7 @@ class WebHandler(app.Handler):
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        self.count_request("GET", path)
         if path == "/api/status":
             cfg = app.load_config()
             return self.send(200, {"version": app.VERSION, "web": True, "configured": False, "connected": False,
@@ -270,7 +271,7 @@ class WebHandler(app.Handler):
                                    "style": cfg.get("style", app.citeformat.DEFAULT_STYLE),
                                    "zotero_user": cfg.get("zotero_user", ""),
                                    "has_zotero_key": bool(cfg.get("zotero_key")),
-                                   "welcome_done": cfg.get("welcome_done") == "1", "usage_stats": False,
+                                   "welcome_done": cfg.get("welcome_done") == "1", "usage_stats": app.usage_enabled(),
                                    "signed_in": bool(bridge_client.load_account())})
         if path == "/api/update":
             return self.send(200, {"available": False, "current": app.VERSION, "web": True})
@@ -309,6 +310,7 @@ class WebHandler(app.Handler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        self.count_request("POST", path)
         if path == "/api/web/flush":  # another tab takes over: everything is saved (the worker saves after each request)
             return self.send(200, {"ok": True})
         if path == "/api/web/import-mendeley":

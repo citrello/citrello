@@ -13,6 +13,7 @@ import { noteActive, placeOf, countUsage } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
 import { isReviewer, reviewerCode } from "./reviewer.js";
 import * as pages from "./pages.js";
+import { noteFeatures } from "./features.js";
 import * as ai from "./ai.js";
 import * as billing from "./billing.js";
 import * as credits from "./credits.js";
@@ -891,6 +892,8 @@ async function adminActivity(env, t) {
       came_back: await one("SELECT COUNT(*) AS n FROM users WHERE created_at < ? AND last_seen > created_at + 86400", t - 86400),
     },
     tools_30d: await all(`SELECT tool, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY tool, outcome`, d30),
+    features_30d: await all(`SELECT feature, place, SUM(n) AS n, SUM(people) AS people FROM feature_counts WHERE day >= ? GROUP BY feature, place`, d30).catch(() => []),
+    features_7d: await all(`SELECT feature, SUM(n) AS n, SUM(people) AS people FROM feature_counts WHERE day >= ? GROUP BY feature`, d7).catch(() => []),
     tool_errors_30d: await all(`SELECT tool, kind, SUM(n) AS n FROM tool_errors WHERE day >= ? GROUP BY tool, kind ORDER BY n DESC`, d30).catch(() => []),
     tool_calls_by_day: await all(`SELECT day, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY day, outcome ORDER BY day`, d90),
     capacity: await adminCapacity(env, t),
@@ -993,6 +996,7 @@ async function route(request, env, ctx) {
   if (path === "/revoke" && m === "POST") return revoke(request, env);
 
   if (path === "/api/ping" && m === "POST") return usagePing(request, env);
+  if (path === "/api/usage/features" && m === "POST") { await noteFeatures(env, await readBody(request)); return json({ ok: true }); }
   if (path === "/api/latest" && m === "GET") return latestRelease(request, env, ctx);
   if (path === "/api/oa-pdf" && m === "GET") return oaPdf(request, env);
   if (path === "/api/auth/start" && m === "POST") return apiAuthStart(request, env);

@@ -1,3 +1,4 @@
+import { FEATURE_GROUPS } from "./features.js";
 // Small HTML pages served by the bridge: home, sign-in for connectors, privacy, unsubscribe.
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -267,6 +268,15 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     const month = full(30) ? now.active_30d : s.active_users_30d;
     const stick = month ? Math.round(100 * now.active_today / month) + "%" : "–";
 
+    // what people use: anonymous feature counts (src/features.js), per place and in the last 7 days
+    const FEATURE_GROUPS = ${JSON.stringify(FEATURE_GROUPS)};
+    const feat = {}, feat7 = {};
+    for (const r of (s.features_30d || [])) { const f = (feat[r.feature] = feat[r.feature] || { n: 0, people: 0 }); f.n += r.n; f.people += r.people; f[r.place] = r.n; }
+    for (const r of (s.features_7d || [])) feat7[r.feature] = r.n;
+    const featRows = FEATURE_GROUPS.map(([group, names]) => '<tr><th colspan="7" style="text-align:left">' + esc(group) + '</th></tr>' +
+      Object.entries(names).map(([k, words]) => { const f = feat[k] || {}; return '<tr><td>' + esc(words) + '</td><td class="n">' + fmt(f.n || 0) +
+        '</td><td class="n">' + fmt(f.people || 0) + '</td><td class="n">' + fmt(f.desktop || 0) + '</td><td class="n">' + fmt(f.web || 0) +
+        '</td><td class="n">' + fmt(f.word || 0) + '</td><td class="n">' + fmt(feat7[k] || 0) + '</td></tr>'; }).join("")).join("");
     // failed requests: the reason in plain words (src/activity.js errorKind)
     const ERROR_WORDS = { needs_citrello_open: "Citrello wasn't open", web_connector_file: "A file the web connector may not use",
       needs_desktop: "Needs the desktop app", needs_the_app: "Must be done in the app", file_not_found: "File not found",
@@ -320,6 +330,10 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
       '<h2>Why requests failed (last 30 days)</h2><div class="tablewrap"><table><tr><th>Tool</th><th>Reason</th><th class="n">Times</th></tr>' +
         ((s.tool_errors_30d || []).length ? s.tool_errors_30d.map((r) => '<tr><td>' + esc(r.tool) + '</td><td>' + esc(ERROR_WORDS[r.kind] || r.kind) + '</td><td class="n">' + fmt(r.n) + '</td></tr>').join("")
           : '<tr><td colspan="3" class="muted">No failed requests recorded yet (reasons are recorded from 9 December 2026)</td></tr>') + '</table></div>' +
+      '<h2>What people use (last 30 days)</h2><p class="muted">Anonymous counts from the app, the web app and the Word panel ' +
+        '(from 9 December 2026; each app sends yesterday’s counts the next time it opens). <b>App-days</b>: each computer or browser counts once per day it used the feature.</p>' +
+        '<div class="tablewrap"><table><tr><th>Feature</th><th class="n">Times</th><th class="n">App-days</th><th class="n">Desktop</th><th class="n">Web</th><th class="n">Word</th><th class="n">Last 7 days</th></tr>' +
+        featRows + '</table></div>' +
       '<h2>Do they keep using it? (weekly sign-up groups)</h2><div class="tablewrap"><table><tr><th>Signed up in the week of</th><th class="n">People</th>' +
         '<th class="n">Week 1</th><th class="n">Week 2</th><th class="n">Week 3</th><th class="n">Week 4</th></tr>' +
         (coh.length ? coh.map((r) => '<tr><td>' + nice(r.starts) + '</td><td class="n">' + fmt(r.size) + '</td>' +

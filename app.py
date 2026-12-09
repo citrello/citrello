@@ -824,9 +824,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": str(e)})
         return self.send(200, account_status())
 
+    def count_request(self, method, path):
+        if not getattr(self, "_counted", False):
+            self._counted = True
+            count_use(usage.feature_for(method, path))
+
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         path, qs = url.path, urllib.parse.parse_qs(url.query)
+        self.count_request("GET", path)
         if path == "/":
             with open(resource("ui.html"), "rb") as f:
                 return self.send(200, f.read(), "text/html; charset=utf-8")
@@ -1282,6 +1288,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.same_origin():
             return self.send(403, {"error": "forbidden"})
         path = urllib.parse.urlparse(self.path).path
+        self.count_request("POST", path)
+        if path == "/api/usage/feature":  # something done in the page itself (a tour, a claim check, Cite in Word)
+            name = str(self.json_body().get("name", ""))
+            count_use(name if name in usage.FEATURES else None)
+            return self.send(200, {"ok": True})
         if path == "/api/config":
             b = self.json_body()
             save_user_config(**{k: (b.get(k) or "").strip() for k in
@@ -1421,6 +1432,21 @@ class Handler(BaseHTTPRequestHandler):
 
 def usage_enabled():
     return load_config().get("usage_stats") != "off" and not os.environ.get("CITRELLO_NO_USAGE")
+
+
+def count_use(name):
+    """One use of a feature, for the anonymous feature counts (usage.py); off with the usage switch."""
+    try:
+        if not name or not usage_enabled():
+            return
+        where = os.environ.get("CITRELLO_WHERE", "desktop")
+        run = lambda: usage.note(name, bridge_client.BRIDGE, where)  # noqa: E731
+        if sys.platform == "emscripten":  # the web app (no threads; the send happens once a day)
+            run()
+        else:
+            threading.Thread(target=run, name="citrello-count", daemon=True).start()
+    except Exception:
+        pass
 
 
 def account_status():

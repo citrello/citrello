@@ -43,7 +43,7 @@ Python 3.12, standard library plus python-docx, citeproc-py, pypdf, pybtex (and 
 | `clip.html` | Pop-up of the browser bookmarklet ("Add to Citrello"). |
 | `word_addin.py` | Windows Word tab (VBA template `Citrello.dotm`, ribbon, dialogs built through PowerShell). `_check_vba` guards VBA syntax. |
 | `bridge_client.py` | Sign-in (email code) and the app's WebSocket to the bridge (for ChatGPT / claude.ai web connectors). |
-| `usage.py` | Anonymous once-a-day count (random install ID, version, OS); off in Settings or `CITRELLO_NO_USAGE`. |
+| `usage.py` | Anonymous once-a-day count (random install ID, version, OS) and anonymous feature counts (`FEATURES`; requests mapped in `REQUESTS`, page actions via `track()` → `/api/usage/feature`; sent daily without the install ID to `/api/usage/features`, names in `bridge/src/features.js`); off in Settings or `CITRELLO_NO_USAGE`. |
 | `updater.py` | In-app updates: checks `mcp.citrello.app/api/latest` (GitHub fallback), downloads only from citrello GitHub releases, verifies SHA-256, swaps files (Windows renames running .exe) or the .app (Mac), restarts. |
 | `codex_config.py` | Adds Citrello to Codex's `config.toml`. |
 | `make_mcpb.py` | Builds the Claude Desktop extension (.mcpb). Not shipped: the app builds it from the connector into `~/Citrello` when needed. |
