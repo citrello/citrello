@@ -370,6 +370,11 @@ def test_extension_waits_for_pages_knows_platforms_and_runs_in_parallel(tmp_path
             ctx = pw.chromium.launch_persistent_context(str(tmp_path / "profile"), channel="chromium", headless=HEADLESS,
                                                         viewport={"width": 1280, "height": 800},
                                                         args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
+            # these references are pretend pages: Crossref finds nothing for them (otherwise the import's online
+            # check could "correct" one to a real publisher's address)
+            ctx.route("https://api.crossref.org/**", lambda route: route.fulfill(
+                status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"},
+                body=json.dumps({"status": "ok", "message": {"items": [], "total-results": 0}})))
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -384,6 +389,7 @@ def test_extension_waits_for_pages_knows_platforms_and_runs_in_parallel(tmp_path
             page.set_input_files("#importFile", str(lib))
             expect(page.locator("#libRows .ref")).to_have_count(8, timeout=60000)
             page.click("#gNext")
+            expect(page.locator("#verifyMsg")).to_contain_text("checked:", timeout=120000)  # the import's own check
             page.click('.side button.navb[data-tab="papers"]')
             page.uncheck("#ftVerify")  # these references point at pretend pages on purpose: no online check
             with ctx.expect_page() as fetch_page:
