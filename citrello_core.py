@@ -354,7 +354,8 @@ def http_json(url, headers=None, data=None, method=None, timeout=30):
     headers.setdefault("User-Agent", "citrello/1.0 (reference converter)")
     headers.setdefault("Accept", "application/json")
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    for attempt in (1, 2):
+    tries = 4  # Crossref now often answers "too many requests"; a few patient retries get through
+    for attempt in range(1, tries + 1):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 body = r.read()
@@ -365,22 +366,24 @@ def http_json(url, headers=None, data=None, method=None, timeout=30):
                     raise urllib.error.HTTPError(url, status, f"HTTP {status}", r.headers, io.BytesIO(body))
                 return json.loads(body) if body else None, r.headers
         except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt == 1:  # "too many requests": wait as asked (a little), then once more
+            if e.code == 429 and attempt < tries:  # "too many requests": wait as asked (a little), then again
                 try:
-                    wait = min(float(e.headers.get("Retry-After") or 2), 10)
+                    wait = min(float(e.headers.get("Retry-After") or 2 * attempt), 10)
                 except (TypeError, ValueError, AttributeError):
                     wait = 2
                 time.sleep(wait)
                 continue
             raise  # the server answered (404...): not a connection problem
         except Exception as e:
-            # a dropped connection or a timeout, or in the web app a browser "NetworkError": try once more, then
-            # report it as "no connection" (callers tell that apart from "not found")
+            # a dropped connection or a timeout, or in the web app a browser "NetworkError": try again, then report
+            # it as "no connection" (callers tell that apart from "not found"). In the browser, Crossref's "too many
+            # requests" answer lacks the header browsers need, so it shows up here as a NetworkError: retry those
+            # a few times, waiting longer each time; other failures get one more try.
             browser = "NetworkError" in str(e) or e.__class__.__name__ == "JsException"
             refused = isinstance(e, urllib.error.URLError) and isinstance(getattr(e, "reason", None), ConnectionRefusedError)
-            if attempt == 1 and (browser or isinstance(e, TimeoutError) or
+            if (attempt < tries if browser else attempt == 1) and (browser or isinstance(e, TimeoutError) or
                                  (isinstance(e, (urllib.error.URLError, OSError)) and not refused)):
-                time.sleep(1.5)
+                time.sleep(1.5 * attempt)
                 continue
             if browser:
                 raise urllib.error.URLError(str(e)) from e

@@ -312,12 +312,13 @@ def test_adding_an_existing_reference_to_a_project_lists_the_project():
 
 
 def test_http_json_tries_once_more_after_a_dropped_connection(monkeypatch):
-    """A dropped connection (in the web app: a browser NetworkError) is tried once more, then reported as "no
-    connection"; a refused connection (offline, or no server) and server answers aren't retried."""
+    """A dropped connection is tried once more, then reported as "no connection"; in the web app a browser
+    NetworkError (which is also how Crossref's "too many requests" shows up there) is tried up to four times, waiting
+    longer each time. A refused connection (offline, or no server) and server answers aren't retried."""
     import urllib.error
     import citrello_core as core
-    calls = []
-    monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    calls, waits = [], []
+    monkeypatch.setattr(core.time, "sleep", lambda s: waits.append(s))
 
     class Resp:
         headers = {}
@@ -338,6 +339,24 @@ def test_http_json_tries_once_more_after_a_dropped_connection(monkeypatch):
         raise Exception("NetworkError: Failed to load")
     calls.clear()
     monkeypatch.setattr(core.urllib.request, "urlopen", always)
+    with pytest.raises(urllib.error.URLError):
+        core.http_json("https://example.org/x")
+    assert len(calls) == 4 and waits[-3:] == [1.5, 3.0, 4.5]
+
+    def three_refusals_then_an_answer(req, timeout=30):
+        calls.append(1)
+        if len(calls) < 4:
+            raise Exception("NetworkError: Failed to load")
+        return Resp()
+    calls.clear()
+    monkeypatch.setattr(core.urllib.request, "urlopen", three_refusals_then_an_answer)
+    assert core.http_json("https://api.crossref.org/works/x")[0] == {"ok": 1} and len(calls) == 4
+
+    def dropped(req, timeout=30):
+        calls.append(1)
+        raise urllib.error.URLError(OSError("connection reset"))
+    calls.clear()
+    monkeypatch.setattr(core.urllib.request, "urlopen", dropped)
     with pytest.raises(urllib.error.URLError):
         core.http_json("https://example.org/x")
     assert len(calls) == 2
