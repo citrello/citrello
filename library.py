@@ -679,7 +679,7 @@ def parse_any(text, filename=""):
         if isinstance(data, dict):
             data = data.get("items", [data])
         return [it.get("csl", it) for it in data]  # also accepts a Citrello library file
-    if name.endswith(".bib") or t.startswith("@"):
+    if name.endswith(".bib") or t.startswith("@") or re.search(r"^\s*@\w+\s*\{", t, re.M):
         return parse_bibtex(text)
     if re.search(r"^TY  -", t, re.M):
         return parse_ris(text)

@@ -515,21 +515,24 @@
   {
    "name": "import_references",
    "title": "Import a reference file",
-   "description": "Import a RIS, BibTeX or CSL-JSON file (exported from Zotero, Mendeley, EndNote...) into the library, skipping duplicates.",
+   "description": "Import a RIS, BibTeX, CSL-JSON or EndNote XML file (exported from Zotero, Mendeley, EndNote...) into the library, skipping duplicates. For a file the user attached in this chat, pass its full text as `content` (an attached file is not on the user's computer, so its path won't work). Use `file_path` only for a file on the user's computer.",
    "inputSchema": {
     "type": "object",
     "properties": {
+     "content": {
+      "type": "string",
+      "description": "The file's full text (RIS, BibTeX, CSL-JSON or EndNote XML)"
+     },
      "file_path": {
-      "type": "string"
+      "type": "string",
+      "description": "Path of a file on the user's computer"
      },
      "project": {
       "type": "string",
       "description": "Project name, e.g. the paper's title (optional)"
      }
     },
-    "required": [
-     "file_path"
-    ]
+    "required": []
    },
    "annotations": {
     "title": "Import a reference file",

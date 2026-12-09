@@ -391,11 +391,28 @@ def t_verify(keys=None, project=None, include_verified=False):
     return res
 
 
-def t_import(file_path, project=None):
-    path = _check_remote_path(os.path.abspath(os.path.expanduser(file_path)),
-                              [".ris", ".bib", ".bibtex", ".json", ".txt", ".nbib", ".enw"])
-    text = open(path, encoding="utf-8-sig", errors="replace").read()
-    added, skipped = library.import_items(library.parse_any(text, path), project, "import")
+IMPORT_MAX = 20_000_000  # characters of file text passed in the request
+
+
+def t_import(file_path=None, project=None, content=None):
+    """Import a reference file: its text (`content`, e.g. a file the user attached in the chat, which lives on the
+    AI's side, not on the user's computer) or a file on the user's computer (`file_path`)."""
+    if content and content.strip():
+        if len(content) > IMPORT_MAX:
+            raise ValueError("That file is too large to pass in the chat. Ask the user to import it in the Citrello "
+                             "app (Library → Import).")
+        text, name = content, ""
+    elif file_path:
+        path = _check_remote_path(os.path.abspath(os.path.expanduser(file_path)),
+                                  [".ris", ".bib", ".bibtex", ".json", ".txt", ".nbib", ".enw", ".xml"])
+        if not os.path.isfile(path):
+            raise ValueError(f"File not found on the user's computer: {file_path}. A file attached in this chat "
+                             "isn't on their computer: read it and pass its text as `content` instead.")
+        text, name = open(path, encoding="utf-8-sig", errors="replace").read(), path
+    else:
+        raise ValueError("Pass the file's text as `content` (for a file attached in the chat), or `file_path` for "
+                         "a file on the user's computer.")
+    added, skipped = library.import_items(library.parse_any(text, name), project, "import")
     return {"added": added, "skipped_duplicates_or_invalid": skipped}
 
 
@@ -477,9 +494,14 @@ TOOLS = {
                           "check / problem (retracted, wrong DOI...). Takes about a second per reference.",
                           S({"keys": {"type": "array", "items": STR}, "project": PROJECT,
                              "include_verified": {"type": "boolean"}})),
-    "import_references": (t_import, "Import a RIS, BibTeX or CSL-JSON file (exported from Zotero, Mendeley, "
-                          "EndNote...) into the library, skipping duplicates.",
-                          S({"file_path": STR, "project": PROJECT}, ["file_path"])),
+    "import_references": (t_import, "Import a RIS, BibTeX, CSL-JSON or EndNote XML file (exported from Zotero, "
+                          "Mendeley, EndNote...) into the library, skipping duplicates. For a file the user attached "
+                          "in this chat, pass its full text as `content` (an attached file is not on the user's "
+                          "computer, so its path won't work). Use `file_path` only for a file on the user's computer.",
+                          S({"content": {"type": "string", "description": "The file's full text (RIS, BibTeX, "
+                                                                          "CSL-JSON or EndNote XML)"},
+                             "file_path": {"type": "string", "description": "Path of a file on the user's computer"},
+                             "project": PROJECT})),
 }
 
 

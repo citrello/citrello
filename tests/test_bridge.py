@@ -129,3 +129,24 @@ def test_usage_ping_once_a_day(tmp_path, monkeypatch):
     monkeypatch.setenv("CITRELLO_NO_USAGE", "1")
     assert not usage.ping_once(url, force=True)      # switched off
     srv.shutdown()
+
+
+def test_import_takes_the_text_of_a_file_attached_in_the_chat():
+    """A file attached in ChatGPT or Claude lives on the AI's side (e.g. /mnt/data/refs.bib), not on the user's
+    computer: the AI passes its text as `content`. A path that isn't there says so and points to `content`."""
+    bib = "% exported from Zotero\n\n@article{watson1953,\n  title = {Molecular structure of nucleic acids},\n" \
+          "  author = {Watson, J. D. and Crick, F. H. C.},\n  journal = {Nature},\n  year = {1953}\n}\n"
+    ris = "TY  - JOUR\nTI  - A second paper from RIS\nAU  - Doe, Jane\nPY  - 2020\nER  - \n"
+    with mcp_server.remote_call():
+        r = _call("import_references", content=bib, project="Chat import")
+        assert not r["isError"], r
+        assert json.loads(r["content"][0]["text"])["added"] == 1
+        r = _call("import_references", content=ris)
+        assert json.loads(r["content"][0]["text"])["added"] == 1
+        r = _call("import_references", file_path="/mnt/data/refs.bib")
+        assert r["isError"] and "content" in r["content"][0]["text"] and "not found" in r["content"][0]["text"]
+        r = _call("import_references")
+        assert r["isError"] and "content" in r["content"][0]["text"]
+    titles = [it["csl"].get("title") for it in library.load()["items"]]
+    assert "Molecular structure of nucleic acids" in titles and "A second paper from RIS" in titles
+    assert any("Chat import" in it.get("projects", []) for it in library.load()["items"])
