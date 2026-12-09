@@ -891,6 +891,7 @@ async function adminActivity(env, t) {
       came_back: await one("SELECT COUNT(*) AS n FROM users WHERE created_at < ? AND last_seen > created_at + 86400", t - 86400),
     },
     tools_30d: await all(`SELECT tool, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY tool, outcome`, d30),
+    tool_errors_30d: await all(`SELECT tool, kind, SUM(n) AS n FROM tool_errors WHERE day >= ? GROUP BY tool, kind ORDER BY n DESC`, d30).catch(() => []),
     tool_calls_by_day: await all(`SELECT day, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY day, outcome ORDER BY day`, d90),
     capacity: await adminCapacity(env, t),
     // weekly sign-up groups: how many were active again 1, 2, 3... weeks after signing up

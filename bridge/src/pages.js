@@ -267,6 +267,11 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     const month = full(30) ? now.active_30d : s.active_users_30d;
     const stick = month ? Math.round(100 * now.active_today / month) + "%" : "–";
 
+    // failed requests: the reason in plain words (src/activity.js errorKind)
+    const ERROR_WORDS = { needs_citrello_open: "Citrello wasn't open", web_connector_file: "A file the web connector may not use",
+      needs_desktop: "Needs the desktop app", needs_the_app: "Must be done in the app", file_not_found: "File not found",
+      file_unreadable: "File couldn't be read", not_in_library: "Reference or project not in the library", library_busy: "Library busy",
+      online_lookup_failed: "Online lookup failed", bad_input: "The AI sent incomplete or wrong details", protocol: "Connector error", other: "Other" };
     // tools: one row per tool
     const tools = {};
     for (const r of s.tools_30d || []) { const t = tools[r.tool] = tools[r.tool] || { tool: r.tool, total: 0 }; t[r.outcome] = r.n; t.total += r.n; }
@@ -312,6 +317,9 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
           return '<tr><td>' + esc(t.tool) + '</td><td class="n">' + fmt(t.total) + '</td><td class="n">' + fmt(t.ok || 0) + '</td><td class="n">' + fmt(t.cloud || 0) +
             '</td><td class="n">' + fmt((t.closed || 0) + (t.closed_desktop || 0)) + (t.closed_desktop ? ' <span class="muted">(' + t.closed_desktop + ' desktop)</span>' : '') + '</td><td class="n">' + fmt((t.error || 0) + (t.cloud_error || 0)) + '</td><td class="n">' + pct(okN, t.total) + '</td></tr>'; }).join("")
           : '<tr><td colspan="7" class="muted">No requests recorded yet</td></tr>') + '</table></div>' +
+      '<h2>Why requests failed (last 30 days)</h2><div class="tablewrap"><table><tr><th>Tool</th><th>Reason</th><th class="n">Times</th></tr>' +
+        ((s.tool_errors_30d || []).length ? s.tool_errors_30d.map((r) => '<tr><td>' + esc(r.tool) + '</td><td>' + esc(ERROR_WORDS[r.kind] || r.kind) + '</td><td class="n">' + fmt(r.n) + '</td></tr>').join("")
+          : '<tr><td colspan="3" class="muted">No failed requests recorded yet (reasons are recorded from 9 December 2026)</td></tr>') + '</table></div>' +
       '<h2>Do they keep using it? (weekly sign-up groups)</h2><div class="tablewrap"><table><tr><th>Signed up in the week of</th><th class="n">People</th>' +
         '<th class="n">Week 1</th><th class="n">Week 2</th><th class="n">Week 3</th><th class="n">Week 4</th></tr>' +
         (coh.length ? coh.map((r) => '<tr><td>' + nice(r.starts) + '</td><td class="n">' + fmt(r.size) + '</td>' +

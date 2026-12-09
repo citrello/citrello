@@ -7,7 +7,7 @@ import { DurableObject } from "cloudflare:workers";
 // the connector's tools and instructions, for accounts whose app hasn't connected yet (packaging/build_bridge_tools.py)
 import BUILT_IN from "./tools.json";
 import { offlineCall } from "./offline.js";
-import { noteToolCall, noteOnline, placeOf } from "./activity.js";
+import { noteToolCall, noteToolError, errorText, noteOnline, placeOf } from "./activity.js";
 
 // the lemon-slice icon, for the connector lists of Claude and ChatGPT (MCP serverInfo.icons)
 const ICONS = [{ src: "https://mcp.citrello.app/icon.png", mimeType: "image/png", sizes: ["192x192"] },
@@ -179,7 +179,11 @@ export class Relay extends DurableObject {
     const reply = await this.forward(msg);
     const tool = method === "tools/call" ? (params && params.name) : null;
     if (reply) {
-      if (tool) await noteToolCall(this.env, tool, reply.error || (reply.result && reply.result.isError) ? "error" : "ok");
+      if (tool) {
+        const failed = !!(reply.error || (reply.result && reply.result.isError));
+        await noteToolCall(this.env, tool, failed ? "error" : "ok");
+        if (failed) await noteToolError(this.env, tool, errorText(reply));
+      }
       return reply;
     }
     if (method === "tools/list") return ok({ tools: (hello.tools && hello.tools.length ? hello.tools : BUILT_IN.tools) });
@@ -190,6 +194,7 @@ export class Relay extends DurableObject {
       const answer = await offlineCall(this.env, userId, email, params, { lock: (fn) => this.lock(fn), hasDesktop: desktop });
       if (answer) {
         await noteToolCall(this.env, tool, answer.isError ? "cloud_error" : "cloud");
+        if (answer.isError) await noteToolError(this.env, tool, errorText(answer));
         return ok(answer);
       }
     }
