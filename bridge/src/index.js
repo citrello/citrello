@@ -633,15 +633,33 @@ async function latestRelease(request, env, ctx) {
   const key = new Request("https://cache.citrello.internal/latest-release");
   const hit = await cache.match(key);
   if (hit) return new Response(hit.body, hit);
-  const r = await fetch("https://api.github.com/repos/citrello/citrello/releases/latest", {
-    headers: { "User-Agent": "citrello-bridge", Accept: "application/vnd.github+json" } });
-  if (!r.ok) return json({ error: "unavailable" }, 502);
-  const rel = await r.json();
-  const body = {
-    tag_name: rel.tag_name, html_url: rel.html_url, published_at: rel.published_at,
-    assets: (rel.assets || []).map((a) => ({ name: a.name, size: a.size, digest: a.digest || "",
-                                             browser_download_url: a.browser_download_url })),
-  };
+  // GitHub allows few unauthenticated requests per address, and Cloudflare's addresses are shared: sign in with
+  // GITHUB_TOKEN when it's set, and when GitHub still says no, answer with the last good copy (kept in D1)
+  const headers = { "User-Agent": "citrello-bridge", Accept: "application/vnd.github+json" };
+  if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  let body = null;
+  try {
+    const r = await fetch("https://api.github.com/repos/citrello/citrello/releases/latest", { headers });
+    if (r.ok) {
+      const rel = await r.json();
+      body = {
+        tag_name: rel.tag_name, html_url: rel.html_url, published_at: rel.published_at,
+        assets: (rel.assets || []).map((a) => ({ name: a.name, size: a.size, digest: a.digest || "",
+                                                 browser_download_url: a.browser_download_url })),
+      };
+      await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('latest_release', ?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?1, at = ?2")
+        .bind(JSON.stringify(body), now()).run().catch(() => {});
+    } else {
+      console.error("GitHub latest release", r.status);
+    }
+  } catch (e) {
+    console.error("GitHub latest release", e && e.message);
+  }
+  if (!body) {
+    const row = await env.DB.prepare("SELECT v FROM kv WHERE k = 'latest_release'").first().catch(() => null);
+    if (!row) return json({ error: "unavailable" }, 502);
+    body = JSON.parse(row.v);
+  }
   const res = json(body, 200, { "Cache-Control": "public, max-age=600" });
   if (ctx) ctx.waitUntil(cache.put(key, res.clone()));
   return res;

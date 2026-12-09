@@ -7,6 +7,8 @@ name: Deploy bridge (mcp.citrello.app)
 #   BRIDGE_ADMIN_TOKEN                             protects /admin (user numbers, feature emails, giving credits)
 #   BRIDGE_READ_TOKEN (optional)                   a read-only key for the dashboard's numbers (for Claude sessions)
 #   STRIPE_SECRET_KEY (optional)                   plans and payments (a restricted key; test key in the sandbox)
+#   RELEASES_TOKEN (optional)                      a GitHub token (fine-grained, public repositories read-only) so /api/latest
+#                                                  isn't refused by GitHub's limit for unsigned requests from shared addresses
 #   REVIEWER_CODE (optional)                       fixed sign-in code, exactly 8 digits (the code boxes take 8), for reviewer@citrello.app, the
 #                                                  account Claude's, ChatGPT's and Microsoft's reviewers test with
 on:
@@ -85,6 +87,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
       REVIEWER_CODE: ${{ secrets.REVIEWER_CODE }}
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
     steps:
       - name: Skip when Cloudflare isn't set up yet
         id: ready
@@ -115,6 +118,17 @@ jobs:
       - name: Update the database tables
         if: steps.ready.outputs.go == 'true'
         run: npx wrangler d1 migrations apply citrello --remote
+      - name: Save the latest release for /api/latest (served when GitHub refuses the Worker)
+        if: steps.ready.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/${{ github.repository }}/releases/latest --jq '{tag_name, html_url, published_at, assets: [.assets[] | {name, size, digest: (.digest // ""), browser_download_url}]}' > latest.json; then
+            python3 -c "import json,time; v=json.dumps(json.load(open('latest.json'))).replace(\"'\",\"''\"); open('latest.sql','w').write(\"INSERT INTO kv (k, v, at) VALUES ('latest_release', '%s', %d) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at;\" % (v, time.time()))"
+            npx wrangler d1 execute citrello --remote --file latest.sql
+          else
+            echo "::warning::Couldn't read the latest release from GitHub."
+          fi
       - name: Find or create the cloud copy's storage (R2 bucket in the EU)
         if: steps.ready.outputs.go == 'true'
         run: |
@@ -138,6 +152,7 @@ jobs:
           [ -n "$ANTHROPIC_API_KEY" ] && printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY
           [ -n "$STRIPE_SECRET_KEY" ] && printf '%s' "$STRIPE_SECRET_KEY" | npx wrangler secret put STRIPE_SECRET_KEY
           [ -n "$REVIEWER_CODE" ] && printf '%s' "$REVIEWER_CODE" | npx wrangler secret put REVIEWER_CODE
+          [ -n "$RELEASES_TOKEN" ] && printf '%s' "$RELEASES_TOKEN" | npx wrangler secret put GITHUB_TOKEN
           true
       - name: Plans in Stripe (creates the four prices, the webhook and the customer portal if missing)
         if: steps.ready.outputs.go == 'true' && env.STRIPE_SECRET_KEY != ''
