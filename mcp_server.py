@@ -48,6 +48,11 @@ How to cite:
 - Check add_reference's reliability result and tell the user about problems (retracted paper, wrong DOI, ...).
 - Use a project name (e.g. the paper's title) to keep references of one paper together.
 
+Seeing the library:
+- The first time in a chat that you add references to the library, tell the user once, in one short sentence, that
+  they can see, check and organise their library in Citrello: citrello.app/app in the browser, or the Citrello
+  desktop app if they use it (that's also where they check a whole document and cite in Word). Don't repeat it.
+
 Full texts:
 - Citrello keeps the text of papers the user added (search_references shows full_text: true). To check whether a
   cited paper supports a sentence, call read_paper with the sentence as the query and quote the passage you rely on.
