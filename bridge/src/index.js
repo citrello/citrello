@@ -648,7 +648,10 @@ async function latestRelease(request, env, ctx) {
         assets: (rel.assets || []).map((a) => ({ name: a.name, size: a.size, digest: a.digest || "",
                                                  browser_download_url: a.browser_download_url })),
       };
-      await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('latest_release', ?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?1, at = ?2")
+      // a release whose download files aren't attached yet (the build takes about 20 minutes after publishing)
+      // can't be installed: keep offering the last complete one, and look again soon
+      if (!body.assets.length) body = null;
+      else await env.DB.prepare("INSERT INTO kv (k, v, at) VALUES ('latest_release', ?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?1, at = ?2")
         .bind(JSON.stringify(body), now()).run().catch(() => {});
     } else {
       console.error("GitHub latest release", r.status);
@@ -656,12 +659,14 @@ async function latestRelease(request, env, ctx) {
   } catch (e) {
     console.error("GitHub latest release", e && e.message);
   }
+  let fresh = !!body;
   if (!body) {
     const row = await env.DB.prepare("SELECT v FROM kv WHERE k = 'latest_release'").first().catch(() => null);
     if (!row) return json({ error: "unavailable" }, 502);
     body = JSON.parse(row.v);
   }
-  const res = json(body, 200, { "Cache-Control": "public, max-age=600" });
+  // the last good copy is kept for a minute only, so a new release (or GitHub answering again) shows soon
+  const res = json(body, 200, { "Cache-Control": `public, max-age=${fresh ? 600 : 60}` });
   if (ctx) ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
