@@ -293,6 +293,24 @@ def test_cloud_copy_bundle_and_restore(web):
 
 
 
+def test_deleting_every_reference_is_not_a_new_browser(web):
+    """Deleting every reference in a browser that already saves a cloud copy is the person's choice: the page must
+    save the empty library, not bring the cloud copy back (it used to, six seconds later). A browser that never
+    saved one (a new or private window) still gets its library back."""
+    import webapp
+    with library.editing() as data:
+        data.update(items=[], projects=[])
+    webapp._save_web_state(cloud_at=None)
+    assert call(web, "GET", "/api/web/state")[1]["emptied_here"] is False  # new browser: restore
+    call(web, "POST", "/api/library/import", BIB, {"X-Filename": "refs.bib"})
+    _, _, hdrs = call(web, "GET", "/api/web/cloud-bundle")
+    call(web, "POST", "/api/web/cloud-saved", {"stamp": hdrs["X-Stamp"]})
+    assert call(web, "GET", "/api/web/state")[1]["emptied_here"] is False  # it has references
+    call(web, "POST", "/api/library/delete", {"keys": [it["key"] for it in library.load()["items"]]})
+    st = call(web, "GET", "/api/web/state")[1]
+    assert st["items"] == 0 and st["emptied_here"] is True and st["stamp"] != st["cloud_stamp"]  # save it
+
+
 def test_cloud_copy_from_the_connector_is_merged(web):
     """Claude added references to the cloud copy while no tab was open (bridge/src/offline.js): this browser keeps its
     own changes and gains Claude's, and the projects Claude put them in; a reference it already has isn't doubled."""

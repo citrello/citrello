@@ -386,7 +386,7 @@
         if (d.added && typeof toast === "function") toast(d.added === 1 ? "1 reference added from your AI chats"
                                                                          : `${d.added} references added from your AI chats`);
         await cloudSave(sess, st);
-      } else if (info.exists && st.items === 0) await cloudRestore(sess, info); // a new browser: it comes back
+      } else if (info.exists && st.items === 0 && !st.emptied_here) await cloudRestore(sess, info); // a new browser: it comes back
       else if (changedThere && !changedHere) await cloudRestore(sess, info);  // another browser saved newer work
       else if (changedThere && changedHere) {                                  // both changed: the person chooses
         const when = new Date(info.saved_at * 1000).toLocaleString();

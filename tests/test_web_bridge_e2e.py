@@ -395,8 +395,21 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
         bb.click('.side button.navb[data-tab="library"]')
         expect(bb.locator("#libRows .ref")).to_have_count(2, timeout=60000)
         expect(bb.locator("#libChips")).to_contain_text("1 with full text")
-        # Settings: turn it off (and delete it from the server)
+        # deleting every reference is a choice: it doesn't come back (it did, a few seconds later), and the
+        # cloud copy follows, so browser A empties too
         bb.on("dialog", lambda d: d.accept())
+        bb.check("#selAll")
+        bb.click("#selDelete")
+        expect(bb.locator("#libEmpty")).to_be_visible()
+        bb.wait_for_timeout(12000)  # the save comes 6 s after a change
+        expect(bb.locator("#libEmpty")).to_be_visible()
+        bb.click("#acctBtn"); bb.click("#acctSettings")
+        expect(bb.locator("#webCloudInfo")).to_contain_text("0 references", timeout=30000)
+        a.goto(url)  # (a reload loses the test bridge)
+        a.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        a.click('.side button.navb[data-tab="library"]')
+        expect(a.locator("#libEmpty")).to_be_visible(timeout=60000)
+        # Settings: turn it off (and delete it from the server)
         bb.click("#acctBtn"); bb.click("#acctSettings")
         bb.click("#webCloudOff")
         expect(bb.locator("#webCloudInfo")).to_contain_text("The cloud copy is off", timeout=30000)

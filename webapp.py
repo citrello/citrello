@@ -296,7 +296,10 @@ class WebHandler(app.Handler):
         if path == "/api/web/state":
             data = library.load()
             st = _web_state()
-            return self.send(200, {"items": len(data["items"]), "last_backup": st.get("last_backup"),
+            # the person deleted every reference in a browser that already saves a cloud copy: that empty library is
+            # their choice (save it), not a new browser waiting for its library to come back
+            emptied = not data["items"] and os.path.exists(library.library_path()) and bool(st.get("cloud_at"))
+            return self.send(200, {"items": len(data["items"]), "emptied_here": emptied, "last_backup": st.get("last_backup"),
                                    "backup_count": st.get("backup_count", 0), "stamp": library_stamp(),
                                    "cloud_stamp": st.get("cloud_stamp"), "cloud_at": st.get("cloud_at"),
                                    "cloud_owner": st.get("cloud_owner"),  # whose cloud copy this library goes with
