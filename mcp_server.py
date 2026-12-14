@@ -46,6 +46,8 @@ How to cite:
   (Mendeley-compatible) fields with a formatted bibliography. Use update_word_document to restyle or refresh a .docx.
 - When editing existing text, keep every citation marker exactly as it is unless asked to change citations.
 - Check add_reference's reliability result and tell the user about problems (retracted paper, wrong DOI, ...).
+- To correct a reference (author order, DOI, year, type...), use update_reference with only the fields that are
+  wrong; keep its key. Delete references only when the user asks (delete_references).
 - Use a project name (e.g. the paper's title) to keep references of one paper together.
 
 Seeing the library:
@@ -226,6 +228,30 @@ def t_add_many(references, project=None):
         except Exception as e:  # keep going; report per reference
             results.append({"reference_text": ref[:120], "error": str(e)})
     return {"results": results}
+
+
+def t_update(key, changes):
+    it, done = library.edit_item(key, changes)
+    out = _summary(it)
+    out["changed"] = done
+    out["details"] = it["csl"]
+    out["note"] = ("Saved. These fields are now kept as they are when the reference is checked online, and a Word "
+                   "document that still cites the old title or DOI is matched to this reference when it's fixed.")
+    return out
+
+
+def t_delete(keys):
+    if not keys:
+        raise ValueError("Give the keys of the references to delete.")
+    data = library.load()
+    found, missing = [], []
+    for k in keys:
+        it = library.get(data, k)
+        (found if it else missing).append(it or k)
+    if missing:
+        raise ValueError(f"No reference with key(s) {', '.join(map(str, missing))}; nothing was deleted.")
+    library.delete([it["key"] for it in found])
+    return {"deleted": [{"key": it["key"], "reference": library.short_ref(it)} for it in found]}
 
 
 def t_projects():
@@ -442,6 +468,21 @@ TOOLS = {
                          "project": PROJECT}, ["reference"])),
     "add_references": (t_add_many, "Add several references at once (DOIs or typed references).",
                        S({"references": {"type": "array", "items": STR}, "project": PROJECT}, ["references"])),
+    "update_reference": (t_update, "Correct a reference's details in the library (wrong author order, wrong DOI, "
+                         "missing year, a thesis entered as an article...). Only the fields given change; an empty "
+                         "value removes a field. Fields: title, authors (list, each \"Family, Given\", or "
+                         "\"{Organisation name}\"), editors, journal, journal_short (e.g. \"Opt. Express\"), "
+                         "book_title, volume, issue, pages, year or date (YYYY-MM-DD), doi, url, publisher, place, "
+                         "type (article-journal, book, chapter, paper-conference, thesis, report, webpage, patent, "
+                         "dataset...), genre (e.g. \"PhD thesis\"), number (report or patent number), edition, "
+                         "series, isbn, issn, accessed (YYYY-MM-DD, for web pages). Fixed fields are kept when the "
+                         "reference is checked online later. The key never changes, so citations keep working.",
+                         S({"key": STR, "changes": {"type": "object", "description": "Field → new value, e.g. "
+                            "{\"authors\": [\"Hsu, Liyi\", \"Dupré, Matthieu\"], \"doi\": \"\"}"}},
+                           ["key", "changes"])),
+    "delete_references": (t_delete, "Delete references from the library (with their full texts). Only when the user "
+                          "asks for it. Documents that cite them keep their citations' text.",
+                          S({"keys": {"type": "array", "items": STR}}, ["keys"])),
     "list_projects": (t_projects, "List the user's projects (groups of references, e.g. one per paper).", S({})),
     "add_to_project": (t_add_to_project, "Put references into a project.",
                        S({"keys": {"type": "array", "items": STR}, "project": STR}, ["keys", "project"])),
@@ -517,6 +558,8 @@ ANNOTATIONS = {
     "get_reference": ("Show a reference", True, False, True),            # formatting may download a style
     "add_reference": ("Add a reference", False, False, True),            # looked up on Crossref / doi.org
     "add_references": ("Add several references", False, False, True),
+    "update_reference": ("Correct a reference", False, True, False),       # overwrites the fields it's given
+    "delete_references": ("Delete references", False, True, False),
     "list_projects": ("List projects", True, False, False),
     "add_to_project": ("Put references into a project", False, False, False),
     "format_references": ("Format references", True, False, True),

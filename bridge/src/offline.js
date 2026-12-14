@@ -1,6 +1,7 @@
 // Answering Claude and ChatGPT when Citrello isn't open anywhere: from the account's cloud copy (src/cloud.js, saved
 // by citrello.app/app when signed in). Reading works fully (search, details, projects, the papers' text); adding works
-// by DOI and is saved into the cloud copy, which the web app brings back the next time it opens. Everything that
+// by DOI, and so do correcting and deleting references; changes are saved into the cloud copy, which the web app
+// brings back the next time it opens (webapp.cloud_merge). Everything that
 // needs Citrello's Python (citation styles, Word, LaTeX, imports, online checks) still asks for Citrello to be opened.
 //
 // Ports of the Python with the same results: library.search / short_ref / make_key, fulltext.passages, the tools'
@@ -106,7 +107,7 @@ export function makeKey(csl, taken) {
 
 // citrello_core.trim_csl
 const CSL_KEEP = new Set(["type", "title", "author", "editor", "container-title", "issued", "volume", "issue", "page", "DOI", "URL",
-  "publisher", "publisher-place", "ISSN", "ISBN", "edition", "collection-title", "number", "genre"]);
+  "publisher", "publisher-place", "ISSN", "ISBN", "edition", "collection-title", "number", "genre", "container-title-short", "accessed"]);
 function trimCsl(csl) {
   const out = {};
   for (const [k, v] of Object.entries(csl || {})) {
@@ -118,10 +119,11 @@ function trimCsl(csl) {
     if (out[k]) out[k] = out[k].filter((a) => a && typeof a === "object")
       .map((a) => Object.fromEntries(["family", "given", "literal"].filter((x) => a[x]).map((x) => [x, String(a[x])])));
   }
-  if (out.issued) {
-    const parts = (out.issued["date-parts"] || [[null]])[0] || [null];
-    out.issued = { "date-parts": [parts.slice(0, 3).map((p) => /^\d+$/.test(String(p)) ? Number(p) : p)] };
-    if (out.issued["date-parts"][0][0] == null) delete out.issued;
+  for (const k of ["issued", "accessed"]) {
+    if (!out[k]) continue;
+    const parts = (out[k]["date-parts"] || [[null]])[0] || [null];
+    out[k] = { "date-parts": [parts.slice(0, 3).map((p) => /^\d+$/.test(String(p)) ? Number(p) : p)] };
+    if (out[k]["date-parts"][0][0] == null) delete out[k];
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v && !(Array.isArray(v) && !v.length)));
 }
@@ -171,7 +173,82 @@ const NO_TEXT = (ref) => `Citrello doesn't have the full text of ${ref} yet. The
   `and click the Citrello browser button, or drop the PDF on the reference in Citrello (${WEB_APP}; only the text is kept).`;
 
 const READ_TOOLS = new Set(["search_references", "get_reference", "list_projects", "read_paper", "find_in_papers"]);
-const WRITE_TOOLS = new Set(["add_reference", "add_references", "add_to_project"]);
+const WRITE_TOOLS = new Set(["add_reference", "add_references", "add_to_project", "update_reference", "delete_references"]);
+
+// library.edit_item (fixing a reference by hand): same fields and rules
+const EDIT_FIELDS = { title: "title", journal: "container-title", journal_short: "container-title-short",
+  book_title: "container-title", volume: "volume", issue: "issue", pages: "page", doi: "DOI", url: "URL",
+  publisher: "publisher", place: "publisher-place", type: "type", genre: "genre", edition: "edition", number: "number",
+  series: "collection-title", isbn: "ISBN", issn: "ISSN", year: "issued", date: "issued", accessed: "accessed",
+  authors: "author", editors: "editor" };
+function editDate(v, field) {
+  if (v && typeof v === "object") return v;
+  const m = String(v).trim().match(/^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
+  if (!m) throw new Error(`${field}: write the date as YYYY, YYYY-MM or YYYY-MM-DD (got ${JSON.stringify(v)}).`);
+  return { "date-parts": [m.slice(1).filter(Boolean).map(Number)] };
+}
+function editPeople(v, field) {
+  if (!Array.isArray(v)) throw new Error(`${field}: give a list of names, e.g. ["Hsu, Liyi", "Dupré, Matthieu"].`);
+  return v.map((p) => {
+    if (p && typeof p === "object") return Object.fromEntries(["family", "given", "literal"].filter((k) => p[k]).map((k) => [k, String(p[k]).trim()]));
+    p = String(p || "").trim();
+    if (!p) return null;
+    if (p.startsWith("{") && p.endsWith("}")) return { literal: p.slice(1, -1).trim() };
+    if (p.includes(",")) { const i = p.indexOf(","), fam = p.slice(0, i).trim(), giv = p.slice(i + 1).trim(); return giv ? { family: fam, given: giv } : { family: fam }; }
+    const i = p.lastIndexOf(" ");
+    return i > 0 ? { family: p.slice(i + 1), given: p.slice(0, i) } : { literal: p };
+  }).filter((p) => p && Object.keys(p).length);
+}
+const nameOf = (p) => p.literal || [p.family, p.given].filter(Boolean).join(", ");
+const showField = (f, v) => (f === "author" || f === "editor") ? ((v || []).map(nameOf).join("; ") || "none")
+  : f === "issued" || f === "accessed" ? ((v && v["date-parts"] && v["date-parts"][0].join("-")) || "none") : (v ? String(v) : "none");
+
+function editItem(data, key, changes) {
+  if (!changes || typeof changes !== "object" || !Object.keys(changes).length)
+    throw new Error('Give the fields to change, e.g. {"authors": ["Hsu, Liyi"], "year": 2017}.');
+  const it = getItem(data, key);
+  if (!it) throw new Error(`No reference with key '${key}'. Use search_references.`);
+  const old = { ...(it.csl || {}) }, csl = { ...old }, done = [];
+  for (const [name, v] of Object.entries(changes)) {
+    const field = EDIT_FIELDS[String(name).toLowerCase()] || (CSL_KEEP.has(name) ? name : null);
+    if (!field) throw new Error(`Unknown field '${name}'. Fields: ${Object.keys(EDIT_FIELDS).sort().join(", ")}.`);
+    if (v == null || v === "" || (Array.isArray(v) && !v.length)) delete csl[field];
+    else if (field === "author" || field === "editor") csl[field] = editPeople(v, name);
+    else if (field === "issued" || field === "accessed") csl[field] = editDate(v, name);
+    else if (field === "DOI") csl[field] = normDoi(v);
+    else csl[field] = String(v).trim();
+    done.push(field);
+  }
+  const fresh = trimCsl(csl);
+  if (!fresh.title) throw new Error("A reference needs a title.");
+  if (fresh["container-title"] !== old["container-title"] && !done.includes("container-title-short")) delete fresh["container-title-short"];
+  if ((normDoi(old.DOI) !== normDoi(fresh.DOI) || norm(old.title) !== norm(fresh.title)) && (old.title || old.DOI)) {
+    const was = Object.fromEntries(["title", "DOI"].filter((k) => old[k]).map((k) => [k, old[k]]));
+    it.was = it.was || [];
+    if (!it.was.some((w) => w.title === was.title && w.DOI === was.DOI)) it.was.push(was);
+  }
+  if (!it.before_edit) it.before_edit = old;
+  it.csl = fresh;
+  it.hand_fields = [...new Set([...(it.hand_fields || []), ...done])].sort();
+  it.edited = new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
+  it.checks = (it.checks || []).filter((c) => String(c.text || "").startsWith("Preprint"));
+  it.reliability = it.checks.length ? "check" : "complete";
+  return { ...summary(it), changed: [...new Set(done)].map((f) => `${f}: ${showField(f, old[f])} → ${showField(f, fresh[f])}`), details: fresh };
+}
+
+function deleteItems(bundle, keys) {
+  const data = bundle.library;
+  if (!keys || !keys.length) throw new Error("Give the keys of the references to delete.");
+  const found = keys.map((k) => getItem(data, k));
+  const missing = keys.filter((k, i) => !found[i]);
+  if (missing.length) throw new Error(`No reference with key(s) ${missing.join(", ")}; nothing was deleted.`);
+  const ids = new Set(found.map((it) => it.id));
+  data.items = data.items.filter((it) => !ids.has(it.id));
+  for (const id of ids) delete bundle.fulltext[`${id}.txt`];
+  // the web app removes these from its own library when it next opens (webapp.cloud_merge)
+  data.connector_deleted = [...(data.connector_deleted || []), ...ids].slice(-1000);
+  return { deleted: found.map((it) => ({ key: it.key, reference: shortRef(it) })) };
+}
 export const OFFLINE_TOOLS = new Set([...READ_TOOLS, ...WRITE_TOOLS]);
 
 function tSearch(bundle, a) {
@@ -292,7 +369,7 @@ export async function offlineCall(env, userId, email, params, { lock, hasDesktop
   if (!OFFLINE_TOOLS.has(name)) {
     const why = loaded.state === "none"
       ? "This needs Citrello open, and the user hasn't opened Citrello yet (their library is empty)."
-      : "This needs Citrello open (it can only search, read and add references by DOI while Citrello is closed).";
+      : "This needs Citrello open (while Citrello is closed, it can only search, read, add references by DOI, and correct or delete references).";
     return err(openText(email, why) + (loaded.state === "none" ? ` ${EMPTY_TIP}` : ""));
   }
   try {
@@ -317,7 +394,9 @@ export async function offlineCall(env, userId, email, params, { lock, hasDesktop
           catch (e) { results.push({ reference_text: String(ref).slice(0, 120), error: e.message }); }
         }
         out = { results };
-      } else {  // add_to_project
+      } else if (name === "update_reference") out = editItem(bundle.library, a.key, a.changes);
+      else if (name === "delete_references") out = deleteItems(bundle, a.keys);
+      else {  // add_to_project
         if (!a.project) throw new Error("Give a project name.");
         const done = [];
         for (const k of a.keys || []) {

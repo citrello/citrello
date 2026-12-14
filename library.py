@@ -168,6 +168,8 @@ def _index(items):
     idx = core.LibraryIndex()
     for it in items:
         idx.add(it["id"], it["csl"].get("title"), it["csl"].get("DOI"), core.year_of(it["csl"]))
+        for was in it.get("was") or []:  # the title and DOI it had before a fix by hand: a document that still
+            idx.add(it["id"], was.get("title"), was.get("DOI"))  # cites the old details gets the fixed reference
     return idx
 
 
@@ -233,6 +235,11 @@ def add_csl(data, csl, project=None, source="manual", raw=None, extra=None, key=
             data["projects"].append(project)
         for k, v in (extra or {}).items():  # e.g. remember the Mendeley/Zotero id
             existing.setdefault(k, v)
+        ec = existing["csl"]  # the journal's short name (Opt. Express), for styles that print it, when it was missing
+        if (csl.get("container-title-short") and not ec.get("container-title-short")
+                and core.norm(csl.get("container-title")) == core.norm(ec.get("container-title"))
+                and "container-title-short" not in (existing.get("hand_fields") or [])):
+            ec["container-title-short"] = csl["container-title-short"]
         return existing, False, how
     taken = {i["key"] for i in data["items"]}
     if not (key and KEY_OK_RE.match(key) and key not in taken):
@@ -962,6 +969,115 @@ def change_projects(keys, add=(), remove=(), replace=None):
     return changed
 
 
+# what update_reference accepts, in plain words, and the CSL field each one sets
+EDIT_FIELDS = {"title": "title", "journal": "container-title", "journal_short": "container-title-short",
+               "book_title": "container-title", "volume": "volume", "issue": "issue", "pages": "page",
+               "doi": "DOI", "url": "URL", "publisher": "publisher", "place": "publisher-place", "type": "type",
+               "genre": "genre", "edition": "edition", "number": "number", "series": "collection-title",
+               "isbn": "ISBN", "issn": "ISSN", "year": "issued", "date": "issued", "accessed": "accessed",
+               "authors": "author", "editors": "editor"}
+CSL_TYPES = {"article-journal", "article", "book", "chapter", "paper-conference", "thesis", "report", "webpage",
+             "patent", "dataset", "standard", "legislation", "manuscript", "speech", "software", "motion_picture",
+             "post", "post-weblog", "article-newspaper", "article-magazine", "entry-encyclopedia", "entry-dictionary",
+             "map", "interview", "personal_communication", "broadcast", "review", "review-book", "graphic", "song",
+             "treaty", "bill", "regulation", "hearing", "legal_case"}
+
+
+def _date(v, field):
+    if isinstance(v, dict):
+        return v
+    m = re.match(r"^\s*(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?\s*$", str(v))
+    if not m:
+        raise ValueError(f"{field}: write the date as YYYY, YYYY-MM or YYYY-MM-DD (got {v!r}).")
+    return {"date-parts": [[int(x) for x in m.groups() if x]]}
+
+
+def _people(v, field):
+    if not isinstance(v, list):
+        raise ValueError(f"{field}: give a list of names, e.g. [\"Hsu, Liyi\", \"Dupré, Matthieu\"].")
+    out = []
+    for p in v:
+        if isinstance(p, dict):
+            out.append({k: str(p[k]).strip() for k in ("family", "given", "literal") if p.get(k)})
+        elif isinstance(p, str) and p.strip():
+            p = p.strip()
+            if p.startswith("{") and p.endswith("}"):  # {Organisation name}: kept whole
+                out.append({"literal": p[1:-1].strip()})
+            elif "," in p:
+                fam, giv = p.split(",", 1)
+                out.append({"family": fam.strip(), "given": giv.strip()} if giv.strip() else {"family": fam.strip()})
+            else:  # "Liyi Hsu": the last word is the family name
+                parts = p.rsplit(" ", 1)
+                out.append({"family": parts[-1], "given": parts[0]} if len(parts) == 2 else {"literal": p})
+    return [p for p in out if p]
+
+
+def edit_item(key, changes):
+    """Change a reference's details by hand (from the connector: Claude or ChatGPT fixing what the user asked).
+    `changes`: {field: value} with the names in EDIT_FIELDS (or CSL names); an empty value removes the field.
+    The fields set here are kept when the reference is later checked online, and a document that cites the old
+    title or DOI still finds this reference. Returns (item, list of "field: old → new")."""
+    if not isinstance(changes, dict) or not changes:
+        raise ValueError("Give the fields to change, e.g. {\"authors\": [\"Hsu, Liyi\"], \"year\": 2017}.")
+    with editing() as data:
+        it = get(data, key)
+        if not it:
+            raise ValueError(f"No reference with key {key!r}. Use search_references.")
+        old = dict(it["csl"])
+        csl = dict(old)
+        done = []
+        for name, v in changes.items():
+            field = EDIT_FIELDS.get(str(name).lower(), name if name in core.CSL_KEEP else None)
+            if not field:
+                raise ValueError(f"Unknown field {name!r}. Fields: {', '.join(sorted(EDIT_FIELDS))}.")
+            if v is None or v == "" or v == []:
+                csl.pop(field, None)
+            elif field in ("author", "editor"):
+                csl[field] = _people(v, name)
+            elif field in ("issued", "accessed"):
+                csl[field] = _date(v, name)
+            elif field == "type":
+                if str(v) not in CSL_TYPES:
+                    raise ValueError(f"type: one of {', '.join(sorted(CSL_TYPES))}.")
+                csl[field] = str(v)
+            elif field == "DOI":
+                csl[field] = core.clean_doi(str(v)) or str(v).strip()
+            else:
+                csl[field] = str(v).strip()
+            done.append(field)
+        new = core.trim_csl(csl)
+        if not new.get("title"):
+            raise ValueError("A reference needs a title.")
+        hand = set(it.get("hand_fields") or [])
+        hand.update(done)
+        if new.get("container-title") != old.get("container-title") and "container-title-short" not in done:
+            new.pop("container-title-short", None)  # the old journal's short name doesn't belong to the new one
+        if (core.norm_doi(old.get("DOI")) != core.norm_doi(new.get("DOI")) or core.norm(old.get("title")) !=
+                core.norm(new.get("title"))) and (old.get("title") or old.get("DOI")):
+            was = {k: old[k] for k in ("title", "DOI") if old.get(k)}
+            if was not in (it.get("was") or []):
+                it.setdefault("was", []).append(was)
+        it.setdefault("before_edit", old)  # the details as they were before any fix by hand
+        it["csl"] = new
+        it["hand_fields"] = sorted(hand)
+        it["edited"] = _now()
+        # the checks were about the old details; what the user fixed by hand is theirs to vouch for
+        it["checks"] = [c for c in it.get("checks") or [] if c.get("text", "").startswith("Preprint")]
+        it["reliability"] = "check" if it["checks"] else "complete"
+        changes_out = []
+        for field in dict.fromkeys(done):
+            a, b = _show(field, old.get(field)), _show(field, new.get(field))
+            if field in ("author", "editor"):
+                a = "; ".join(_name(p) for p in old.get(field) or []) or "none"
+                b = "; ".join(_name(p) for p in new.get(field) or []) or "none"
+            changes_out.append(f"{field}: {a} → {b}")
+        return it, changes_out
+
+
+def _name(p):
+    return p.get("literal") or ", ".join(x for x in (p.get("family"), p.get("given")) if x)
+
+
 def update_item(key, csl):
     with editing() as data:
         it = get(data, key)
@@ -1069,12 +1185,13 @@ def repair_verified():
             if not prev:
                 continue
             changed = False
+            hand = set(it.get("hand_fields") or [])
             for k, v in prev.items():
-                if v and not cur.get(k):
+                if v and not cur.get(k) and k not in hand:
                     cur[k] = v
                     changed = True
             op, cp = str(prev.get("page") or ""), str(cur.get("page") or "")
-            if op and cp and "-" not in cp and re.match(re.escape(cp) + r"\s*[-–]", op):
+            if op and cp and "-" not in cp and re.match(re.escape(cp) + r"\s*[-–]", op) and "page" not in hand:
                 cur["page"] = prev["page"]
                 changed = True
             fixed += changed
@@ -1109,6 +1226,15 @@ def verify(keys=None, include_verified=False, email=None, progress=None):
             out["problems"].append({"key": it["key"], "error": str(e)})
             continue
         failures = 0
+        hand = it.get("hand_fields") or []
+        if hand:  # fixed by hand: the online record doesn't overrule the user
+            for f in hand:
+                if it["csl"].get(f):
+                    new[f] = it["csl"][f]
+                else:
+                    new.pop(f, None)
+            labels = dict(DIFF_FIELDS)
+            changes = [c for c in changes if not any(c.startswith(labels[f] + ":") for f in hand if f in labels)]
         with editing() as d:
             cur = get(d, it["id"])
             if cur:

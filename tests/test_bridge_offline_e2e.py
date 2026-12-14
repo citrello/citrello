@@ -195,3 +195,38 @@ def test_desktop_users_without_a_cloud_copy_still_need_the_app():
     assert err and "isn't open" in out
     s = json.loads(call("GET", "/admin/stats", headers={"Authorization": "Bearer testadmin"})[2])
     assert any(r["outcome"] == "closed_desktop" and r["tool"] == "search_references" for r in s["tools_30d"])  # told apart
+
+
+def test_correcting_and_deleting_from_the_cloud_copy():
+    """Claude fixes a reference and deletes another while no Citrello is open: saved in the cloud copy, in the same
+    shape as library.edit_item, for the web app to bring in (webapp.cloud_merge)."""
+    email, device, token = _account()
+    items = [{"id": "33333333-cccc", "key": "Ndao2017", "projects": [], "tags": [], "added": "2025-01-02T00:00:00+00:00",
+              "csl": {"type": "article-journal", "title": "Broadband achromatic metalens", "DOI": "10.1364/oe.25.000001",
+                      "author": [{"family": "Ndao", "given": "Abdoulaye"}, {"family": "Hsu", "given": "Liyi"}],
+                      "issued": {"date-parts": [[2017]]}, "container-title": "Optics Express"},
+              "reliability": "check", "checks": [{"level": "check", "text": "Authors differ"}]},
+             {"id": "44444444-dddd", "key": "Old2010", "projects": [], "tags": [], "added": "2025-01-01T00:00:00+00:00",
+              "csl": {"type": "book", "title": "An old book", "issued": {"date-parts": [[2010]]}}}]
+    _put_cloud(device, {"citrello_cloud": 1, "library": {"items": items, "projects": []},
+                        "fulltext": {"44444444-dddd.txt": "text"}})
+    err, out = _tool(token, "update_reference", {"key": "Ndao2017", "changes": {
+        "authors": ["Hsu, Liyi", "Ndao, Abdoulaye", "{Lawrence Berkeley National Laboratory}"],
+        "journal_short": "Opt. Express", "doi": "", "year": "2017-03"}})
+    assert not err, out
+    assert out["key"] == "Ndao2017" and out["changed"][0] == ("author: Ndao, Abdoulaye; Hsu, Liyi → Hsu, Liyi; "
+                                                              "Ndao, Abdoulaye; Lawrence Berkeley National Laboratory")
+    err, out = _tool(token, "update_reference", {"key": "Ndao2017", "changes": {"year": "soon"}})
+    assert err and "YYYY" in out
+    err, out = _tool(token, "delete_references", {"keys": ["Old2010"]})
+    assert not err and out["deleted"][0]["key"] == "Old2010"
+    bundle = _get_cloud(device)
+    it = bundle["library"]["items"][0]
+    assert len(bundle["library"]["items"]) == 1 and bundle["library"]["connector_deleted"] == ["44444444-dddd"]
+    assert "44444444-dddd.txt" not in bundle["fulltext"]
+    c = it["csl"]
+    assert c["author"][0] == {"family": "Hsu", "given": "Liyi"} and "DOI" not in c
+    assert c["issued"] == {"date-parts": [[2017, 3]]} and c["container-title-short"] == "Opt. Express"
+    assert it["hand_fields"] == ["DOI", "author", "container-title-short", "issued"] and it["edited"]
+    assert it["was"] == [{"title": "Broadband achromatic metalens", "DOI": "10.1364/oe.25.000001"}]
+    assert it["reliability"] == "complete" and it["checks"] == []

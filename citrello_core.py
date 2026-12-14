@@ -57,7 +57,7 @@ VERSION = "1.0.3"  # the one place the version is set
 USER_AGENT = "Citrello/" + VERSION + " (https://citrello.app; mailto:{email})"
 CSL_KEEP = {"type", "title", "author", "editor", "container-title", "issued", "volume",
             "issue", "page", "DOI", "URL", "publisher", "publisher-place", "ISSN",
-            "ISBN", "edition", "collection-title", "number", "genre"}
+            "ISBN", "edition", "collection-title", "number", "genre", "container-title-short", "accessed"}
 
 # --------------------------------------------------------------------------
 # Locating the bibliography
@@ -407,14 +407,120 @@ def trim_csl(csl):
         if k in out:
             out[k] = [{x: str(a[x]) for x in ("family", "given", "literal") if a.get(x)} for a in out[k]
                       if isinstance(a, dict)]
-    if "issued" in out:
-        iss = out["issued"] if isinstance(out["issued"], dict) else {}
-        parts = iss.get("date-parts") or [[None]]
-        if not parts[0] or parts[0] == [None]:
-            y = re.search(r"\b(1[5-9]|20)\d{2}\b", str(iss.get("raw") or iss.get("literal") or ""))
-            parts = [[int(y.group(0))]] if y else [[None]]
-        out["issued"] = {"date-parts": [[int(p) if str(p).isdigit() else p for p in parts[0][:3]]]}
+    for k in ("issued", "accessed"):
+        if k in out:
+            iss = out[k] if isinstance(out[k], dict) else {}
+            parts = iss.get("date-parts") or [[None]]
+            if not parts[0] or parts[0] == [None]:
+                y = re.search(r"\b(1[5-9]|20)\d{2}\b", str(iss.get("raw") or iss.get("literal") or ""))
+                parts = [[int(y.group(0))]] if y else [[None]]
+            out[k] = {"date-parts": [[int(p) if str(p).isdigit() else p for p in parts[0][:3]]]}
+            if out[k]["date-parts"] == [[None]]:
+                del out[k]
+    for k in ("author", "editor"):
+        if out.get(k):
+            out[k] = tidy_people(out[k])
     return {k: v for k, v in out.items() if v}
+
+
+# --------------------------------------------------------------------------
+# Tidying names that publishers' records get wrong
+# --------------------------------------------------------------------------
+
+# titles in front of a name ("Eng Dr. Emifoniye Elvis", "Prof. Jane Smith")
+_HONORIFICS = {"dr", "prof", "professor", "eng", "engr", "tech", "mr", "mrs", "ms", "miss", "sir", "assoc", "asst",
+               "phd", "msc", "dipl", "ing", "dr ing", "dott", "arch"}
+# words that make an "author" an organisation, not a person (a report's lab, office or funder; a department)
+_ORG_RE = re.compile(r"\b(laborator(y|ies)|lab|department|dept|office|institute|institut|university|universit[éey]|"
+                     r"college|school|faculty|centre|center|ministry|agency|council|foundation|programme|program|"
+                     r"corporation|company|inc|ltd|llc|gmbh|association|society|committee|consortium|"
+                     r"administration|commission|united states|usdoe|nrel|nasa|government)\b", re.I)
+# common Chinese family names, and the syllables of pinyin, to spot "Hongli Yu" stored as family Hongli, given Yu
+_CN_FAMILY = set("""li wang zhang liu chen yang huang zhao wu zhou xu sun ma zhu hu guo he lin luo gao zheng liang xie
+song tang han feng deng cao peng zeng xiao tian dong pan yuan cai jiang yu du ye cheng wei su lu ding ren yao shen jin
+cui fan fu qin shi xue lei hou long duan hao kong shao meng qiu bai mao jia xiong qian yin gu wan dai mo kang zou xia
+fang tan lai cen zhong yan zhan jiao niu ou lv lyu qi tao ji liao""".split())
+_PINYIN = sorted(set("""a ai an ang ao ba bai ban bang bao bei ben beng bi bian biao bie bin bing bo bu ca cai can cang
+cao ce cen ceng cha chai chan chang chao che chen cheng chi chong chou chu chuai chuan chuang chui chun chuo ci cong cou
+cu cuan cui cun cuo da dai dan dang dao de dei deng di dian diao die ding diu dong dou du duan dui dun duo e ei en er fa
+fan fang fei fen feng fo fou fu ga gai gan gang gao ge gei gen geng gong gou gu gua guai guan guang gui gun guo ha hai
+han hang hao he hei hen heng hong hou hu hua huai huan huang hui hun huo ji jia jian jiang jiao jie jin jing jiong jiu
+ju juan jue jun ka kai kan kang kao ke ken keng kong kou ku kua kuai kuan kuang kui kun kuo la lai lan lang lao le lei
+leng li lia lian liang liao lie lin ling liu long lou lu luan lun luo lv lyu lve ma mai man mang mao me mei men meng mi
+mian miao mie min ming miu mo mou mu na nai nan nang nao ne nei nen neng ni nian niang niao nie nin ning niu nong nou nu
+nuan nuo nv o ou pa pai pan pang pao pei pen peng pi pian piao pie pin ping po pou pu qi qia qian qiang qiao qie qin qing
+qiong qiu qu quan que qun ran rang rao re ren reng ri rong rou ru ruan rui run ruo sa sai san sang sao se sen seng sha
+shai shan shang shao she shei shen sheng shi shou shu shua shuai shuan shuang shui shun shuo si song sou su suan sui sun
+suo ta tai tan tang tao te teng ti tian tiao tie ting tong tou tu tuan tui tun tuo wa wai wan wang wei wen weng wo wu xi
+xia xian xiang xiao xie xin xing xiong xiu xu xuan xue xun ya yan yang yao ye yi yin ying yo yong you yu yuan yue yun za
+zai zan zang zao ze zei zen zeng zha zhai zhan zhang zhao zhe zhen zheng zhi zhong zhou zhu zhua zhuai zhuan zhuang zhui
+zhun zhuo zi zong zou zu zuan zui zun zuo""".split()), key=len, reverse=True)
+_CN_COMPOUND = {"ouyang", "sima", "zhuge", "shangguan", "situ", "huangfu", "dongfang", "murong", "linghu", "gongsun"}
+
+
+def _pinyin_syllables(word):
+    """How many pinyin syllables the word splits into (0 if it doesn't). Shortest split."""
+    w = word.lower().replace("'", "")
+    best = {0: 0}
+    for i in range(len(w)):
+        if i not in best:
+            continue
+        for syl in _PINYIN:
+            if w.startswith(syl, i):
+                j = i + len(syl)
+                if j not in best or best[j] > best[i] + 1:
+                    best[j] = best[i] + 1
+    return best.get(len(w), 0)
+
+
+def _looks_swapped(p):
+    """family 'Hongli', given 'Yu': a two-syllable Chinese given name stored as the family name."""
+    fam, giv = (p.get("family") or "").strip(), (p.get("given") or "").strip()
+    if not fam or not giv or " " in fam or " " in giv or not fam.isalpha() or not giv.isalpha():
+        return False
+    return (giv.lower() in _CN_FAMILY and fam.lower() not in _CN_FAMILY and fam.lower() not in _CN_COMPOUND
+            and _pinyin_syllables(fam) == 2)
+
+
+def _strip_honorifics(text):
+    words = text.split()
+    while len(words) > 2 and re.sub(r"[.\s]", "", words[0]).lower() in _HONORIFICS:
+        words = words[1:]
+    return " ".join(words)
+
+
+def _is_org(p):
+    if p.get("given"):
+        return False
+    name = p.get("literal") or p.get("family") or ""
+    return bool(_ORG_RE.search(name)) or "(" in name or len(name.split()) > 5
+
+
+def tidy_people(people):
+    """Fix what publishers' records often get wrong in author lists:
+    - titles in front of names ("Eng Dr. Emifoniye Elvis" -> "Emifoniye Elvis", "Dr. Jane" -> "Jane");
+    - organisations listed among the people (a report's laboratory, office and funder; a university department):
+      dropped when there are people too;
+    - Chinese names with family and given swapped ("Y. Hongli" for Hongli Yu): swapped back, but only when every
+      person in the list looks swapped, so one real name is never turned around."""
+    out = []
+    for p in people:
+        if not isinstance(p, dict):
+            continue
+        p = dict(p)
+        for k in ("literal", "given"):
+            if p.get(k):
+                cleaned = _strip_honorifics(p[k]) if k == "literal" else " ".join(
+                    w for w in p[k].split() if re.sub(r"[.\s]", "", w).lower() not in _HONORIFICS or len(p[k].split()) == 1)
+                p[k] = cleaned or p[k]
+        out.append(p)
+    people_ = [p for p in out if not _is_org(p)]
+    if people_ and len(people_) < len(out):
+        out = people_
+    named = [p for p in out if p.get("family") and p.get("given")]
+    if named and all(_looks_swapped(p) for p in named):
+        out = [{**p, "family": p["given"], "given": p["family"]} if p in named else p for p in out]
+    return out
 
 
 CROSSREF = os.environ.get("CITRELLO_CROSSREF", "https://api.crossref.org")
@@ -438,7 +544,8 @@ def crossref_to_csl(m):
            "container-title": _first(m.get("container-title")), "DOI": m.get("DOI"), "URL": m.get("URL"),
            "volume": m.get("volume"), "issue": m.get("issue"), "page": m.get("page") or m.get("article-number"),
            "publisher": m.get("publisher"), "ISSN": _first(m.get("ISSN")), "ISBN": _first(m.get("ISBN")),
-           "author": people(m.get("author")), "editor": people(m.get("editor"))}
+           "author": people(m.get("author")), "editor": people(m.get("editor")),
+           "container-title-short": _first(m.get("short-container-title"))}
     if date:
         csl["issued"] = {"date-parts": date}
     return trim_csl(csl)
@@ -528,14 +635,16 @@ def _found_elsewhere(raw, parsed, email):
 
 
 def doi_points_elsewhere(csl, typed, raw):
-    """True when the DOI's record is clearly another paper: few title words in common and a different first author."""
+    """True when the DOI's record is clearly another paper: few title words in common and a different first author,
+    or hardly any title words in common at all (an author's other paper, a repository's page for something else)."""
     if not typed.get("title"):
         return False
     rec_words = _words(csl.get("title", ""))
     overlap = len(rec_words & _words(raw)) / len(rec_words) if rec_words else 1
     fam = norm((csl.get("author") or [{}])[0].get("family", ""))
     author_ok = not fam or f" {fam.split()[-1]} " in f" {norm(raw)} "
-    return overlap < 0.5 and not author_ok
+    return (overlap < 0.5 and not author_ok) or (overlap < 0.25 and len(rec_words) >= 3
+                                                 and len(_words(typed.get("title", ""))) >= 3)
 
 
 def _same_paper(csl, raw):
@@ -586,6 +695,12 @@ def crossref_lookup(raw, parsed, email):
                     meta = {"agency": "doi.org"}
                     if cand != norm_doi(typed_doi):
                         meta["doi_cleaned"] = (typed_doi, cand)
+                    if doi_points_elsewhere(csl, parsed, raw):  # e.g. a repository's record of something else
+                        other = _title_search(raw, parsed, headers)
+                        if other and norm_doi(other.get("DOI")) != norm_doi(cand):
+                            meta["right_doi"] = other.get("DOI")
+                        elif not other and not _found_elsewhere(raw, parsed, email):
+                            meta["title_not_found"] = True
                     return csl, "doi-org", meta
             doi_missing = bool(statuses) and all(st == "missing" for st in statuses)
             meta_extra = {"doi_not_found": typed_doi} if doi_missing else {"doi_unchecked": typed_doi}
@@ -658,7 +773,7 @@ def assess_references(refs):
             typed_ref = bool(typed.get("title"))  # nothing to compare when only a DOI was given
             if not typed_ref:
                 pass
-            elif r["source"] == "crossref-doi" and overlap < 0.5 and not author_ok:
+            elif r["source"] in ("crossref-doi", "doi-org") and doi_points_elsewhere(c, typed, raw):
                 if meta.get("title_not_found"):
                     add("problem", f"The DOI points to a different paper (“{c.get('title', '')[:70]}”), and no paper "
                                    "with this title was found online: this reference may not exist")

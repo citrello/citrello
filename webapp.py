@@ -10,9 +10,11 @@ What differs from the desktop is in WebHandler: things that need a program on th
 Codex, the Word tab, updates, quitting) answer "not in the web app", and backup/restore of the whole library is
 added because a browser can lose its storage (clearing site data, Safari's limits).
 """
+import contextlib
 import http.client
 import json
 import os
+import re
 import threading
 import time
 import urllib.parse
@@ -203,9 +205,9 @@ def cloud_restore(raw):
 
 
 def cloud_merge(raw):
-    """Add what Claude or ChatGPT added to the cloud copy while no tab was open (bridge/src/offline.js only adds
-    references and puts them in projects) to this browser's library, keeping this browser's own changes.
-    Returns the number of references added."""
+    """Bring what Claude or ChatGPT did to the cloud copy while no tab was open (bridge/src/offline.js: adding
+    references, putting them in projects, correcting and deleting references) into this browser's library, keeping
+    this browser's own changes. Returns the number of references added."""
     import gzip
     try:
         bundle = json.loads(gzip.decompress(raw).decode("utf-8"))
@@ -215,7 +217,14 @@ def cloud_merge(raw):
         raise ValueError("That isn't a Citrello cloud copy.")
     theirs = bundle.get("library") or {}
     added = 0
+    gone = set(theirs.get("connector_deleted") or [])
     with library.editing() as data:
+        if gone:
+            for it in data["items"]:
+                if it["id"] in gone and it.get("fulltext"):  # its text goes with it
+                    with contextlib.suppress(OSError):
+                        os.remove(os.path.join(library.HOME, "fulltext", re.sub(r"[^\w\-]", "_", it["id"]) + ".txt"))
+            data["items"] = [it for it in data["items"] if it["id"] not in gone]
         by_id = {it["id"]: it for it in data["items"]}
         for p in theirs.get("projects") or []:
             if p not in data["projects"]:
@@ -223,7 +232,13 @@ def cloud_merge(raw):
         for it in theirs.get("items") or []:
             if not isinstance(it, dict) or not isinstance(it.get("csl"), dict):
                 continue
+            if it.get("id") in gone:
+                continue
             mine = by_id.get(it.get("id"))
+            if mine is not None and it.get("edited") and str(it["edited"]) > str(mine.get("edited") or ""):
+                for k in ("csl", "hand_fields", "was", "before_edit", "edited", "checks", "reliability"):
+                    if k in it:
+                        mine[k] = it[k]
             if mine is None:
                 extra = {k: v for k, v in it.items() if k not in ("id", "key", "csl", "projects", "tags", "added", "source")}
                 mine, created, _ = library.add_csl(data, it["csl"], source=it.get("source") or "connector", key=it.get("key"),

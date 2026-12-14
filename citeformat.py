@@ -198,7 +198,14 @@ def _independent(path):
 LOC_LABELS = {"page", "chapter", "section", "figure", "table", "paragraph", "volume", "line", "note", "verse"}
 
 
-def _csl_for_citeproc(csl, key):
+def _initial_after_hyphen(given):
+    """'Kyung-il' -> 'Kyung-Il': citeproc can't shorten a hyphenated name whose second part is lower case
+    (it printed 'K.-. il .'); with a capital it gives 'K.-I.'. (Where a style prints first names in full, this shows
+    as 'Kyung-Il', a common spelling of such names.)"""
+    return re.sub(r"(?<=\w)-(\w)", lambda m: "-" + m.group(1).upper(), given)
+
+
+def _csl_for_citeproc(csl, key, initials=True):
     c = {k: v for k, v in csl.items() if v}
     c["id"] = key
     if c.get("DOI") and re.search(r"doi\.org/", c.get("URL", ""), re.I):
@@ -209,6 +216,11 @@ def _csl_for_citeproc(csl, key):
     for role in ("author", "editor"):
         if role in c:
             c[role] = [{k: v for k, v in p.items() if k in ("family", "given", "literal")} for p in c[role]]
+            c[role] = core.tidy_people(c[role])  # also for references saved before the tidying existed
+            if initials:
+                for p in c[role]:
+                    if p.get("given"):
+                        p["given"] = _initial_after_hyphen(p["given"])
     return c
 
 
@@ -219,7 +231,11 @@ class Renderer:
         self.path = style_path(style_id)
         self.info = style_info(self.path)
         self.style = CitationStylesStyle(self.path, validate=False)
-        self.source = CiteProcJSON([_csl_for_citeproc(c, k) for k, c in items.items()])
+        try:
+            initials = "initialize-with" in open(self.path, encoding="utf-8").read()
+        except OSError:
+            initials = True
+        self.source = CiteProcJSON([_csl_for_citeproc(c, k, initials) for k, c in items.items()])
         self.bib = CitationStylesBibliography(self.style, self.source, formatter.html)
         self.groups = []
 
