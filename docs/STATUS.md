@@ -50,7 +50,7 @@
   hidden and the export instructions show. The web app never uses the Mendeley secret.
 - **Directories** (25 Nov 2026): **Claude: published** as a community connector,
   https://claude.ai/directory/connectors/citrello (automated review; "Verified" later, Anthropic asks for test
-  access). **ChatGPT: in progress**: package `packaging/build_chatgpt_plugin.py` (texts and 5+3 test cases in
+  access). **ChatGPT: published 15 Dec 2026** (accepted after review, published by Armin; it works). Earlier: package `packaging/build_chatgpt_plugin.py` (texts and 5+3 test cases in
   `packaging/chatgpt-plugin/plugin.json`); Armin: OpenAI organisation verification, demo video, upload at
   platform.openai.com/plugins, then send the domain-verification token (→ `OPENAI_APPS_CHALLENGE` in
   bridge/wrangler.toml). All steps, reviewer instructions and the video script: `packaging/connector-listing.md`.
@@ -404,5 +404,5 @@ Decisions for Armin are in its section 3.
 ## Known limits
 - Windows SmartScreen and Mac Gatekeeper warnings until signing.
 - PDF checks can't be fixed (report only); scanned PDFs can't be read; unusual two-column layouts may split refs.
-- ChatGPT connector needs a paid ChatGPT plan with Developer mode; web connectors need the app running.
+- ChatGPT: Citrello is a published ChatGPT plugin (15 Dec 2026; search "Citrello" in Plugins); web connectors need the app running or the cloud copy.
 - The Claude Desktop extension doesn't update itself (users re-drag it after connector changes).

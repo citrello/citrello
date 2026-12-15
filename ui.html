@@ -1129,9 +1129,9 @@ const GUIDES = {
   ]}),
   chatgpt: () => ({title: "Connect ChatGPT", steps: [
     signInStep(),
-    {title: "Add Citrello in ChatGPT", art: A.form("ChatGPT", "Add custom MCP server", [["Name", "Citrello"], ["URL", CONNECTOR], ["Authentication", "OAuth"]], "Add"),
-     html: `<p>In ChatGPT open <b>Plugins</b>, then <b>Add → Add custom MCP server</b>. Name: <b>Citrello</b>. URL:</p>${copyRow(CONNECTOR)}<p>Authentication: <b>OAuth</b>. Then <b>Add</b>.</p>
-            <p class="small muted">Needs a paid ChatGPT plan for now. Soon Citrello will be in ChatGPT's plugin list: one click.</p>`},
+    {title: "Add Citrello in ChatGPT", art: A.form("ChatGPT", "Plugins", [["Search", "Citrello"]], "Connect"),
+     html: `<p>In ChatGPT open <b>Plugins</b>, search for <b>Citrello</b> and click <b>Connect</b>.</p>
+            <p class="small muted">Not there? Add it yourself: <b>Plugins → Add → Add custom MCP server</b>, name <b>Citrello</b>, URL below, authentication <b>OAuth</b>.</p>${copyRow(CONNECTOR)}`},
     {title: "Sign in", art: A.signin(), html: `<p>Sign in with the <b>same email</b> as here, and type the code we email you.</p>`},
     {title: "Use it in a chat", art: A.chat("ChatGPT", "What's in my Citrello library?"),
      html: `<p>In a new chat, turn on Citrello (the <b>+</b> button), then ask <i>“What's in my Citrello library?”</i> ${keepOpen}</p>`},
