@@ -391,7 +391,7 @@ Decisions for Armin are in its section 3.
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix
    what breaks; then launch posts (r/PhD, Hacker News...) led by the free checker ("find fake and retracted
    references in your paper"); a 30–60 s demo video. Armin wants to launch "very soon".
-2. **Overleaf live .bib link** through the bridge (private URL Overleaf can refresh), caching the last copy.
+2. **Overleaf**: the .bib link (bridge, private URL Overleaf refreshes) exists; Dec 2026: "Writing in Overleaf?" card in Documents (web) and **Cite in Overleaf** in the browser extension 1.0.4 (Cite button in the editor, tested against a pretend Overleaf page with real CodeMirror 6, not yet on overleaf.com itself). Next: check on real Overleaf (free plan: "From external URL"), publish extension 1.0.4, then "Check this project" and "arXiv .zip" buttons in Overleaf.
 3. **Word tab for Mac**: done as Citrello for Word (see above).
 4. **One program instead of two** (app + connector) to halve the download size.
 5. **Research job positions** in Citrello (software side is covered by the trademark; job ads = class 35 later),

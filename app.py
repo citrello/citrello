@@ -413,6 +413,14 @@ def word_render(style_id, citations):
             "style": r.info}
 
 
+def cite_entry(it):
+    """One reference as the Cite panel shows it: "Wang et al. 2020", its title and where it appeared."""
+    c = it["csl"]
+    return {"key": it["key"], "label": " ".join(x for x in (short_authors(c), core.year_of(c)) if x),
+            "title": c.get("title", ""), "container": c.get("container-title") or c.get("publisher", ""),
+            "doi": c.get("DOI", ""), "reliability": it.get("reliability")}
+
+
 def item_public(it):
     c = it["csl"]
     return {"key": it["key"], "id": it["id"], "title": c.get("title", ""), "authors": short_authors(c),
@@ -1064,6 +1072,28 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"missing": [{"key": it["key"], "doi": core.norm_doi(it["csl"].get("DOI") or ""),
                                                     "title": core.norm(it["csl"].get("title") or "")[:120]}
                                                    for it in library.load()["items"] if not it.get("fulltext")][:20000]})
+            if path == "/api/clip/search":  # the extension's Cite panel in Overleaf: find references to cite
+                b = self.json_body()
+                data = library.load()
+                project = str(b.get("project") or "").strip() or None
+                items = library.search(data, str(b.get("q", ""))[:300], project if project in data["projects"] else None, 20)
+                return self.send(200, {"items": [cite_entry(it) for it in items], "total": len(data["items"]),
+                                       "projects": data["projects"]})
+            if path == "/api/clip/cite-add":  # the Cite panel: a DOI, link or reference that isn't in the library yet
+                b = self.json_body()
+                text = str(b.get("text", "")).strip()[:3000]
+                if not text:
+                    return self.send(400, {"error": "Paste a DOI, a link or a reference first."})
+                try:
+                    it, created, _ = library.add_reference(text, (b.get("project") or "").strip() or None,
+                                                           email=load_config().get("email"))
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
+                return self.send(200, dict(cite_entry(it), created=created))
+            if path == "/api/clip/cited":  # the Cite panel put a citation in the text (only counted, see usage.py)
+                return self.send(200, {"ok": True})
+            if path == "/api/clip/biblink":  # the web app answers this itself (its .bib link); here: none
+                return self.send(200, {"on": False, "desktop": True})
             if path == "/api/clip/preview":  # browser button: what is this page?
                 b = self.json_body()
                 rec = library.resolve_clip(str(b.get("url", ""))[:2000], str(b.get("title", ""))[:500],

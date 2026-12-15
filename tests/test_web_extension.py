@@ -686,3 +686,132 @@ def test_extension_fetches_a_claims_papers_without_a_click(tmp_path):
             ctx.close()
     finally:
         srv.shutdown()
+
+
+def overleaf_site():
+    """A pretend Overleaf project page: the real CodeMirror 6 editor (what Overleaf uses) and a file list."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    page = """<!doctype html><html><head><title>Thesis - Online LaTeX Editor Overleaf</title></head><body>
+      <ul role="tree"><li role="treeitem" aria-label="main.tex">main.tex</li></ul>
+      <div id="editor" style="height:400px"></div>
+      <script type="module">
+        import {EditorView, basicSetup} from "https://esm.sh/codemirror@6.0.1";
+        window.view = new EditorView({doc: "Wind farms are hard to remove As shown in \\n\\n\\\\bibliography{citrello}\\n",
+                                      extensions: [basicSetup], parent: document.getElementById("editor")});
+      </script></body></html>"""
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            body = page.encode()
+            self.send_response(200 if self.path.startswith("/project/") else 404)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(body)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://localhost:{srv.server_address[1]}", srv
+
+
+def test_cite_in_overleaf(tmp_path):
+    """Overleaf: the toolbar panel turns the Cite button on (on Overleaf only), the button finds references in the
+    Citrello library and puts \\cite{key} at the cursor, or only the key inside a \\cite{...}; it stays after a reload;
+    the .bib link part says to sign in first."""
+    from playwright.sync_api import expect, sync_playwright
+    site, srv = overleaf_site()
+    ext = str(tmp_path / "ext")
+    subprocess.run([sys.executable, os.path.join(ROOT, "packaging", "build_extension.py"), "--test", ext], check=True)
+    bib = tmp_path / "refs.bib"
+    bib.write_text("@article{topham2017, title={Sustainable decommissioning of an offshore wind farm}, author={Topham, Eva"
+                   " and McMillan, David}, journal={Renewable Energy}, year={2017}}\n"
+                   "@article{lecun2015, title={Deep learning}, author={LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey},"
+                   " journal={Nature}, year={2015}}\n", encoding="utf-8")
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    try:
+        with sync_playwright() as pw:
+            ctx = pw.chromium.launch_persistent_context(str(tmp_path / "profile"), channel="chromium", headless=HEADLESS,
+                                                        viewport={"width": 1280, "height": 800},
+                                                        args=[f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
+            sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=15000)
+            sw.evaluate("([base, ovl]) => chrome.storage.local.set({testAppBase: base, testOverleaf: ovl})",
+                        [BASE, site + "/project/*"])
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(BASE + "/app/")
+            page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+            page.click("#wWebStart")
+            page.wait_for_function("typeof extVersion !== 'undefined' && extVersion", timeout=15000)
+            page.click('.side button.navb[data-tab="library"]')
+            page.click("#openImport")
+            page.click('[data-guide="imp-file"]')
+            page.set_input_files("#importFile", str(bib))
+            expect(page.locator("#libRows .ref")).to_have_count(2, timeout=60000)
+            page.keyboard.press("Escape")
+            # Documents: the Overleaf card, with the extension found
+            page.click('.side button.navb[data-tab="documents"]')
+            expect(page.locator("#overleafCard")).to_contain_text("Writing in Overleaf?")
+            expect(page.locator("#ovlExt")).to_contain_text("The extension is installed")
+
+            ovl = ctx.new_page()
+            ovl.on("pageerror", lambda e: errors.append("overleaf: " + str(e)))
+            ovl.goto(site + "/project/5f1d2c3b4a")
+            ovl.wait_for_function("window.view", timeout=30000)
+            assert ovl.locator("#citrello-overleaf").count() == 0  # off until the person turns it on
+            tab_id = sw.evaluate("async (url) => (await chrome.tabs.query({url}))[0].id", site + "/project/5f1d2c3b4a")
+            ext_id = sw.url.split("/")[2]
+            pop = ctx.new_page()
+            pop.goto(f"chrome-extension://{ext_id}/popup.html?tab={tab_id}")
+            expect(pop.locator("#overleaf")).to_contain_text("Cite in Overleaf")
+            pop.screenshot(path=os.path.join(shots, "overleaf-toolbar.png"))
+            pop.click("#ovlOn")
+            expect(pop.locator("#ovlText")).to_contain_text("On ✓")
+            pop.close()
+
+            ovl.bring_to_front()
+            fab = ovl.locator("#citrello-overleaf #fab")
+            expect(fab).to_be_visible(timeout=10000)
+            # the cursor after "As shown in "
+            ovl.evaluate("() => { const d = view.state.doc.toString(); const at = d.indexOf('As shown in ') + 12;"
+                         " view.dispatch({selection: {anchor: at}}); view.focus(); }")
+            fab.click()
+            q = ovl.locator("#citrello-overleaf #q")
+            q.fill("decommissioning")
+            item = ovl.locator("#citrello-overleaf #list li").first
+            expect(item).to_contain_text("Topham & McMillan 2017", timeout=60000)
+            expect(ovl.locator("#citrello-overleaf #bib")).to_contain_text("add citrello.bib")  # not in the file list
+            ovl.screenshot(path=os.path.join(shots, "overleaf-cite.png"))
+            q.press("Enter")
+            ovl.wait_for_function("view.state.doc.toString().includes('As shown in \\\\cite{topham2017}')", timeout=10000)
+            # inside the braces: only the key goes in
+            ovl.evaluate("() => { const d = view.state.doc.toString(); view.dispatch({selection: {anchor: d.indexOf('topham2017}') + 10}}); }")
+            ovl.keyboard.press("Control+Shift+L")
+            q.fill("deep learning")
+            expect(ovl.locator("#citrello-overleaf #list li").first).to_contain_text("LeCun et al. 2015", timeout=60000)
+            ovl.locator("#citrello-overleaf #list li").first.click()
+            ovl.wait_for_function("view.state.doc.toString().includes('\\\\cite{topham2017,lecun2015}')", timeout=10000)
+            # another command, remembered
+            ovl.evaluate("() => view.dispatch({selection: {anchor: 0}})")
+            fab.click()
+            ovl.locator("#citrello-overleaf #cmd").select_option("\\citep")
+            q.fill("lecun")
+            expect(ovl.locator("#citrello-overleaf #list li").first).to_contain_text("LeCun", timeout=60000)
+            q.press("Enter")
+            ovl.wait_for_function("view.state.doc.toString().startsWith('\\\\citep{lecun2015}Wind farms')", timeout=10000)
+            # the .bib link: comes from a Citrello account
+            fab.click()
+            ovl.locator("#citrello-overleaf #getLink").click()
+            expect(ovl.locator("#citrello-overleaf #link")).to_contain_text("Sign in to Citrello first", timeout=30000)
+            # still there after a reload (registered), and the command is remembered
+            ovl.reload()
+            ovl.wait_for_function("window.view", timeout=30000)
+            expect(fab).to_be_visible(timeout=10000)
+            fab.click()
+            expect(ovl.locator("#citrello-overleaf #cmd")).to_have_value("\\citep")
+            assert not errors, errors
+            ctx.close()
+    finally:
+        srv.shutdown()

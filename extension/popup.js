@@ -85,8 +85,38 @@ async function pdfMode() {
   };
 }
 
+// on Overleaf's editor: turn the Cite button on (it asks for access to overleaf.com only), or say it's on
+const OVERLEAF = ["https://www.overleaf.com/project/*", "https://*.overleaf.com/project/*"];
+async function overleafMode() {
+  show("loading", false); show("overleaf"); show("hint", false);
+  const { overleaf, testOverleaf } = await chrome.storage.local.get(["overleaf", "testOverleaf"]);
+  const origins = testOverleaf ? [testOverleaf] : OVERLEAF;
+  const on = !!overleaf && await chrome.permissions.contains({ origins }).catch(() => false);
+  const showOn = () => {
+    $("ovlText").innerHTML = "On ✓ Click <b>🍋 Cite</b> at the bottom right of the editor, or press <b>Ctrl+Shift+L</b> (⌘+Shift+L on a Mac).";
+    show("ovlOn", false); show("ovlNote", false); show("ovlOffRow");
+  };
+  if (on) showOn();
+  $("ovlOn").onclick = async () => {
+    if (!testOverleaf && !(await chrome.permissions.request({ origins }).catch(() => false))) return;
+    const r = await chrome.runtime.sendMessage({ action: "overleaf-on", on: true, tabId });
+    if (r && r.on) showOn(); else fail((r && r.error) || "It couldn't be turned on. Try again.");
+  };
+  $("ovlOff").onclick = async (e) => {
+    e.preventDefault();
+    await chrome.runtime.sendMessage({ action: "overleaf-on", on: false });
+    $("ovlText").textContent = "Off. Reload the Overleaf page to remove the button.";
+    show("ovlOffRow", false);
+  };
+}
+
 async function start() {
   tabId = params.get("tab") ? Number(params.get("tab")) : ((await chrome.tabs.query({ active: true, currentWindow: true }))[0] || {}).id;
+  const tabUrl = ((await chrome.tabs.get(tabId).catch(() => null)) || {}).url || "";
+  const { testOverleaf } = await chrome.storage.local.get("testOverleaf");
+  const ovl = testOverleaf ? new RegExp("^" + testOverleaf.replace(/[.?+^$()|[\]{}]/g, "\\$&").replace(/\*/g, ".*") + "$")
+    : /^https:\/\/([a-z0-9-]+\.)?overleaf\.com\/project\//;
+  if (ovl.test(tabUrl)) return overleafMode();
   let info;
   try {
     [{ result: info }] = await chrome.scripting.executeScript({ target: { tabId }, func: pageInfo });

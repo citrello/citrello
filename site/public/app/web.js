@@ -458,8 +458,42 @@
       if (d.on) bibLinkShow(await bibLinkPush(sess, true));  // the .bib is there straight away
     } catch (e) { bibLinkSay(e.message, "err"); }
   }
+  // the extension's Cite panel in Overleaf asks for the link (make: switch it on first). Not signed in: says so.
+  window.citrelloBibLink = async (make) => {
+    const sess = await cloudSession();
+    if (!sess) return { on: false, signed_in: false };
+    let info = await (await cloudCall(sess, "GET", "/api/biblink")).json().catch(() => ({}));
+    if (!info.on && make) {
+      const r = await cloudCall(sess, "POST", "/api/biblink");
+      info = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(info.error_description || "The link couldn't be made. Try again.");
+      bibLinkOn = true;
+      info = (await bibLinkPush(sess, true)) || info;
+      bibLinkInfo().catch(() => {});
+    }
+    return { on: !!info.on, url: info.url || "", entries: info.entries || 0, saved_at: info.saved_at || 0, signed_in: true };
+  };
+  async function ovlLinkMake() {  // Documents → "Writing in Overleaf?": the same .bib link as in Settings
+    const box = document.getElementById("ovlLink");
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    box.innerHTML = '<span class="muted small">Making your link…</span>';
+    try {
+      const d = await window.citrelloBibLink(true);
+      if (!d.signed_in) {
+        box.innerHTML = '<div class="notice warn" style="margin:0">Sign in first (Settings → Account): the link comes from your account.</div>';
+        return;
+      }
+      box.innerHTML = `<div class="g-copy"><code id="ovlLinkUrl">${esc(d.url)}</code><button data-copy-el="ovlLinkUrl">Copy</button></div>
+        <p class="small" style="margin:6px 0 0">In Overleaf: <b>New file → From external URL</b>, paste it, name it <code>citrello.bib</code>,
+        and use <code>\\bibliography{citrello}</code> (biblatex: <code>\\addbibresource{citrello.bib}</code>). After adding papers, open
+        <code>citrello.bib</code> in Overleaf and click <b>Refresh</b>. Anyone with the link can read your reference list; you can make a new one in Settings.</p>`;
+    } catch (err) {
+      box.innerHTML = `<div class="notice err" style="margin:0">${esc(err.message)}</div><button id="ovlLinkMake">Try again</button>`;
+    }
+  }
   document.addEventListener("click", async (e) => {
     const id = e.target && e.target.id;
+    if (id === "ovlLinkMake") return ovlLinkMake();
     if (id === "bibLinkOn") return bibLinkAction("POST", "/api/biblink");
     if (id === "bibLinkReset") {
       if (confirm("Make a new link? The old one stops working, so Overleaf needs the new one.")) return bibLinkAction("POST", "/api/biblink/reset");

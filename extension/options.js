@@ -18,3 +18,15 @@ document.getElementById("notice").addEventListener("change", async (e) => {
   await chrome.storage.local.set({ notice: on });
   document.getElementById("saved").textContent = "Saved.";
 });
+
+// the Cite button in Overleaf (off unless turned on; asks for access to overleaf.com only)
+const OVERLEAF = ["https://www.overleaf.com/project/*", "https://*.overleaf.com/project/*"];
+chrome.storage.local.get("overleaf").then(async ({ overleaf }) => {
+  document.getElementById("overleaf").checked = !!overleaf && await chrome.permissions.contains({ origins: OVERLEAF }).catch(() => false);
+});
+document.getElementById("overleaf").addEventListener("change", async (e) => {
+  const on = e.target.checked;
+  if (on && !(await chrome.permissions.request({ origins: OVERLEAF }).catch(() => false))) { e.target.checked = false; return; }
+  await chrome.runtime.sendMessage({ action: "overleaf-on", on });
+  document.getElementById("saved").textContent = on ? "Saved. Open (or reload) your Overleaf project." : "Saved.";
+});

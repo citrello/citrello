@@ -192,10 +192,71 @@ async function addTextHere(tabId, key) {
   return { ok: true };
 }
 
+// ---------- Cite in Overleaf (overleaf.js) ----------
+// Turned on by the person (toolbar panel or options): that asks for access to overleaf.com only, then the script runs
+// on Overleaf's editor pages. Off by default, so installing or updating the extension never asks for more access.
+const OVERLEAF = ["https://www.overleaf.com/project/*", "https://*.overleaf.com/project/*"];
+async function overleafMatches() {  // the tests' pretend Overleaf, on this computer
+  const { testOverleaf } = await chrome.storage.local.get("testOverleaf");
+  return testOverleaf ? [testOverleaf] : OVERLEAF;
+}
+async function overleafSync() {  // the script registered exactly when it's turned on (and allowed)
+  const { overleaf } = await chrome.storage.local.get("overleaf");
+  const matches = await overleafMatches();
+  const allowed = await chrome.permissions.contains({ origins: matches }).catch(() => false);
+  const had = (await chrome.scripting.getRegisteredContentScripts({ ids: ["overleaf"] }).catch(() => [])).length > 0;
+  if (had) await chrome.scripting.unregisterContentScripts({ ids: ["overleaf"] }).catch(() => {});
+  if (overleaf && allowed) {
+    await chrome.scripting.registerContentScripts([{ id: "overleaf", matches, js: ["overleaf.js"], runAt: "document_idle" }]);
+    return true;
+  }
+  return false;
+}
+chrome.runtime.onStartup && chrome.runtime.onStartup.addListener(() => { overleafSync().catch(() => {}); });
+chrome.runtime.onInstalled && chrome.runtime.onInstalled.addListener(() => { overleafSync().catch(() => {}); });
+
+// in the page's own world, where Overleaf's editor (CodeMirror 6) is: \cite{key} at the cursor, or only the key
+// when the cursor is inside a \cite{...} already
+function overleafInsert(key, cmd) {
+  const el = document.querySelector(".cm-content");
+  const t = el && (el.cmTile || el.cmView);
+  const view = t && ((t.root && t.root.view) || (t.rootView && t.rootView.view) || t.view);
+  if (!view || !view.dispatch || !view.state) return { ok: false };
+  const st = view.state, sel = st.selection.main, line = st.doc.lineAt(sel.from);
+  const before = st.doc.sliceString(line.from, sel.from), after = st.doc.sliceString(sel.to, line.to);
+  const open = /\\[A-Za-z]*cite[A-Za-z]*\*?(\[[^\]]*\]){0,2}\{([^{}]*)$/.exec(before);
+  const close = /^([^{}]*)\}/.exec(after);
+  let text;
+  if (open && close && sel.empty) {
+    const inside = open[2], rest = close[1];
+    if ((inside + "," + rest).split(",").map((k) => k.trim()).includes(key)) { view.focus(); return { ok: true, already: true }; }
+    text = (!inside.trim() || /,\s*$/.test(inside) ? "" : ",") + key + (rest.trim() && !/^\s*,/.test(rest) ? "," : "");
+  } else {
+    text = `${cmd}{${key}}`;
+  }
+  view.dispatch(Object.assign(st.replaceSelection(text), { scrollIntoView: true, userEvent: "input" }));
+  view.focus();
+  return { ok: true, text };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg) return;
   if (msg.action === "citrello-api") {  // from the toolbar panel
     citrelloApi(msg).then(reply, (e) => reply({ error: String(e && e.message || e) }));
+    return true;
+  }
+  if (msg.action === "overleaf-insert" && sender.tab && msg.key) {  // the Cite panel in Overleaf
+    const cmd = /^\\[A-Za-z]+$/.test(msg.cmd || "") ? msg.cmd : "\\cite";
+    chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, world: "MAIN",
+                                     func: overleafInsert, args: [String(msg.key), cmd] })
+      .then(([res]) => reply((res && res.result) || { ok: false }), () => reply({ ok: false }));
+    return true;
+  }
+  if (msg.action === "overleaf-on") {  // the toolbar panel or the options turned Cite in Overleaf on or off
+    chrome.storage.local.set({ overleaf: !!msg.on }).then(overleafSync).then(async (on) => {
+      if (on && msg.tabId) await chrome.scripting.executeScript({ target: { tabId: msg.tabId }, files: ["overleaf.js"] }).catch(() => {});
+      reply({ ok: true, on });
+    }, (e) => reply({ ok: false, error: String(e && e.message || e) }));
     return true;
   }
   if (msg.action === "bridge-here" && sender.tab) {  // the Citrello tab with the library (or the desktop app) has loaded

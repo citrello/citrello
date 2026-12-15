@@ -63,6 +63,15 @@
     <div class="notice ok" id="doneMsg"></div>
     <div class="row"><button class="primary" id="copy">Copy citation marker</button></div>
   </div>
+  <div id="overleaf" class="hidden">
+    <div class="card">
+      <div class="title">Cite in Overleaf</div>
+      <div class="meta" id="ovlText">A <b>Cite</b> button in Overleaf's editor: search your Citrello library, click, and <code>\cite{key}</code> goes where you're typing.</div>
+    </div>
+    <div class="row"><button class="primary" id="ovlOn">Turn on Cite in Overleaf</button></div>
+    <p class="small" id="ovlNote" style="margin:8px 0 0">Your browser asks to let Citrello use overleaf.com. It reads nothing else.</p>
+    <p class="small hidden" id="ovlOffRow" style="margin:8px 0 0"><a href="#" id="ovlOff">Turn it off</a></p>
+  </div>
   <div id="error" class="notice err hidden"></div>
   <p class="small hidden" id="noticeOffer" style="margin:10px 0 0">Want Citrello to tell you when you open a paper whose full text it doesn't have? <a href="#" id="noticeOn">Turn it on</a></p>
   <p class="small" id="hint" style="margin:10px 0 0">Shortcut: <b id="shortcut">Alt+Shift+C</b></p>

@@ -32,6 +32,9 @@ export const FEATURE_GROUPS = [
     word_convert: "Converted citations in Word", word_suggest: "Used “Wang et al.” suggestions",
     word_claim_check: "Checked a claim with Claude (Word)",
   }],
+  ["Overleaf (browser extension)", {
+    overleaf_cite: "Cited in Overleaf", overleaf_add: "Added a reference from Overleaf",
+  }],
 ];
 export const FEATURES = new Set(FEATURE_GROUPS.flatMap(([, f]) => Object.keys(f)));
 export const PLACES = ["desktop", "web", "word"];
