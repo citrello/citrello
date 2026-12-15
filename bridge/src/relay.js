@@ -38,8 +38,8 @@ export class Relay extends DurableObject {
     const url = new URL(request.url);
     if (url.pathname === "/connect") return this.connect(request);
     if (url.pathname === "/rpc") {
-      const { msg, email, userId } = await request.json();
-      return Response.json({ reply: await this.rpc(msg, email, userId) });
+      const { msg, email, userId, ai } = await request.json();
+      return Response.json({ reply: await this.rpc(msg, email, userId, ai) });
     }
     if (url.pathname === "/status") return Response.json(this.status());
     if (url.pathname === "/disconnect") {
@@ -151,7 +151,7 @@ export class Relay extends DurableObject {
     return !!r;
   }
 
-  async rpc(msg, email, userId) {
+  async rpc(msg, email, userId, ai) {
     if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") {
       return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
     }
@@ -181,7 +181,7 @@ export class Relay extends DurableObject {
     if (reply) {
       if (tool) {
         const failed = !!(reply.error || (reply.result && reply.result.isError));
-        await noteToolCall(this.env, tool, failed ? "error" : "ok");
+        await noteToolCall(this.env, tool, failed ? "error" : "ok", ai);
         if (failed) await noteToolError(this.env, tool, errorText(reply));
       }
       return reply;
@@ -193,14 +193,14 @@ export class Relay extends DurableObject {
       desktop = await this.hasDesktop(userId);
       const answer = await offlineCall(this.env, userId, email, params, { lock: (fn) => this.lock(fn), hasDesktop: desktop });
       if (answer) {
-        await noteToolCall(this.env, tool, answer.isError ? "cloud_error" : "cloud");
+        await noteToolCall(this.env, tool, answer.isError ? "cloud_error" : "cloud", ai);
         if (answer.isError) await noteToolError(this.env, tool, errorText(answer));
         return ok(answer);
       }
     }
     if (method === "tools/call") {
       // the dashboard tells apart a desktop library that is closed from a cloud copy that couldn't be read
-      await noteToolCall(this.env, tool, desktop ? "closed_desktop" : "closed");
+      await noteToolCall(this.env, tool, desktop ? "closed_desktop" : "closed", ai);
       return ok({ content: [{ type: "text", text: OFFLINE_TEXT.replace("{who}", email || "the same email") }], isError: true });
     }
     return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };

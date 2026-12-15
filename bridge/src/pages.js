@@ -288,9 +288,31 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     const toolRows = Object.values(tools).sort((a, b) => b.total - a.total);
     const allCalls = toolRows.reduce((a, t) => a + t.total, 0), closed = toolRows.reduce((a, t) => a + (t.closed || 0) + (t.closed_desktop || 0), 0);
 
-    const steps = [["Asked for a sign-in code", (f.signed_up || 0) + (f.sign_in_unfinished || 0)], ["Signed up", f.signed_up], ["Connected Claude or ChatGPT", f.connected_ai], ["Used Citrello from their AI", f.used_ai],
+    // ChatGPT and Claude side by side (by_ai: connected/used from the start, active days and requests from 15 Dec)
+    const B = s.by_ai || {}, AI_NAMES = [["chatgpt", "ChatGPT"], ["claude", "Claude"], ["other", "Other AI apps"]];
+    const aiTools = {}, aiReq = {}, aiOk = {};
+    for (const r of B.tools_30d || []) {
+      const t = (aiTools[r.tool] = aiTools[r.tool] || {}); t[r.ai] = (t[r.ai] || 0) + r.n;
+      aiReq[r.ai] = (aiReq[r.ai] || 0) + r.n;
+      if (r.outcome === "ok" || r.outcome === "cloud") aiOk[r.ai] = (aiOk[r.ai] || 0) + r.n;
+    }
+    const g = (o, k) => (o || {})[k] || 0;
+    const aiRow = (label, fn, note) => '<tr><td>' + esc(label) + (note ? ' <span class="muted">' + esc(note) + '</span>' : '') + '</td>' +
+      AI_NAMES.map(([k]) => '<td class="n">' + fn(k) + '</td>').join("") + '</tr>';
+    const fromAi = B.since ? "from " + nice(B.since) : "from 15 Dec 2026";
+    const aiTable = '<h2>ChatGPT and Claude</h2><div class="tablewrap"><table><tr><th></th>' + AI_NAMES.map(([, t]) => '<th class="n">' + t + '</th>').join("") + '</tr>' +
+      aiRow("Connected", (k) => fmt(g(B.connected, k))) +
+      aiRow("Used Citrello from it", (k) => fmt(g(B.used, k))) +
+      aiRow("Active today", (k) => fmt(g(B.active_today, k)), fromAi) +
+      aiRow("Active in the last 7 days", (k) => fmt(g(B.active_7d, k)), fromAi) +
+      aiRow("Requests (30 days)", (k) => fmt(g(aiReq, k)), fromAi) +
+      aiRow("Requests that worked", (k) => g(aiReq, k) ? pct(g(aiOk, k), g(aiReq, k)) : "–", fromAi) +
+      '</table></div><p class="note">“Other AI apps”: connectors with a local address, such as Claude Code or Codex. Someone who connected both ChatGPT and Claude counts under both.</p>';
+
+    const steps = [["Asked for a sign-in code", (f.signed_up || 0) + (f.sign_in_unfinished || 0)], ["Signed up", f.signed_up], ["Connected Claude or ChatGPT", f.connected_ai], ["   · ChatGPT", g(B.connected, "chatgpt")], ["   · Claude", g(B.connected, "claude")],
+                   ["Used Citrello from their AI", f.used_ai], ["   · ChatGPT", g(B.used, "chatgpt")], ["   · Claude", g(B.used, "claude")],
                    ["Opened Citrello (app, web or Word)", f.opened_citrello], ["Checked claims", f.checked_claims], ["Paying", f.paying]];
-    const VIA = { ai: "Claude/ChatGPT", web: "web app", desktop: "desktop", word: "Word" };
+    const VIA = { ai: "Claude/ChatGPT", ai_chatgpt: "of which ChatGPT", ai_claude: "of which Claude", web: "web app", desktop: "desktop", word: "Word" };
     const coh = s.cohorts || [];
     const heat = (a, b, ok) => { if (!ok) return '<span class="muted">·</span>'; const p = b ? a / b : 0;
       return '<span class="heat" style="background:rgba(29,63,143,' + (0.06 + p * 0.8).toFixed(2) + ');color:' + (p > 0.45 ? '#fff' : 'inherit') + '">' + pct(a, b) + '</span>'; };
@@ -314,19 +336,22 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
       '<div class="two" style="margin-top:12px"><div class="card"><h3>People active per day</h3><div class="muted">Used Citrello in any way: Claude/ChatGPT, web app, desktop or Word · today/month: ' + stick + '</div><div class="chart" id="cAct"></div></div>' +
         '<div class="card"><h3>Claude and ChatGPT requests per day</h3><div class="muted">Tool calls through the connector</div><div class="chart" id="cCalls"></div></div></div>' +
       '<h2>How far people get</h2><div class="two"><div class="card funnel">' +
-        steps.map(([t, n]) => '<div class="row"><div>' + esc(t) + '</div><div class="track"><div class="fill" style="width:' + (steps[0][1] ? 100 * (n || 0) / steps[0][1] : 0).toFixed(1) + '%"></div></div>' +
+        steps.map(([t, n]) => '<div class="row"><div' + (t.startsWith(" ") ? ' style="padding-left:16px;color:var(--muted)"' : '') + '>' + esc(t.trim()) + '</div><div class="track"><div class="fill" style="width:' + (steps[0][1] ? 100 * (n || 0) / steps[0][1] : 0).toFixed(1) + '%"></div></div>' +
           '<div class="num">' + fmt(n) + ' <small>' + pct(n || 0, steps[0][1]) + '</small></div></div>').join("") +
         '<p class="note">Each line counts the accounts that ever got there. "Used Citrello from their AI" counts from ' + (since ? nice(since) : "today") + '.</p></div>' +
         '<div class="card"><h3>Came back after their first day</h3><div class="hero">' + pct(ret.came_back, ret.eligible) + '</div>' +
           '<div class="muted">' + fmt(ret.came_back) + ' of ' + fmt(ret.eligible) + ' accounts older than a day used Citrello again on a later day.</div>' +
           '<h3 style="margin-top:18px">Claude/ChatGPT requests that failed because Citrello was closed</h3><div class="hero" style="font-size:32px">' + pct(closed, allCalls) + '</div>' +
           '<div class="muted">' + fmt(closed) + ' of ' + fmt(allCalls) + ' requests in the last 30 days.</div></div></div>' +
-      '<h2>What people ask Claude and ChatGPT to do (30 days)</h2><div class="tablewrap"><table><tr><th>Tool</th><th class="n">Requests</th><th class="n">Answered by open Citrello</th>' +
+      aiTable +
+      '<h2>What people ask Claude and ChatGPT to do (30 days)</h2><div class="tablewrap"><table><tr><th>Tool</th><th class="n">Requests</th><th class="n">ChatGPT</th><th class="n">Claude</th><th class="n">Answered by open Citrello</th>' +
         '<th class="n">From the cloud copy</th><th class="n">Citrello closed</th><th class="n">Errors</th><th class="n">Worked</th></tr>' +
         (toolRows.length ? toolRows.map((t) => { const okN = (t.ok || 0) + (t.cloud || 0);
-          return '<tr><td>' + esc(t.tool) + '</td><td class="n">' + fmt(t.total) + '</td><td class="n">' + fmt(t.ok || 0) + '</td><td class="n">' + fmt(t.cloud || 0) +
+          return '<tr><td>' + esc(t.tool) + '</td><td class="n">' + fmt(t.total) + '</td><td class="n">' + fmt(g(aiTools[t.tool], "chatgpt")) + '</td><td class="n">' + fmt(g(aiTools[t.tool], "claude")) +
+            '</td><td class="n">' + fmt(t.ok || 0) + '</td><td class="n">' + fmt(t.cloud || 0) +
             '</td><td class="n">' + fmt((t.closed || 0) + (t.closed_desktop || 0)) + (t.closed_desktop ? ' <span class="muted">(' + t.closed_desktop + ' desktop)</span>' : '') + '</td><td class="n">' + fmt((t.error || 0) + (t.cloud_error || 0)) + '</td><td class="n">' + pct(okN, t.total) + '</td></tr>'; }).join("")
-          : '<tr><td colspan="7" class="muted">No requests recorded yet</td></tr>') + '</table></div>' +
+          : '<tr><td colspan="9" class="muted">No requests recorded yet</td></tr>') + '</table></div>' +
+      '<p class="note">ChatGPT and Claude columns count ' + esc(fromAi) + '.</p>' +
       '<h2>Why requests failed (last 30 days)</h2><div class="tablewrap"><table><tr><th>Tool</th><th>Reason</th><th class="n">Times</th></tr>' +
         ((s.tool_errors_30d || []).length ? s.tool_errors_30d.map((r) => '<tr><td>' + esc(r.tool) + '</td><td>' + esc(ERROR_WORDS[r.kind] || r.kind) + '</td><td class="n">' + fmt(r.n) + '</td></tr>').join("")
           : '<tr><td colspan="3" class="muted">No failed requests recorded yet (reasons are recorded from 9 December 2026)</td></tr>') + '</table></div>' +
@@ -350,7 +375,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
       '<h2>Desktop app (anonymous daily count)</h2><div class="kpis">' + kpi(i.active_1d, "used today") + kpi(i.active_7d, "used in 7 days") + kpi(i.active_30d, "used in 30 days") +
         kpi(i.new_7d, "new in 7 days") + kpi(i.returning_30d, "came back, 30 days") + kpi(i.total, "installs ever") + '</div>' +
       '<h2>Accounts</h2><div class="bar" style="margin-bottom:10px"><input id="q" placeholder="Search emails" value="' + esc(query) + '" style="max-width:280px">' +
-        '<div class="chips" id="chips">' + [["all", "All"], ["open", "Open now"], ["ai", "Used from AI"], ["connected", "Connected, never used"], ["news", "Feature emails"]]
+        '<div class="chips" id="chips">' + [["all", "All"], ["open", "Open now"], ["ai", "Used from AI"], ["chatgpt", "ChatGPT"], ["claude", "Claude"], ["connected", "Connected, never used"], ["news", "Feature emails"]]
           .map(([k, t]) => '<button data-f="' + k + '" class="' + (filter === k ? "on" : "") + '">' + t + '</button>').join("") + '</div>' +
         '<button class="link" id="csv">Download as CSV</button></div><div class="tablewrap" id="acctTable"></div>' +
       '<p class="note">For running Citrello. Send feature emails only to people with “Yes” under Feature emails.</p>';
@@ -402,22 +427,25 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
   function shown() {
     const q = query.trim().toLowerCase();
     return U.filter((r) => (!q || String(r.email).toLowerCase().includes(q)) &&
-      (filter === "all" || filter === "open" && r.online || filter === "ai" && r.used_ai || filter === "connected" && r.connector && !r.used_ai || filter === "news" && r.newsletter));
+      (filter === "all" || filter === "open" && r.online || filter === "ai" && r.used_ai || filter === "connected" && r.connector && !r.used_ai || filter === "news" && r.newsletter ||
+       (filter === "chatgpt" || filter === "claude") && String(r.ais || "").split(",").includes(filter)));
   }
+  const aiNames = (ais) => String(ais || "").split(",").filter(Boolean).sort()
+    .map((a) => ({ chatgpt: "ChatGPT", claude: "Claude", other: "Other" }[a] || a)).join(" + ") || "–";
   function renderUsers() {
     const all = shown(), rows = showAll ? all : all.slice(0, 50);
-    $("acctTable").innerHTML = '<table><tr><th>Email</th><th>Signed up</th><th>Last active</th><th class="n">Active days</th><th>Uses</th><th>Claude or ChatGPT</th>' +
+    $("acctTable").innerHTML = '<table><tr><th>Email</th><th>Signed up</th><th>Last active</th><th class="n">Active days</th><th>Uses</th><th>AI</th><th>Claude or ChatGPT</th>' +
       '<th class="n">Claim checks</th><th>Plan</th><th>Feature emails</th></tr>' +
       (rows.map((r) => '<tr><td>' + (r.online ? '<i class="live" title="Citrello open now"></i>' : '') + esc(r.email) +
         (r.reviewer ? ' <span class="muted">(reviewer account)</span>' : '') + '</td><td>' + day(r.created_at) + '</td><td>' + ago(r.last_seen) +
-        '</td><td class="n">' + (r.active_days || "–") + '</td><td>' + esc(r.places || "–") + '</td><td>' + (r.used_ai ? "Uses it" : r.connector ? "Connected" : "–") +
+        '</td><td class="n">' + (r.active_days || "–") + '</td><td>' + esc(r.places || "–") + '</td><td>' + esc(aiNames(r.ais)) + '</td><td>' + (r.used_ai ? "Uses it" : r.connector ? "Connected" : "–") +
         '</td><td class="n">' + (r.claim_checks || "–") + '</td><td>' + esc(r.plan || "–") + '</td><td>' + (r.newsletter ? "Yes" : "–") + '</td></tr>').join("") ||
-       '<tr><td colspan="9" class="muted">Nobody here</td></tr>') + '</table>' +
+       '<tr><td colspan="10" class="muted">Nobody here</td></tr>') + '</table>' +
       (all.length > rows.length ? '<p style="padding:8px 12px;margin:0"><button class="link" id="more">Show all ' + all.length + '</button></p>' : '');
     if ($("more")) $("more").onclick = () => { showAll = true; renderUsers(); };
   }
   function downloadCsv() {
-    const cols = ["email", "created_at", "last_seen", "active_days", "places", "connector", "used_ai", "claim_checks", "plan", "newsletter"];
+    const cols = ["email", "created_at", "last_seen", "active_days", "places", "ais", "connector", "used_ai", "claim_checks", "plan", "newsletter"];
     const cell = (v) => { v = v == null ? "" : String(v); return /[",\\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     const when = (t) => t ? new Date(t * 1000).toISOString() : "";
     const csv = [cols.join(",")].concat(shown().map((r) => cols.map((k) => cell(k === "created_at" || k === "last_seen" ? when(r[k]) : r[k])).join(","))).join("\\n");
@@ -433,7 +461,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
   async function copyForClaude() {
     const d = (t) => t ? new Date(t * 1000).toISOString().slice(0, 10) : "";
     const accounts = U.filter((r) => !r.reviewer).map((r) => [d(r.created_at), d(r.last_seen), r.active_days || 0, r.places || "",
-      r.used_ai ? "uses AI" : r.connector ? "connected" : "", r.claim_checks || 0, r.plan || "", r.newsletter ? 1 : 0, r.online ? "open now" : ""].join("|"));
+      (r.used_ai ? "uses AI" : r.connector ? "connected" : "") + (r.ais ? " (" + r.ais + ")" : ""), r.claim_checks || 0, r.plan || "", r.newsletter ? 1 : 0, r.online ? "open now" : ""].join("|"));
     const text = "Citrello dashboard snapshot, " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC (no emails)\\n\\n" +
       "NUMBERS (JSON):\\n" + JSON.stringify(S) + "\\n\\nACCOUNTS (" + accounts.length + ", newest first; signed up|last active|active days|uses|Claude or ChatGPT|claim checks|plan|feature emails|now):\\n" +
       accounts.join("\\n");

@@ -12,10 +12,28 @@ export async function noteActive(env, userId, via) {
   } catch (e) { console.error("activity", e && e.message); }
 }
 
-export async function noteToolCall(env, tool, outcome) {
+// Which AI app a connector belongs to, from the OAuth client it registered (its name and where it sends people back):
+// ChatGPT (chatgpt.com, openai.com), Claude (claude.ai, claude.com: the Claude apps and website), else "other" (e.g.
+// Claude Code or Codex, which use a localhost address). AI_SQL does the same in SQL for a joined oauth_clients "c".
+export const AIS = ["chatgpt", "claude", "other"];
+export function aiOf(client) {
+  const s = `${(client && client.name) || ""} ${(client && client.redirect_uris) || ""}`;
+  if (/chatgpt|openai/i.test(s)) return "chatgpt";
+  if (/claude|anthropic/i.test(s)) return "claude";
+  return "other";
+}
+export const AI_SQL = `CASE WHEN c.name LIKE '%chatgpt%' OR c.name LIKE '%openai%' OR c.redirect_uris LIKE '%chatgpt%' OR c.redirect_uris LIKE '%openai%' THEN 'chatgpt'
+  WHEN c.name LIKE '%claude%' OR c.name LIKE '%anthropic%' OR c.redirect_uris LIKE '%claude%' OR c.redirect_uris LIKE '%anthropic%' THEN 'claude' ELSE 'other' END`;
+
+export async function noteToolCall(env, tool, outcome, ai) {
+  const name = String(tool || "?").slice(0, 40);
   try {
     await env.DB.prepare(`INSERT INTO tool_calls (day, tool, outcome, n) VALUES (?, ?, ?, 1)
-        ON CONFLICT (day, tool, outcome) DO UPDATE SET n = n + 1`).bind(today(), String(tool || "?").slice(0, 40), outcome).run();
+        ON CONFLICT (day, tool, outcome) DO UPDATE SET n = n + 1`).bind(today(), name, outcome).run();
+    if (AIS.includes(ai)) {
+      await env.DB.prepare(`INSERT INTO tool_calls_ai (day, ai, tool, outcome, n) VALUES (?, ?, ?, ?, 1)
+          ON CONFLICT (day, ai, tool, outcome) DO UPDATE SET n = n + 1`).bind(today(), ai, name, outcome).run();
+    }
   } catch (e) { console.error("tool_calls", e && e.message); }
 }
 

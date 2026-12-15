@@ -9,7 +9,7 @@
 //   /device/connect            the app's WebSocket
 //   /admin/stats|broadcast     user counts and feature emails (ADMIN_TOKEN)
 import { Relay } from "./relay.js";
-import { noteActive, placeOf, countUsage } from "./activity.js";
+import { noteActive, placeOf, countUsage, aiOf, AI_SQL } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
 import { isReviewer, reviewerCode } from "./reviewer.js";
 import * as pages from "./pages.js";
@@ -550,7 +550,8 @@ async function mcp(request, env) {
     "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="${SCOPE}"` });
   const tok = bearer(request);
   if (!tok.startsWith("cat_")) return unauthorized();
-  const row = await env.DB.prepare(`SELECT t.user_id, u.email, u.last_seen FROM oauth_tokens t JOIN users u ON u.id = t.user_id
+  const row = await env.DB.prepare(`SELECT t.user_id, u.email, u.last_seen, c.name AS client_name, c.redirect_uris
+      FROM oauth_tokens t JOIN users u ON u.id = t.user_id LEFT JOIN oauth_clients c ON c.id = t.client_id
       WHERE t.token_hash = ? AND t.kind = 'access' AND t.expires_at > ?`).bind(await hashHex(tok), now()).first();
   if (!row) return unauthorized();
 
@@ -559,7 +560,9 @@ async function mcp(request, env) {
   if (row.last_seen < now() - 600) {
     await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now(), row.user_id).run();
   }
+  const ai = aiOf({ name: row.client_name, redirect_uris: row.redirect_uris });  // chatgpt, claude or other
   await noteActive(env, row.user_id, "ai");  // Claude or ChatGPT used Citrello today
+  await noteActive(env, row.user_id, "ai_" + ai);  // ... and which one
   await countUsage(env, "mcp_request");
 
   let body;
@@ -569,7 +572,7 @@ async function mcp(request, env) {
   const msgs = Array.isArray(body) ? body : [body];
   const replies = [];
   for (const msg of msgs) {
-    const { reply } = await relayCall(env, row.user_id, "/rpc", { msg, email: row.email, userId: row.user_id });
+    const { reply } = await relayCall(env, row.user_id, "/rpc", { msg, email: row.email, userId: row.user_id, ai });
     if (reply) replies.push(reply);
   }
   if (!replies.length) return new Response(null, { status: 202, headers: CORS });
@@ -901,6 +904,10 @@ async function adminActivity(env, t) {
     features_7d: await all(`SELECT feature, SUM(n) AS n, SUM(people) AS people FROM feature_counts WHERE day >= ? GROUP BY feature`, d7).catch(() => []),
     tool_errors_30d: await all(`SELECT tool, kind, SUM(n) AS n FROM tool_errors WHERE day >= ? GROUP BY tool, kind ORDER BY n DESC`, d30).catch(() => []),
     tool_calls_by_day: await all(`SELECT day, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY day, outcome ORDER BY day`, d90),
+    // ChatGPT and Claude side by side. Connected / used: from the connectors people added (their OAuth client), so
+    // it covers everyone since the start; someone with both counts under both. Active days and requests per AI are
+    // recorded from 15 December 2026 (activity "ai_<which>", table tool_calls_ai).
+    by_ai: await byAi(env, all, d1, d7, d30),
     capacity: await adminCapacity(env, t),
     // weekly sign-up groups: how many were active again 1, 2, 3... weeks after signing up
     cohorts: await all(`SELECT strftime('%Y-%W', u.created_at, 'unixepoch') AS week, MIN(date(u.created_at, 'unixepoch')) AS starts,
@@ -912,6 +919,27 @@ async function adminActivity(env, t) {
         FROM users u LEFT JOIN activity_days a ON a.user_id = u.id WHERE u.created_at > ?
         GROUP BY week ORDER BY week DESC LIMIT 10`, t - 70 * 86400),
   };
+}
+
+async function byAi(env, all, d1, d7, d30) {
+  const per = (rows) => Object.fromEntries(rows.map((r) => [r.ai, r.n]));
+  const tokensAi = `SELECT DISTINCT o.user_id, ${AI_SQL} AS ai FROM oauth_tokens o JOIN oauth_clients c ON c.id = o.client_id`;
+  const activeAi = (from) => all(`SELECT substr(via, 4) AS ai, COUNT(DISTINCT user_id) AS n FROM activity_days
+      WHERE via LIKE 'ai_%' AND day >= ? GROUP BY via`, from).then(per);
+  try {
+    return {
+      connected: per(await all(`SELECT ai, COUNT(DISTINCT user_id) AS n FROM (${tokensAi}) GROUP BY ai`)),
+      // used it: a day of activity through that AI, or (before 15 Dec) through any AI while connected only to that one
+      used: per(await all(`SELECT ai, COUNT(DISTINCT user_id) AS n FROM (
+          SELECT user_id, substr(via, 4) AS ai FROM activity_days WHERE via LIKE 'ai_%'
+          UNION SELECT t.user_id, t.ai FROM (${tokensAi}) t WHERE EXISTS (SELECT 1 FROM activity_days a WHERE a.user_id = t.user_id AND a.via = 'ai')
+            AND (SELECT COUNT(DISTINCT x.ai) FROM (${tokensAi}) x WHERE x.user_id = t.user_id) = 1
+        ) GROUP BY ai`)),
+      active_today: await activeAi(d1), active_7d: await activeAi(d7), active_30d: await activeAi(d30),
+      tools_30d: await all(`SELECT ai, tool, outcome, SUM(n) AS n FROM tool_calls_ai WHERE day >= ? GROUP BY ai, tool, outcome`, d30),
+      since: (await env.DB.prepare("SELECT MIN(day) AS d FROM tool_calls_ai").first() || {}).d || null,
+    };
+  } catch (e) { console.error("by_ai", e && e.message); return null; }
 }
 
 // The newest accounts, for the dashboard: who signed up, when, and whether they use Citrello with their AI or a plan.
@@ -926,6 +954,7 @@ async function adminUsers(request, env) {
       (SELECT COUNT(*) FROM credit_log c WHERE c.user_id = u.id AND c.what = 'claim check') AS claim_checks,
       (SELECT COUNT(DISTINCT a.day) FROM activity_days a WHERE a.user_id = u.id) AS active_days,
       EXISTS (SELECT 1 FROM activity_days a WHERE a.user_id = u.id AND a.via = 'ai') AS used_ai,
+      (SELECT GROUP_CONCAT(DISTINCT ${AI_SQL}) FROM oauth_tokens o JOIN oauth_clients c ON c.id = o.client_id WHERE o.user_id = u.id) AS ais,
       EXISTS (SELECT 1 FROM devices d WHERE d.user_id = u.id AND d.online_since IS NOT NULL) AS online,
       (SELECT GROUP_CONCAT(DISTINCT CASE WHEN d.name = 'Web browser' OR d.name LIKE '%(web app)' THEN 'web app' WHEN d.name LIKE 'Word%' THEN 'Word' ELSE 'desktop' END)
          FROM devices d WHERE d.user_id = u.id) AS places

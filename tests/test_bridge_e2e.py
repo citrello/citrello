@@ -124,6 +124,13 @@ def test_end_to_end():
     stats = json.loads(raw)
     assert st == 200 and stats["users"] >= 1
     assert stats["installs"]["active_1d"] >= 1 and any(r["os"] == "mac" for r in stats["installs"]["by_os_30d"])
+    # ChatGPT and Claude apart: this client sends people back to chatgpt.com, so it counts as ChatGPT
+    ai = stats["by_ai"]
+    assert ai["connected"]["chatgpt"] >= 1 and ai["used"]["chatgpt"] >= 1 and ai["active_today"]["chatgpt"] >= 1
+    assert any(r["ai"] == "chatgpt" and r["tool"] == "search_references" and r["outcome"] == "ok" for r in ai["tools_30d"])
+    st, _, raw = call("GET", "/admin/users?limit=500", headers={"Authorization": "Bearer testadmin"})
+    me_row = next(u for u in json.loads(raw)["users"] if u["email"] == EMAIL)
+    assert me_row["ais"] == "chatgpt"
     assert call("GET", "/admin/stats", headers={"Authorization": "Bearer nope"})[0] == 401
     assert call("POST", "/admin/broadcast", {"subject": "s", "text": "t"}, {"Authorization": "Bearer testadmin"})[0] == 400
 
