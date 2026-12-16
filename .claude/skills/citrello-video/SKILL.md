@@ -7,7 +7,8 @@ description: Plan, script and edit Armin's short videos about Citrello for TikTo
 
 Armin (founder, PhD researcher, English is his second language, not a video editor) records himself talking and
 records the app's screen. This skill turns an idea into a plan he can record, and his footage into finished videos
-and post text. Read `references/patterns.md` before proposing anything: it holds the hook bank, six storyline
+and post text. Read `references/product.md` for what Citrello is and does (all features, prices, privacy wording,
+links), and `references/patterns.md` before proposing anything: it holds the hook bank, six storyline
 templates with timings, platform rules, caption rules, honest CTAs and the avoid list. `references/research.md` has
 the evidence and sources behind them.
 
@@ -24,7 +25,7 @@ the evidence and sources behind them.
    fake urgency, AI-sounding copy.
 
 ## Hard rules (check every plan, script, caption and frame against these)
-- Product facts only as listed in patterns.md ("Product facts"). Every account gets 100 free credits **once, not
+- Product facts only as listed in product.md and patterns.md ("Product facts"). Every account gets 100 free credits **once, not
   for a limited time**: about 33 papers (3 credits per paper). Never "limited time", "today only", "unlimited".
   If Armin wants a real time-limited offer, it has to be built in the bridge first (`bridge/src/credits.js`), with
   his OK; until then the copy says what is true.
@@ -52,8 +53,15 @@ Ask (or infer from his message) the topic, the platform(s) and what he can show 
 Keep this short and concrete; he records on his phone.
 
 ### 2. Getting the footage
-He uploads files to the draft GitHub release used for video files ("Video files (do not publish)") or attaches
-them. Download release assets with
+**On Armin's own computer** (a local Claude Code session opened on his videos folder, e.g. `Citrello videos/` with
+`raw/` for recordings and `finished/` for results): read the recordings from `raw/`, work in a temporary folder, and
+save the finished videos, cover and post text in `finished/` with clear names (`2026-12-16 reviewer-catch tiktok.mp4`).
+The script is wherever this skill is installed (e.g. `~/.claude/skills/citrello-video/scripts/cv.py`). If ffmpeg or
+the Python packages are missing, say what you will install and install them after he agrees (Mac: Homebrew
+`brew install ffmpeg`; Windows: `winget install ffmpeg`; then `pip install numpy pillow faster-whisper`).
+
+**In a cloud session:** he uploads files to the draft GitHub release used for video files ("Video files (do not
+publish)") or attaches them. Download release assets with
 `gh api -H "Accept: application/octet-stream" repos/citrello/citrello/releases/assets/<id> > file`
 (list them with `gh api repos/citrello/citrello/releases --jq '.[] | select(.draft) | .assets[] | "\(.id) \(.name)"'`).
 Work in the scratchpad, never in the repository.
@@ -61,7 +69,7 @@ Work in the scratchpad, never in the repository.
 ### 3. Edit with `scripts/cv.py`
 Needs ffmpeg, numpy, Pillow and faster-whisper (`pip install faster-whisper` if missing); fonts download on first use.
 ```bash
-S=.claude/skills/citrello-video/scripts/cv.py
+S=.claude/skills/citrello-video/scripts/cv.py      # or ~/.claude/skills/citrello-video/scripts/cv.py
 python $S transcribe talk.mp4 talk.words.json      # word timings of his talking recording
 python $S transcript talk.words.json               # sentences with times, pauses and (fillers): plan the cuts
 python $S card end.png --size tiktok --lines "Checks every claim against the full paper|100 free credits, about 33 papers"
