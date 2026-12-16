@@ -140,7 +140,10 @@ def test_new_user_with_nothing_open_gets_started_in_the_chat():
     err, out = _tool(token, "get_reference", {"key": "@Ostergaard2017", "style": "apa"})
     assert not err and out["details"]["volume"] == "105" and "reference-count" not in out["details"] and "Citrello open" in out["note"]
     err, out = _tool(token, "format_references", {"keys": ["Ostergaard2017"]})
-    assert err and "open Citrello" in out and email in out
+    assert err and "needs Citrello open" in out and "Open https://citrello.app/app in a new browser tab" in out and email in out
+    # a Word document (what a new ChatGPT user asked for first): says why, and what to tell the user
+    err, out = _tool(token, "create_word_document", {"text": "Wind [@Ostergaard2017]."})
+    assert err and "Word document needs Citrello open" in out and "keep that tab open, then ask me again" in out
     # the web app restores this cloud copy: same shape as webapp.cloud_bundle()
     bundle = _get_cloud(device)
     assert bundle["citrello_cloud"] == 1 and bundle["library"]["projects"] == ["My thesis"]

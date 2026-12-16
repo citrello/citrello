@@ -19,8 +19,9 @@ const DEFAULT_INSTRUCTIONS = BUILT_IN.instructions;
 
 const OFFLINE_TEXT =
   "Citrello isn't open on the user's computer, so the library can't be reached right now. " +
-  "Ask the user to open Citrello (the app, or citrello.app/app in a browser tab), signed in as {who}, " +
-  "and try again.";
+  "Tell the user, in these words or close to them: \"Open https://citrello.app/app in a new browser tab (signed in as {who}) " +
+  "and keep that tab open, then ask me again. It takes about 10 seconds and nothing needs installing. If you use the " +
+  "Citrello desktop app, just open it.\" When they say it's open, try again.";
 
 // the web app names its device "<browser> on <system> (web app)" (older copies "Web browser"), Word "Word add-in on ..."
 const isWebDevice = (name) => placeOf(name) !== "desktop";

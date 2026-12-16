@@ -352,8 +352,11 @@ async function addOne(env, bundle, reference, project) {
 }
 
 // The account's situation, for the answer when a tool can't be used without Citrello open.
+// It goes to the AI, which passes it on: so it says what to tell the user, in a sentence they can act on at once.
 function openText(email, why) {
-  return `${why} Ask the user to open Citrello (${WEB_APP} in a browser tab, or the desktop app), signed in as ${email || "the same email"}, and try again.`;
+  return `${why} Tell the user, in these words or close to them: "Open https://${WEB_APP} in a new browser tab ` +
+    `(signed in as ${email || "the same email"}) and keep that tab open, then ask me again. It takes about 10 seconds ` +
+    `and nothing needs installing. The Citrello desktop app works too." When they say it's open, try again.`;
 }
 
 // -> MCP tools/call result, or null when the cloud copy can't answer (the caller then says Citrello isn't open)
@@ -367,7 +370,9 @@ export async function offlineCall(env, userId, email, params, { lock, hasDesktop
   // without a cloud copy: an account that uses the desktop app keeps its library on that computer only
   if (loaded.state === "none" && hasDesktop) return null;
   if (!OFFLINE_TOOLS.has(name)) {
-    const why = loaded.state === "none"
+    const why = (name === "create_word_document" || name === "update_word_document") && loaded.state !== "none"
+      ? "Making or updating a Word document needs Citrello open: Citrello itself writes the .docx with live citations."
+      : loaded.state === "none"
       ? "This needs Citrello open, and the user hasn't opened Citrello yet (their library is empty)."
       : "This needs Citrello open (while Citrello is closed, it can only search, read, add references by DOI, and correct or delete references).";
     return err(openText(email, why) + (loaded.state === "none" ? ` ${EMPTY_TIP}` : ""));
