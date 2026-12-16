@@ -404,5 +404,5 @@ Decisions for Armin are in its section 3.
 ## Known limits
 - Windows SmartScreen and Mac Gatekeeper warnings until signing.
 - PDF checks can't be fixed (report only); scanned PDFs can't be read; unusual two-column layouts may split refs.
-- ChatGPT: Citrello is a published ChatGPT plugin (15 Dec 2026; search "Citrello" in Plugins); web connectors need the app running or the cloud copy.
+- ChatGPT: Citrello is a published ChatGPT plugin (15 Dec 2026; search "Citrello" in Plugins; works on free ChatGPT accounts, checked by Armin 16 Dec); web connectors need the app running or the cloud copy.
 - The Claude Desktop extension doesn't update itself (users re-drag it after connector changes).
