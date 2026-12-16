@@ -300,19 +300,23 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     const aiRow = (label, fn, note) => '<tr><td>' + esc(label) + (note ? ' <span class="muted">' + esc(note) + '</span>' : '') + '</td>' +
       AI_NAMES.map(([k]) => '<td class="n">' + fn(k) + '</td>').join("") + '</tr>';
     const fromAi = B.since ? "from " + nice(B.since) : "from 15 Dec 2026";
+    const fromTool = s.tool_use_since ? "from " + nice(s.tool_use_since) : "from 16 Dec 2026";
     const aiTable = '<h2>ChatGPT and Claude</h2><div class="tablewrap"><table><tr><th></th>' + AI_NAMES.map(([, t]) => '<th class="n">' + t + '</th>').join("") + '</tr>' +
       aiRow("Connected", (k) => fmt(g(B.connected, k))) +
-      aiRow("Used Citrello from it", (k) => fmt(g(B.used, k))) +
-      aiRow("Active today", (k) => fmt(g(B.active_today, k)), fromAi) +
-      aiRow("Active in the last 7 days", (k) => fmt(g(B.active_7d, k)), fromAi) +
+      aiRow("Used a Citrello tool through it", (k) => fmt(g(B.used, k)), fromTool) +
+      aiRow("Used a tool today", (k) => fmt(g(B.active_today, k)), fromTool) +
+      aiRow("Used a tool in the last 7 days", (k) => fmt(g(B.active_7d, k)), fromTool) +
+      aiRow("Connector on today (the AI checked in, maybe no use)", (k) => fmt(g(B.on_today, k))) +
       aiRow("Requests (30 days)", (k) => fmt(g(aiReq, k)), fromAi) +
       aiRow("Requests that worked", (k) => g(aiReq, k) ? pct(g(aiOk, k), g(aiReq, k)) : "–", fromAi) +
-      '</table></div><p class="note">“Other AI apps”: connectors with a local address, such as Claude Code or Codex. Someone who connected both ChatGPT and Claude counts under both.</p>';
+      '</table></div><p class="note">“Other AI apps”: connectors with a local address, such as Claude Code or Codex. Someone who connected both ChatGPT and Claude counts under both. ' +
+      '“Connector on”: Claude and ChatGPT contact Citrello by themselves when a chat starts, so it doesn’t mean the person used Citrello; only “used a tool” does.</p>';
 
     const steps = [["Asked for a sign-in code", (f.signed_up || 0) + (f.sign_in_unfinished || 0)], ["Signed up", f.signed_up], ["Connected Claude or ChatGPT", f.connected_ai], ["   · ChatGPT", g(B.connected, "chatgpt")], ["   · Claude", g(B.connected, "claude")],
-                   ["Used Citrello from their AI", f.used_ai], ["   · ChatGPT", g(B.used, "chatgpt")], ["   · Claude", g(B.used, "claude")],
+                   ["Their AI contacted Citrello (connector on)", f.ai_contacted],
+                   ["Used a Citrello tool from their AI", f.used_ai], ["   · ChatGPT", g(B.used, "chatgpt")], ["   · Claude", g(B.used, "claude")],
                    ["Opened Citrello (app, web or Word)", f.opened_citrello], ["Checked claims", f.checked_claims], ["Paying", f.paying]];
-    const VIA = { ai: "Claude/ChatGPT", ai_chatgpt: "of which ChatGPT", ai_claude: "of which Claude", web: "web app", desktop: "desktop", word: "Word" };
+    const VIA = { tool: "used a tool through AI", tool_chatgpt: "of which ChatGPT", tool_claude: "of which Claude", web: "web app", desktop: "desktop", word: "Word", ai: "AI connector on (not counted)" };
     const coh = s.cohorts || [];
     const heat = (a, b, ok) => { if (!ok) return '<span class="muted">·</span>'; const p = b ? a / b : 0;
       return '<span class="heat" style="background:rgba(29,63,143,' + (0.06 + p * 0.8).toFixed(2) + ');color:' + (p > 0.45 ? '#fff' : 'inherit') + '">' + pct(a, b) + '</span>'; };
@@ -321,8 +325,9 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
     $("out").innerHTML =
       '<h2>Right now</h2><div class="kpis">' +
         kpi(now.open_now, "have Citrello open now", "app or web-app tab connected", true) +
-        kpi(now.active_15min, "active in the last 15 minutes", "any request, incl. Claude/ChatGPT") +
-        kpi(now.active_today, "active today", "since midnight UTC") +
+        kpi(now.active_15min, "active in the last 15 minutes", "a tool through their AI, Citrello open, or a sign-in") +
+        kpi(now.active_today, "really used it today", "a tool through their AI (" + fromTool + ") or Citrello opened") +
+        kpi(now.ai_on_today, "AI connector on today", "Claude/ChatGPT checked in; not necessarily used") +
         kpi(full(7) ? now.active_7d : s.active_users_7d, "active in the last 7 days", full(7) ? "weekly active" : "from “last seen” until a week of daily records exists") +
         kpi(full(30) ? now.active_30d : s.active_users_30d, "active in the last 30 days", full(30) ? "monthly active" : "from “last seen” until 30 days of daily records exist") +
         kpi(s.users, "accounts", "+" + fmt(week) + " in the last 7 days") +
@@ -333,14 +338,14 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
       '</div></header>' +
       '<div class="two" style="margin-top:10px"><div class="card"><h3>Accounts over time</h3><div class="muted">Total accounts at the end of each day</div><div class="chart" id="cCum"></div></div>' +
         '<div class="card"><h3>New sign-ups per day</h3><div class="muted">' + fmt(perDay.reduce((a, p) => a + p.v, 0)) + ' in this period</div><div class="chart" id="cNew"></div></div></div>' +
-      '<div class="two" style="margin-top:12px"><div class="card"><h3>People active per day</h3><div class="muted">Used Citrello in any way: Claude/ChatGPT, web app, desktop or Word · today/month: ' + stick + '</div><div class="chart" id="cAct"></div></div>' +
+      '<div class="two" style="margin-top:12px"><div class="card"><h3>People active per day</h3><div class="muted">Really used it: a tool through Claude/ChatGPT, web app, desktop or Word · today/month: ' + stick + '</div><div class="chart" id="cAct"></div></div>' +
         '<div class="card"><h3>Claude and ChatGPT requests per day</h3><div class="muted">Tool calls through the connector</div><div class="chart" id="cCalls"></div></div></div>' +
       '<h2>How far people get</h2><div class="two"><div class="card funnel">' +
         steps.map(([t, n]) => '<div class="row"><div' + (t.startsWith(" ") ? ' style="padding-left:16px;color:var(--muted)"' : '') + '>' + esc(t.trim()) + '</div><div class="track"><div class="fill" style="width:' + (steps[0][1] ? 100 * (n || 0) / steps[0][1] : 0).toFixed(1) + '%"></div></div>' +
           '<div class="num">' + fmt(n) + ' <small>' + pct(n || 0, steps[0][1]) + '</small></div></div>').join("") +
-        '<p class="note">Each line counts the accounts that ever got there. "Used Citrello from their AI" counts from ' + (since ? nice(since) : "today") + '.</p></div>' +
+        '<p class="note">Each line counts the accounts that ever got there. "Their AI contacted Citrello" counts from ' + (since ? nice(since) : "today") + '; "Used a Citrello tool" ' + esc(fromTool) + '.</p></div>' +
         '<div class="card"><h3>Came back after their first day</h3><div class="hero">' + pct(ret.came_back, ret.eligible) + '</div>' +
-          '<div class="muted">' + fmt(ret.came_back) + ' of ' + fmt(ret.eligible) + ' accounts older than a day used Citrello again on a later day.</div>' +
+          '<div class="muted">' + fmt(ret.came_back) + ' of ' + fmt(ret.eligible) + ' accounts older than a day used Citrello again on a later day: a tool through their AI (' + esc(fromTool) + ') or Citrello opened. The AI only checking in doesn’t count.</div>' +
           '<h3 style="margin-top:18px">Claude/ChatGPT requests that failed because Citrello was closed</h3><div class="hero" style="font-size:32px">' + pct(closed, allCalls) + '</div>' +
           '<div class="muted">' + fmt(closed) + ' of ' + fmt(allCalls) + ' requests in the last 30 days.</div></div></div>' +
       aiTable +
@@ -438,7 +443,7 @@ button.link{background:none;color:var(--muted);text-decoration:underline;padding
       '<th class="n">Claim checks</th><th>Plan</th><th>Feature emails</th></tr>' +
       (rows.map((r) => '<tr><td>' + (r.online ? '<i class="live" title="Citrello open now"></i>' : '') + esc(r.email) +
         (r.reviewer ? ' <span class="muted">(reviewer account)</span>' : '') + '</td><td>' + day(r.created_at) + '</td><td>' + ago(r.last_seen) +
-        '</td><td class="n">' + (r.active_days || "–") + '</td><td>' + esc(r.places || "–") + '</td><td>' + esc(aiNames(r.ais)) + '</td><td>' + (r.used_ai ? "Uses it" : r.connector ? "Connected" : "–") +
+        '</td><td class="n">' + (r.active_days || "–") + '</td><td>' + esc(r.places || "–") + '</td><td>' + esc(aiNames(r.ais)) + '</td><td>' + (r.used_ai ? "Uses it" : r.ai_contacted ? "Connector on, no tool used yet" : r.connector ? "Connected" : "–") +
         '</td><td class="n">' + (r.claim_checks || "–") + '</td><td>' + esc(r.plan || "–") + '</td><td>' + (r.newsletter ? "Yes" : "–") + '</td></tr>').join("") ||
        '<tr><td colspan="10" class="muted">Nobody here</td></tr>') + '</table>' +
       (all.length > rows.length ? '<p style="padding:8px 12px;margin:0"><button class="link" id="more">Show all ' + all.length + '</button></p>' : '');

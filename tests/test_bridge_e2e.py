@@ -127,6 +127,10 @@ def test_end_to_end():
     # ChatGPT and Claude apart: this client sends people back to chatgpt.com, so it counts as ChatGPT
     ai = stats["by_ai"]
     assert ai["connected"]["chatgpt"] >= 1 and ai["used"]["chatgpt"] >= 1 and ai["active_today"]["chatgpt"] >= 1
+    assert ai["on_today"]["chatgpt"] >= 1
+    # real use (a tool call) and "connector on" (any request) are counted apart
+    assert stats["funnel"]["used_ai"] >= 1 and stats["funnel"]["ai_contacted"] >= stats["funnel"]["used_ai"]
+    assert stats["now"]["ai_on_today"] >= 1 and stats["tool_use_since"]
     assert any(r["ai"] == "chatgpt" and r["tool"] == "search_references" and r["outcome"] == "ok" for r in ai["tools_30d"])
     st, _, raw = call("GET", "/admin/users?limit=500", headers={"Authorization": "Bearer testadmin"})
     me_row = next(u for u in json.loads(raw)["users"] if u["email"] == EMAIL)
@@ -139,3 +143,27 @@ def test_end_to_end():
     assert len(json.loads(rpc(access, "tools/list")[2])["result"]["tools"]) == len(mcp_server.TOOLS)  # remembered while offline
     res = json.loads(rpc(access, "tools/call", {"name": "search_references", "arguments": {}})[2])["result"]
     assert res["isError"] and "isn't open" in res["content"][0]["text"]
+
+
+def test_an_ai_that_only_checks_in_is_not_counted_as_use():
+    """Claude and ChatGPT contact Citrello by themselves when a chat starts (initialize, tools/list): that counts as
+    "connector on", not as using Citrello. Only a tool call does."""
+    global EMAIL
+    EMAIL = f"checkin{int(time.time() * 1000)}@example.com"
+    client, p, verifier = oauth_sign_in("https://claude.ai/api/mcp/auth_callback")
+    _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": EMAIL}, form=True)
+    code = re.search(r"your code is (\d{6})", html).group(1)
+    _, h, _ = call("POST", "/authorize", {**p, "step": "verify", "email": EMAIL, "code": code}, form=True)
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h["Location"]).query))
+    tok = json.loads(call("POST", "/token", {"grant_type": "authorization_code", "code": q["code"], "redirect_uri": p["redirect_uri"],
+                                             "client_id": client["client_id"], "code_verifier": verifier}, form=True)[2])
+    access = tok["access_token"]
+    rpc(access, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+    rpc(access, "tools/list")
+    auth = {"Authorization": "Bearer testadmin"}
+    row = lambda: next(u for u in json.loads(call("GET", "/admin/users?limit=500", headers=auth)[2])["users"] if u["email"] == EMAIL)
+    r = row()
+    assert r["ais"] == "claude" and r["ai_contacted"] and not r["used_ai"] and not r["active_days"]
+    rpc(access, "tools/call", {"name": "search_references", "arguments": {"query": "x"}})
+    r = row()
+    assert r["used_ai"] and r["active_days"] == 1

@@ -557,12 +557,11 @@ async function mcp(request, env) {
 
   if (request.method === "GET") return new Response("This server doesn't stream events", { status: 405, headers: { ...CORS, Allow: "POST" } });
   if (request.method === "DELETE") return new Response(null, { status: 204, headers: CORS });
-  if (row.last_seen < now() - 600) {
-    await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now(), row.user_id).run();
-  }
   const ai = aiOf({ name: row.client_name, redirect_uris: row.redirect_uris });  // chatgpt, claude or other
-  await noteActive(env, row.user_id, "ai");  // Claude or ChatGPT used Citrello today
-  await noteActive(env, row.user_id, "ai_" + ai);  // ... and which one
+  // "ai" / "ai_<which>": the connector was on and the AI contacted Citrello today. AI apps do that by themselves when
+  // a chat starts (asking for the tool list), so this is not use; real use is "tool" (below, a tools/call).
+  await noteActive(env, row.user_id, "ai");
+  await noteActive(env, row.user_id, "ai_" + ai);
   await countUsage(env, "mcp_request");
 
   let body;
@@ -574,6 +573,11 @@ async function mcp(request, env) {
   for (const msg of msgs) {
     const { reply } = await relayCall(env, row.user_id, "/rpc", { msg, email: row.email, userId: row.user_id, ai });
     if (reply) replies.push(reply);
+    if (msg && msg.method === "tools/call") {  // the AI used a Citrello tool: real use (from 16 Dec 2026)
+      await noteActive(env, row.user_id, "tool");
+      await noteActive(env, row.user_id, "tool_" + ai);
+      if (row.last_seen < now() - 600) await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now(), row.user_id).run();
+    }
   }
   if (!replies.length) return new Response(null, { status: 202, headers: CORS });
   return json(Array.isArray(body) ? replies : replies[0]);
@@ -865,23 +869,30 @@ async function adminCapacity(env, t) {
 }
 
 // The dashboard's activity numbers: who is using Citrello now, every day, and how (migrations/0006_activity.sql).
+// days of real use: a Citrello tool used through the AI, or Citrello opened (desktop app, web app, Word panel)
+const REAL = "via IN ('tool', 'web', 'desktop', 'word')";
+
 async function adminActivity(env, t) {
   const all = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then((r) => r.results);
   const one = (sql, ...a) => env.DB.prepare(sql).bind(...a).first().then((r) => (r ? r.n : 0));
   const day = (secs) => new Date(secs * 1000).toISOString().slice(0, 10);
   const d1 = day(t), d7 = day(t - 6 * 86400), d30 = day(t - 29 * 86400), d90 = day(t - 89 * 86400);
-  const active = (from) => one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ?", from);
+  // real use: a Citrello tool used through the AI, or Citrello opened (app, web app, Word). Not the AI checking in.
+  const active = (from) => one(`SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE ${REAL} AND day >= ?`, from);
+  const aiOn = (from) => one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE via = 'ai' AND day >= ?", from);
   const users = await one("SELECT COUNT(*) AS n FROM users");
   return {
     now: {
-      active_15min: await one("SELECT COUNT(*) AS n FROM users WHERE last_seen > ?", t - 900),   // any request in the last 15 minutes
+      active_15min: await one("SELECT COUNT(*) AS n FROM users WHERE last_seen > ?", t - 900),   // a tool call, Citrello open, or a sign-in
       open_now: await one("SELECT COUNT(DISTINCT user_id) AS n FROM devices WHERE online_since IS NOT NULL"),  // Citrello open
       active_today: await active(d1), active_7d: await active(d7), active_30d: await active(d30),
+      ai_on_today: await aiOn(d1), ai_on_7d: await aiOn(d7),
     },
+    tool_use_since: (await env.DB.prepare("SELECT MIN(day) AS d FROM activity_days WHERE via = 'tool'").first() || {}).d || null,
     activity_since: (await env.DB.prepare("SELECT MIN(day) AS d FROM activity_days").first() || {}).d || null,
     signups_by_day: await all(`SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS n FROM users GROUP BY day ORDER BY day`),
     active_by_day: await all(`SELECT day, via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ? GROUP BY day, via
-        UNION ALL SELECT day, 'all' AS via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ? GROUP BY day ORDER BY day`, d90, d90),
+        UNION ALL SELECT day, 'all' AS via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE ${REAL} AND day >= ? GROUP BY day ORDER BY day`, d90, d90),
     // how far people get: each step counts the accounts that got there
     funnel: {
       // asked for a sign-in code and never got in (codes lost in spam, or people giving up)
@@ -889,15 +900,18 @@ async function adminActivity(env, t) {
           AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = l.email)`),
       signed_up: users,
       connected_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM oauth_tokens"),
-      used_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE via = 'ai'"),
+      ai_contacted: await one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE via = 'ai'"),  // connector on, AI checked in
+      used_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM activity_days WHERE via = 'tool'"),     // used a tool (from 17 Dec)
       opened_citrello: await one("SELECT COUNT(DISTINCT user_id) AS n FROM devices"),
       checked_claims: await one("SELECT COUNT(DISTINCT user_id) AS n FROM credit_log WHERE what = 'claim check'"),
       paying: await one("SELECT COUNT(*) AS n FROM users WHERE plan IS NOT NULL AND plan_until > ?", t),
     },
-    // came back on another day than the one they signed up (works for older accounts too: from last_seen)
+    // came back: real use (a tool through the AI, or Citrello opened) on a later day than the day they signed up.
+    // AI tool use is recorded from 16 Dec 2026; before that only Citrello opened counts.
     returned: {
       eligible: await one("SELECT COUNT(*) AS n FROM users WHERE created_at < ?", t - 86400),
-      came_back: await one("SELECT COUNT(*) AS n FROM users WHERE created_at < ? AND last_seen > created_at + 86400", t - 86400),
+      came_back: await one(`SELECT COUNT(*) AS n FROM users u WHERE u.created_at < ? AND EXISTS (SELECT 1 FROM activity_days a
+          WHERE a.user_id = u.id AND ${REAL.replace(/via/g, "a.via")} AND a.day > date(u.created_at, 'unixepoch'))`, t - 86400),
     },
     tools_30d: await all(`SELECT tool, outcome, SUM(n) AS n FROM tool_calls WHERE day >= ? GROUP BY tool, outcome`, d30),
     features_30d: await all(`SELECT feature, place, SUM(n) AS n, SUM(people) AS people FROM feature_counts WHERE day >= ? GROUP BY feature, place`, d30).catch(() => []),
@@ -916,7 +930,7 @@ async function adminActivity(env, t) {
         COUNT(DISTINCT CASE WHEN a.day >= date(u.created_at, 'unixepoch', '+14 days') AND a.day < date(u.created_at, 'unixepoch', '+21 days') THEN u.id END) AS w2,
         COUNT(DISTINCT CASE WHEN a.day >= date(u.created_at, 'unixepoch', '+21 days') AND a.day < date(u.created_at, 'unixepoch', '+28 days') THEN u.id END) AS w3,
         COUNT(DISTINCT CASE WHEN a.day >= date(u.created_at, 'unixepoch', '+28 days') AND a.day < date(u.created_at, 'unixepoch', '+35 days') THEN u.id END) AS w4
-        FROM users u LEFT JOIN activity_days a ON a.user_id = u.id WHERE u.created_at > ?
+        FROM users u LEFT JOIN activity_days a ON a.user_id = u.id AND ${REAL.replace(/via/g, "a.via")} WHERE u.created_at > ?
         GROUP BY week ORDER BY week DESC LIMIT 10`, t - 70 * 86400),
   };
 }
@@ -924,18 +938,19 @@ async function adminActivity(env, t) {
 async function byAi(env, all, d1, d7, d30) {
   const per = (rows) => Object.fromEntries(rows.map((r) => [r.ai, r.n]));
   const tokensAi = `SELECT DISTINCT o.user_id, ${AI_SQL} AS ai FROM oauth_tokens o JOIN oauth_clients c ON c.id = o.client_id`;
-  const activeAi = (from) => all(`SELECT substr(via, 4) AS ai, COUNT(DISTINCT user_id) AS n FROM activity_days
-      WHERE via LIKE 'ai_%' AND day >= ? GROUP BY via`, from).then(per);
+  // per AI: days it used a Citrello tool ("tool_<which>", from 16 Dec 2026); "on": days it contacted Citrello at all
+  const activeAi = (from) => all(`SELECT substr(via, 6) AS ai, COUNT(DISTINCT user_id) AS n FROM activity_days
+      WHERE via LIKE 'tool^_%' ESCAPE '^' AND day >= ? GROUP BY via`, from).then(per);
+  const onAi = (from) => all(`SELECT substr(via, 4) AS ai, COUNT(DISTINCT user_id) AS n FROM activity_days
+      WHERE via LIKE 'ai^_%' ESCAPE '^' AND day >= ? GROUP BY via`, from).then(per);
   try {
     return {
       connected: per(await all(`SELECT ai, COUNT(DISTINCT user_id) AS n FROM (${tokensAi}) GROUP BY ai`)),
-      // used it: a day of activity through that AI, or (before 15 Dec) through any AI while connected only to that one
-      used: per(await all(`SELECT ai, COUNT(DISTINCT user_id) AS n FROM (
-          SELECT user_id, substr(via, 4) AS ai FROM activity_days WHERE via LIKE 'ai_%'
-          UNION SELECT t.user_id, t.ai FROM (${tokensAi}) t WHERE EXISTS (SELECT 1 FROM activity_days a WHERE a.user_id = t.user_id AND a.via = 'ai')
-            AND (SELECT COUNT(DISTINCT x.ai) FROM (${tokensAi}) x WHERE x.user_id = t.user_id) = 1
-        ) GROUP BY ai`)),
+      // used a Citrello tool through that AI (from 16 Dec 2026)
+      used: per(await all(`SELECT substr(via, 6) AS ai, COUNT(DISTINCT user_id) AS n FROM activity_days
+          WHERE via LIKE 'tool^_%' ESCAPE '^' GROUP BY via`)),
       active_today: await activeAi(d1), active_7d: await activeAi(d7), active_30d: await activeAi(d30),
+      on_today: await onAi(d1), on_7d: await onAi(d7),
       tools_30d: await all(`SELECT ai, tool, outcome, SUM(n) AS n FROM tool_calls_ai WHERE day >= ? GROUP BY ai, tool, outcome`, d30),
       since: (await env.DB.prepare("SELECT MIN(day) AS d FROM tool_calls_ai").first() || {}).d || null,
     };
@@ -952,8 +967,9 @@ async function adminUsers(request, env) {
       CASE WHEN u.plan IS NOT NULL AND u.plan_until > ?1 THEN u.plan ELSE NULL END AS plan,
       EXISTS (SELECT 1 FROM oauth_tokens o WHERE o.user_id = u.id AND o.kind = 'refresh' AND o.expires_at > ?1) AS connector,
       (SELECT COUNT(*) FROM credit_log c WHERE c.user_id = u.id AND c.what = 'claim check') AS claim_checks,
-      (SELECT COUNT(DISTINCT a.day) FROM activity_days a WHERE a.user_id = u.id) AS active_days,
-      EXISTS (SELECT 1 FROM activity_days a WHERE a.user_id = u.id AND a.via = 'ai') AS used_ai,
+      (SELECT COUNT(DISTINCT a.day) FROM activity_days a WHERE a.user_id = u.id AND a.via IN ('tool', 'web', 'desktop', 'word')) AS active_days,
+      EXISTS (SELECT 1 FROM activity_days a WHERE a.user_id = u.id AND a.via = 'tool') AS used_ai,
+      EXISTS (SELECT 1 FROM activity_days a WHERE a.user_id = u.id AND a.via = 'ai') AS ai_contacted,
       (SELECT GROUP_CONCAT(DISTINCT ${AI_SQL}) FROM oauth_tokens o JOIN oauth_clients c ON c.id = o.client_id WHERE o.user_id = u.id) AS ais,
       EXISTS (SELECT 1 FROM devices d WHERE d.user_id = u.id AND d.online_since IS NOT NULL) AS online,
       (SELECT GROUP_CONCAT(DISTINCT CASE WHEN d.name = 'Web browser' OR d.name LIKE '%(web app)' THEN 'web app' WHEN d.name LIKE 'Word%' THEN 'Word' ELSE 'desktop' END)
