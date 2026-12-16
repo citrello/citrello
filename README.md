@@ -28,8 +28,10 @@ your computer and is shared by the Citrello app, Claude and Word:
 - **Claude connector:** Claude Desktop (and Claude Code) can search, add, organise, verify and
   format your references, check the citations in a text, and write or restyle Word documents with
   live citations. Install it from Settings → Claude (Citrello makes the `Citrello.mcpb` extension file for you).
-- **ChatGPT, Claude on the web and phone:** sign in to a free Citrello account, then add the connector
-  `https://mcp.citrello.app/mcp`. Requests go through Citrello's bridge to the app on your computer.
+- **ChatGPT, Claude on the web and phone:** in ChatGPT, open Plugins and search for Citrello; in Claude, it's in
+  the connector directory (Settings → Connectors → Browse connectors). Sign in with a free Citrello account. Any
+  other app: add the connector `https://mcp.citrello.app/mcp`. Requests go through Citrello's bridge to your open
+  Citrello (the app or citrello.app/app), or to the cloud copy of your library when it's closed.
 - **Codex:** one click adds Citrello to the Codex app, CLI and IDE extension.
 - **Word tab (Windows)**
   - **Insert / Edit citation:** a search dialog over your library, with page, prefix ("see") and
@@ -158,8 +160,9 @@ pytest
 ## Limits
 - **Mac:** the Mac version is a beta for Apple silicon, without the Word tab. Use Documents → Update for Word
   files on a Mac.
-- **Web connectors need the app running:** ChatGPT and Claude on the web reach your library through the app,
-  so Citrello must be open on a computer that's signed in.
+- **Some requests need Citrello open:** with Citrello closed, ChatGPT and Claude can search, read, add references by
+  DOI and correct or delete them (from the cloud copy); Word documents, styles and checks need the app or
+  citrello.app/app open.
 - **Footnote styles** (e.g. Chicago notes) are not supported yet.
 - **Formatting engine:** the open-source citeproc-py. A few styles may differ in small details from
   Zotero's or Mendeley's output.
