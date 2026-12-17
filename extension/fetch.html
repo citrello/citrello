@@ -31,6 +31,10 @@
   li:first-child { border-top: 0; }
   li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li .s { flex: none; font-weight: 600; } li.ok .s { color: var(--ok); } li.no .s { color: var(--warn); } li.work .s { color: var(--cobalt); }
+  li.you .s { color: var(--err); }
+  h2 { font: 400 22px/1.2 Gloock, Georgia, serif; color: var(--cobalt); margin: 18px 0 4px; }
+  .group { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 12px 14px;
+           border: 1px solid var(--line); border-radius: 12px; margin-top: 8px; background: var(--sky); }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -45,8 +49,9 @@
       <span class="small muted" id="count"></span></div>
     <div class="bar"><div id="bar"></div></div>
     <div id="msg"></div>
-    <p class="small muted" style="margin:10px 0 0">Up to three papers at once, but each publisher only gets one paper every 10–20 seconds: publishers don't allow fast automatic downloading.
-      Keep this tab and your Citrello tab open; you can use your browser meanwhile.</p>
+    <div id="you"></div>
+    <p class="small muted" style="margin:10px 0 0">Keep this tab and your Citrello tab open; you can use your browser meanwhile, or leave it running.
+      Sites that want a person (a check, or your library sign-in) don't stop it: those papers wait here for you at the end.</p>
   </div>
   <div class="card"><ol id="list"></ol></div>
 </main>

@@ -206,19 +206,27 @@ def hard_publisher(pdf_path):
     return f"http://127.0.0.1:{srv.server_address[1]}", srv, state
 
 
-def test_extension_finds_the_pdf_and_waits_for_you_at_a_check(tmp_path):
+def test_extension_finds_the_pdf_and_sets_checks_aside_for_you(tmp_path):
+    """Hundreds of papers, started and left alone: a site that asks "are you a person?" never stops the run. Its
+    papers are set aside, the others (here on another site) carry on, and at the end the page lists the site with
+    "Open the site" and "Get these"; after the person answers the check there, "Get these" fetches them."""
     from playwright.sync_api import expect, sync_playwright
     sys.path.insert(0, os.path.dirname(__file__))
     import test_doccheck as T
+    from test_web_app import publisher_site
     pdf = str(tmp_path / "paper.pdf")
     T.make_pdf(pdf, [["Paper behind a link, button, viewer and check: only available as a PDF"] +
                      [f"Section {i}: decommissioning offshore wind farms costs more than planned." for i in range(40)]])
     site, srv, state = hard_publisher(pdf)
+    other, srv2 = publisher_site(pdf)
+    other = other.replace("127.0.0.1", "localhost")  # another site (the extension tells publishers apart by name)
     ext = str(tmp_path / "ext")
     subprocess.run([sys.executable, os.path.join(ROOT, "packaging", "build_extension.py"), "--test", ext], check=True)
     bib = tmp_path / "refs.bib"
     bib.write_text("".join(f"@article{{{k}, title={{Paper behind a {k}}}, year={{2020}}, url={{{site}/{k}.html}}}}\n"
-                           for k in ("link", "button", "viewer", "check")), encoding="utf-8")
+                           for k in ("check", "link", "button", "viewer")) +
+                   f"@article{{topham2017, title={{Sustainable decommissioning of an offshore wind farm}}, year={{2017}}, url={{{other}/article.html}}}}\n",
+                   encoding="utf-8")
     shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
     try:
         with sync_playwright() as pw:
@@ -237,32 +245,46 @@ def test_extension_finds_the_pdf_and_waits_for_you_at_a_check(tmp_path):
             page.click("#openImport")
             page.click('[data-guide="imp-file"]')
             page.set_input_files("#importFile", str(bib))
-            expect(page.locator("#libRows .ref")).to_have_count(4, timeout=60000)
+            expect(page.locator("#libRows .ref")).to_have_count(5, timeout=60000)
             page.click("#gNext")
             page.click('.side button.navb[data-tab="papers"]')
             page.uncheck("#ftVerify")  # these references point at pretend pages on purpose: no online check
             with ctx.expect_page() as fetch_page:
                 page.click("#ftGet")
             fp = fetch_page.value
+            fp.on("pageerror", lambda e: errors.append("fetch page: " + str(e)))
             fp.click("#start")
-            # the check: the extension stops, shows the page to the person and waits
-            expect(fp.locator("#msg")).to_contain_text("wants to check that you're a person", timeout=180000)
-            expect(fp.locator("#start")).to_have_text("Continue")
-            fp.screenshot(path=os.path.join(shots, "extension-check.png"))
-            check = next(p for p in ctx.pages if p.url.endswith("/check.html"))
-            state["solved"] = True  # the person answers it; the page then shows the article
+            # nobody answers: the run still finishes, the check's site waits in a list, nothing was brought to the front
+            expect(fp.locator("#msg")).to_contain_text("Finished:", timeout=180000)
+            expect(fp.locator("#msg")).to_contain_text("need you")
+            group = fp.locator("#you .group")
+            expect(group).to_have_count(1)
+            expect(group).to_contain_text("wants to check that you're a person")
+            ok_before = int(fp.locator("#msg").inner_text().split("Finished: ")[1].split(" ")[0])
+            assert ok_before >= 1  # the other site's paper came through while the check waited
+            assert fp.locator("#list li.you").count() >= 1
+            assert not any(p.url.endswith("/check.html") for p in ctx.pages)  # no check tab left open or pushed forward
+            assert fp.title().endswith("need you · Citrello")
+            fp.screenshot(path=os.path.join(shots, "extension-needs-you.png"))
+            # the person: Open the site, answer the check there, Get these
+            with ctx.expect_page() as check_page:
+                group.locator("button[data-open]").click()
+            check = check_page.value
+            state["solved"] = True
             check.reload()
             fp.bring_to_front()
-            fp.click("#start")
-            expect(fp.locator("#msg")).to_contain_text("Finished: 4 of 4 full texts added", timeout=180000)
+            group.locator("button[data-get]").click()
+            expect(fp.locator("#msg")).to_contain_text("Finished: 5 of 5 full texts added", timeout=180000)
+            expect(fp.locator("#you .group")).to_have_count(0)
             fp.screenshot(path=os.path.join(shots, "extension-fetch-hard.png"))
             fp.close()
             page.bring_to_front()
-            expect(page.locator("#ftSumText")).to_contain_text("4 of 4 references have their full text", timeout=30000)
+            expect(page.locator("#ftSumText")).to_contain_text("5 of 5 references have their full text", timeout=30000)
             assert not errors, errors
             ctx.close()
     finally:
         srv.shutdown()
+        srv2.shutdown()
 
 
 def platform_site(pdf_path, other_pdf=None):

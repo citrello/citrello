@@ -1,6 +1,9 @@
 // The extension's fetch page: visits the papers Citrello asked for in background tabs, with the person's own access,
 // takes their text and hands it to the Citrello tab, which keeps only the text. Up to three at once, but never two
 // from the same publisher, and each publisher gets a pause between its papers (publishers block fast downloading).
+// It never stops to wait for the person: people start hundreds of papers and come back hours later. A site that asks
+// "are you a person?" or where their library access isn't working has its papers set aside ("Needs you"); the rest go
+// on, and at the end those papers are listed by site, each with "Open the site" and "Get these".
 /* global grabPaper, pdfFrom, clickAndFollow, isChallenge */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -10,7 +13,10 @@ let job = null, state = "idle", results = [], reports = [];
 const checkTabs = {};               // paper index -> the tab showing its "are you human?" check
 const slowHosts = new Set();        // sites that asked for a check: go slower there
 const nextAt = {}, busy = new Set();  // per publisher: when its next paper may start, and whether one is running
-const STATUS = { ok: "Full text ✓", page: "Full text ✓", pdf: "Full text ✓ (PDF)", "no-access": "No access", captcha: "Needs you",
+const held = {};                    // publisher -> why its papers wait for the person: "check" or "signin"
+const hostOf = {};                  // publisher -> the site it showed (for the "Needs you" list)
+const STATUS = { ok: "Full text ✓", page: "Full text ✓", pdf: "Full text ✓ (PDF)", "no-access": "No access", captcha: "Needs you: check",
+                 held: "Needs you: check", signin: "Needs you: sign in",
                  "not-paper": "Web page: nothing to read", "bad-doi": "DOI not found: check it",
                  book: "Book: add the chapters you cite as PDFs", "other-page": "Didn't reach the paper", failed: "Couldn't save",
                  error: "Didn't load", work: "Reading…", wait: "" };
@@ -30,19 +36,26 @@ async function load() {
 }
 
 // tell Citrello which papers came through (so it stops waiting for the others), then close a quiet page
-function finished() {
+function finished(needsPerson) {
   const papers = job.papers.map((p, i) => ({ key: p.key, ok: results[i] === "page" || results[i] === "pdf" }));
   chrome.tabs.sendMessage(job.citrelloTab, { action: "fetch-done", papers }).catch(() => {});
-  if (job.quiet) setTimeout(() => window.close(), 1500);
+  if (job.quiet && !needsPerson) setTimeout(() => window.close(), 1500);
+  else if (job.quiet) chrome.tabs.getCurrent().then((t) => t && chrome.tabs.update(t.id, { active: true })).catch(() => {});
 }
 
+const needsYou = (r) => r === "captcha" || r === "held" || r === "signin";
+
 function render() {
-  const n = job.papers.length, done = results.filter((r) => !["wait", "work", "captcha"].includes(r)).length;
-  const ok = results.filter((r) => r === "page" || r === "pdf").length;
-  $("count").textContent = `${done} of ${n} done · ${ok} full text${ok === 1 ? "" : "s"} added`;
+  const n = job.papers.length, done = results.filter((r) => !["wait", "work"].includes(r)).length;
+  const ok = results.filter((r) => r === "page" || r === "pdf").length, you = results.filter(needsYou).length;
+  const togo = n - done;
+  $("count").textContent = `${ok} full text${ok === 1 ? "" : "s"} added` + (you ? ` · ${you} need you` : "") + (togo ? ` · ${togo} to go` : "");
   $("bar").style.width = `${(100 * done) / n}%`;
-  $("list").innerHTML = job.papers.map((p, i) => {
-    const r = results[i], cls = r === "page" || r === "pdf" ? "ok" : r === "work" ? "work" : r === "wait" ? "" : "no";
+  // when it's done, the papers that need the person come first
+  const order = job.papers.map((p, i) => i);
+  if (state !== "running") order.sort((a, b) => needsYou(results[b]) - needsYou(results[a]) || a - b);
+  $("list").innerHTML = order.map((i) => {
+    const p = job.papers[i], r = results[i], cls = r === "page" || r === "pdf" ? "ok" : r === "work" ? "work" : r === "wait" ? "" : needsYou(r) ? "you" : "no";
     return `<li class="${cls}"><span class="t">${esc(p.title || p.doi || p.url)}</span><span class="s">${esc(STATUS[r] || "")}</span></li>`;
   }).join("");
 }
@@ -157,7 +170,6 @@ async function fetchOne(p, existingTab = null) {
     const url = p.doi ? doiUrl(p.doi) : p.url;
     tabId = (await chrome.tabs.create({ url, active: false })).id;
   }
-  let keep = false;
   try {
     await settle(tabId);
     if (p.doi && !existingTab) {  // doi.org didn't know this DOI: try it without a glued-on ending
@@ -175,7 +187,7 @@ async function fetchOne(p, existingTab = null) {
     } catch (e) {
       g = { status: "error", error: String(e && e.message || e) };  // e.g. the site showed an error page
     }
-    if (g.status === "captcha") { keep = true; return Object.assign(g, { tabId }); }
+    if (g.status === "captcha") return g;  // set aside for the person (its tab closes; "Open the site" reopens it)
     if (g.status === "error" || g.status === "bad-doi") {  // the page didn't load: PDFs known from the DOI alone
       for (const u of doiPdfUrls(p.doi)) {
         const pdf = (await pdfFrom(u)) || (await openPdfInTab(tabId, u));
@@ -201,7 +213,7 @@ async function fetchOne(p, existingTab = null) {
   } catch (e) {
     return { status: "error", error: String(e && e.message || e) };
   } finally {
-    if (!keep) chrome.tabs.remove(tabId).catch(() => {});
+    chrome.tabs.remove(tabId).catch(() => {});
   }
 }
 
@@ -210,6 +222,62 @@ const pause = (html, label) => {
   state = label;
   $("msg").innerHTML = `<div class="notice">${html}</div>`;
 };
+
+// Set a publisher's papers aside for the person: these, and those not yet read
+function hold(pub, why, host, these) {
+  held[pub] = why;
+  if (host) hostOf[pub] = host;
+  for (const k of these) results[k] = why === "check" ? "captcha" : "signin";
+  results.forEach((r, k) => { if (r === "wait" && pubOf(job.papers[k]) === pub) results[k] = why === "check" ? "held" : "signin"; });
+  render();
+  showWaiting();
+}
+
+// the papers that need the person, by site
+function groups() {
+  const g = {};
+  results.forEach((r, k) => {
+    if (!needsYou(r)) return;
+    const pub = pubOf(job.papers[k]);
+    (g[pub] = g[pub] || { pub, why: r === "signin" ? "signin" : "check", host: hostOf[pub] || pub, idx: [] }).idx.push(k);
+  });
+  return Object.values(g).sort((a, b) => b.idx.length - a.idx.length);
+}
+
+// while running: a quiet note (never a stop); at the end: the list with what to do
+function showWaiting() {
+  const gs = groups(), n = gs.reduce((a, g) => a + g.idx.length, 0);
+  if (state === "running") {
+    $("you").innerHTML = n ? `<div class="notice">${n} paper${n === 1 ? "" : "s"} on ${gs.length} site${gs.length === 1 ? "" : "s"}
+      need you (a "are you a person?" check, or your library sign-in). Citrello carries on with the others and lists these
+      here when it's done: you don't need to stay.</div>` : "";
+    return;
+  }
+  $("you").innerHTML = !n ? "" : `<h2>${n} paper${n === 1 ? "" : "s"} need you</h2>
+    <p class="small muted" style="margin:0 0 8px">These sites need a person once. Do one site at a time: <b>Open the site</b>,
+      do what it asks in that tab, come back here and click <b>Get these</b>. Citrello never answers checks for you.</p>` +
+    gs.map((g) => `<div class="group" data-pub="${esc(g.pub)}"><div><b>${esc(g.host)}</b> · ${g.idx.length} paper${g.idx.length === 1 ? "" : "s"}<div class="small muted">` +
+      (g.why === "check" ? `The site wants to check that you're a person. Answer its check (tick the box or the puzzle).`
+        : `Your library access didn't work here: sign in with "Access through your institution" (or your library's login).`) +
+      `</div></div><div class="row"><button data-open="${esc(g.pub)}">Open the site</button>` +
+      `<button class="primary" data-get="${esc(g.pub)}">Get these ${g.idx.length}</button></div></div>`).join("");
+}
+
+$("you").addEventListener("click", async (e) => {
+  const open = e.target.dataset && e.target.dataset.open, get = e.target.dataset && e.target.dataset.get;
+  if (open) {  // one of its papers, in front: the person answers the check or signs in there
+    const k = groups().find((g) => g.pub === open).idx[0], p = job.papers[k];
+    if (checkTabs[k]) chrome.tabs.remove(checkTabs[k]).catch(() => {});
+    checkTabs[k] = (await chrome.tabs.create({ url: p.doi ? doiUrl(p.doi) : p.url, active: true })).id;
+    e.target.textContent = "Opened: come back when done";
+  }
+  if (get && state !== "running") {  // try that site's papers again (the one opened first, in its tab)
+    delete held[get];
+    results.forEach((r, k) => { if (needsYou(r) && pubOf(job.papers[k]) === get) results[k] = "wait"; });
+    nextAt[get] = 0;
+    run();
+  }
+});
 
 async function worker(noAccess) {
   while (state === "running") {
@@ -228,15 +296,10 @@ async function worker(noAccess) {
     busy.delete(pub);
     const slow = slowHosts.has(g.host) ? 3 : 1;  // after a check on that site, three times slower
     nextAt[pub] = Date.now() + (job.testFast ? 300 : slow * (10000 + Math.random() * 10000));
-    if (g.status === "captcha") {  // a person has to answer it: show them the tab and wait
-      checkTabs[i] = g.tabId;
+    if (g.status === "captcha") {  // a person has to answer it: set this site's papers aside and carry on with the rest
       slowHosts.add(g.host);
-      results[i] = "captcha"; render();
-      chrome.tabs.update(g.tabId, { active: true }).catch(() => {});
-      pause(`<b>${esc(g.host)}</b> wants to check that you're a person (a CAPTCHA). We've opened that page:
-        answer the check there, then come back to this tab and click <b>Continue</b>. Citrello never answers these for you,
-        and it will go more slowly on that site from now on.`, "check");
-      return;
+      hold(pub, "check", g.host, [i]);
+      continue;
     }
     let r = g.status === "ok" ? g.how : g.status;
     if (g.status === "ok") {
@@ -248,17 +311,15 @@ async function worker(noAccess) {
         state = "running"; pause("Your Citrello tab was closed. Open Citrello again and start from there.", "stopped");
         return;
       }
-      noAccess[g.host] = 0;
+      noAccess[pub] = [];
     } else {
       reports[i] = { title: p.title, id: p.doi || p.url, status: g.status, page: g.page || { error: g.error } };
-      if (g.status === "no-access" && g.host) noAccess[g.host] = (noAccess[g.host] || 0) + 1;
+      if (g.status === "no-access") (noAccess[pub] = noAccess[pub] || []).push(i);
     }
     results[i] = r; render();
-    if (g.host && noAccess[g.host] >= 3 && results.includes("wait")) {  // probably not signed in there
-      noAccess[g.host] = 0;
-      pause(`Three papers on <b>${esc(g.host)}</b> in a row had no access. Sign in to your university or library there
-        (open one of those papers in a tab and use "Access through your institution"), then click Resume.`, "paused");
-      return;
+    if ((noAccess[pub] || []).length >= 3) {  // probably not signed in there: set its papers aside, carry on
+      hold(pub, "signin", g.host, noAccess[pub]);
+      noAccess[pub] = [];
     }
   }
 }
@@ -272,24 +333,30 @@ async function run() {
       return;
     }
   }
-  results = results.map((r) => (r === "captcha" ? "wait" : r));  // after a check: that paper again, in its tab
   state = "running";
   $("start").classList.add("hidden"); $("pause").classList.remove("hidden"); $("stop").classList.remove("hidden");
+  $("stop").textContent = "Stop"; document.title = "Citrello: full texts with your access";
   $("report").classList.add("hidden");
   $("msg").innerHTML = "";
+  showWaiting();
   const noAccess = {};
   await Promise.all(Array.from({ length: PARALLEL }, () => worker(noAccess)));
-  const left = results.filter((r) => r === "wait" || r === "captcha").length;
+  const left = results.filter((r) => r === "wait").length, you = results.filter(needsYou).length;
   if (!left && state === "running") {
     state = "done";
-    const ok = results.filter((x) => x === "page" || x === "pdf").length;
+    const ok = results.filter((x) => x === "page" || x === "pdf").length, other = job.papers.length - ok - you;
     $("msg").innerHTML = `<div class="notice ok">Finished: ${ok} of ${job.papers.length} full texts added to Citrello.` +
-      (ok < job.papers.length ? " The others had no access or no text; you can add their PDFs in Citrello." : "") + `</div>`;
-    $("pause").classList.add("hidden"); $("stop").classList.add("hidden");
-    chrome.storage.local.remove("job");
-    finished();
-  } else if (state === "paused" || state === "check") {
-    $("start").textContent = state === "check" ? "Continue" : "Resume";
+      (you ? ` ${you} need you: see below.` : "") +
+      (other > 0 ? ` ${other} had no access or no text; you can add their PDFs in Citrello.` : "") + `</div>`;
+    $("pause").classList.add("hidden"); $("stop").classList.toggle("hidden", !you);
+    $("stop").textContent = "Finish without these";
+    render();
+    document.title = you ? `${you} papers need you · Citrello` : "Done · Citrello";
+    showWaiting();
+    if (!you) chrome.storage.local.remove("job");
+    finished(!!you);
+  } else if (state === "paused") {
+    $("start").textContent = "Resume";
     $("start").classList.remove("hidden"); $("pause").classList.add("hidden");
   }
   if (reports.some(Boolean)) $("report").classList.remove("hidden");
@@ -317,7 +384,7 @@ $("report").onclick = async () => {
 $("start").onclick = () => run();
 $("pause").onclick = () => { if (state !== "running") return; state = "paused"; $("start").textContent = "Resume"; $("start").classList.remove("hidden");
                               $("pause").classList.add("hidden"); $("msg").innerHTML = `<div class="notice">Pausing after the papers being read now.</div>`; };
-$("stop").onclick = () => { state = "stopped"; Object.values(checkTabs).forEach((t) => chrome.tabs.remove(t).catch(() => {}));
+$("stop").onclick = () => { state = "stopped"; Object.values(checkTabs).forEach((t) => chrome.tabs.remove(t).catch(() => {})); $("you").innerHTML = "";
                              chrome.storage.local.remove("job"); $("pause").classList.add("hidden"); $("stop").classList.add("hidden");
                              if (job) finished();
                              $("msg").innerHTML = `<div class="notice">Stopped. What was fetched is in Citrello.</div>`;
