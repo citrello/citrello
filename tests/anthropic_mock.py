@@ -37,6 +37,20 @@ def judge(text):
     return {"results": results}
 
 
+def cards(text):
+    """Rules: the paper's first two long sentences become findings quoted exactly, and one made-up quote is added
+    (the app must drop it: it isn't in the paper)."""
+    out = []
+    for paper in re.finditer(r'<paper ref="([^"]+)"[^>]*>\s*<text>(.*?)</text>', text, re.S):
+        ref, body = paper.groups()
+        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", body) if len(s.split()) >= 8][:2]
+        out.append({"ref": ref, "question": "What the paper asks.", "method": "How they did it.", "limitations": "",
+                    "keywords": ["test"],
+                    "findings": [{"finding": "Finding: " + s[:80], "quote": s} for s in sents] +
+                                [{"finding": "A finding with a made-up quote", "quote": "This sentence is not in the paper at all."}]})
+    return {"cards": out}
+
+
 class Handler(BaseHTTPRequestHandler):
     # keep connections open (every answer has a Content-Length): the Worker reuses them, and a connection closed after
     # each answer could be reused just as it closed ("Network connection lost" now and then on CI)
@@ -50,6 +64,8 @@ class Handler(BaseHTTPRequestHandler):
         user = body["messages"][0]["content"]
         if any(t.get("type", "").startswith("web_search") for t in body.get("tools", [])):
             text = "I searched and found these.\n" + json.dumps({"papers": WEB_PAPERS})
+        elif "paper cards" in str(body.get("system", "")):
+            text = json.dumps(cards(user))
         else:
             text = json.dumps(judge(user))
         out = {"id": "msg_test", "type": "message", "role": "assistant", "model": body.get("model"),

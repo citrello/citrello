@@ -98,6 +98,57 @@ export async function judge(env, userId, body) {
   return { results, usage: usageOf(msg), quota: await quota(env, userId) };
 }
 
+// ---- paper cards (docs/SUPERVISOR_PLAN.md): Claude notes a paper's question, method and findings once ----
+const cardModel = (env) => env.AI_CARD_MODEL || "claude-haiku-5-5";  // reading a whole paper: the small model is enough
+
+const CARD_SYSTEM = `You write paper cards for a researcher's library. For each paper you get its text (sometimes the
+start and the results part only). Write, from that text only:
+- "question": the question or aim of the paper, in one plain sentence;
+- "method": how they did it (materials, data, model, experiment), in one or two plain sentences;
+- "findings": the 3 to 6 most important findings, each as {"finding": one plain sentence with the key numbers and
+  units, "quote": the shortest exact words copied from the text that state it (at most 40 words)};
+- "limitations": what the paper says it doesn't cover or where it's uncertain (one sentence; empty if it says none);
+- "keywords": 3 to 6 short topic words.
+Copy quotes exactly, character for character; never write a quote that isn't in the text. Don't add knowledge from
+outside the text.`;
+
+const CARD_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["cards"],
+  properties: { cards: { type: "array", items: { type: "object", additionalProperties: false,
+    required: ["ref", "question", "method", "findings", "limitations", "keywords"],
+    properties: {
+      ref: { type: "string" }, question: { type: "string" }, method: { type: "string" }, limitations: { type: "string" },
+      findings: { type: "array", items: { type: "object", additionalProperties: false, required: ["finding", "quote"],
+        properties: { finding: { type: "string" }, quote: { type: "string" } } } },
+      keywords: { type: "array", items: { type: "string" } } } } } },
+};
+
+// {papers: [{ref, title, text}]} -> {cards: [...], quota}. COST.card credits per paper; up to 4 papers a request.
+export async function card(env, userId, body) {
+  const papers = (Array.isArray(body.papers) ? body.papers : []).slice(0, 4).map((p) => ({
+    ref: clip(p.ref, 80), title: clip(p.title, 300), text: clip(p.text, 42000) })).filter((p) => p.ref && p.text.length > 500);
+  if (!papers.length) throw new AiError(400, "invalid_request", "No paper text to read.");
+  const done = await credits.charge(env, userId, papers.length * credits.COST.card, "paper card");
+  const prompt = papers.map((p) => `<paper ref="${p.ref}" title="${p.title.replace(/"/g, "'")}">\n<text>${p.text}</text>\n</paper>`).join("\n\n");
+  const msg = await client(env).beta.messages.create({
+    model: cardModel(env), max_tokens: 8000, ...fallback(cardModel(env)),
+    output_config: { effort: "low", format: { type: "json_schema", schema: CARD_SCHEMA } },
+    system: CARD_SYSTEM,
+    messages: [{ role: "user", content: `${prompt}\n\nWrite one card per paper (ref = its ref).` }],
+  });
+  if (msg.stop_reason === "refusal") throw new AiError(422, "ai_refused", "Claude couldn't read these papers.");
+  let out;
+  try { out = JSON.parse(textOf(msg)); } catch { throw new AiError(502, "ai_bad_answer", "Claude's answer couldn't be read. Please try again."); }
+  await done();
+  const refs = new Set(papers.map((p) => p.ref));
+  const cards = (out.cards || []).filter((c) => refs.has(c.ref)).map((c) => ({
+    ref: c.ref, question: clip(c.question, 600), method: clip(c.method, 600), limitations: clip(c.limitations, 600),
+    findings: (c.findings || []).slice(0, 8).map((f) => ({ finding: clip(f.finding, 500), quote: clip(f.quote, 600) })),
+    keywords: (c.keywords || []).slice(0, 8).map((k) => clip(k, 40)) }));
+  await countClaude(env, 1, msg.usage.input_tokens, msg.usage.output_tokens);
+  return { cards, usage: usageOf(msg), quota: await quota(env, userId) };
+}
+
 const WEB_SYSTEM = `You help researchers find published sources for a sentence in their manuscript. Use web_search
 (at most 3 searches) to find peer-reviewed papers (journal articles, conference papers, academic books) whose findings
 support the sentence: search scholarly terms, and include words such as "doi" or "journal" to reach publishers' and

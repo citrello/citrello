@@ -686,3 +686,77 @@ def test_claude_adds_while_no_tab_is_open(browser_name, tmp_path):
         expect(page.locator("#libRows")).to_contain_text("A pretend paper about wind")
         assert not errors, errors
         b.close()
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
+def test_paper_cards(browser_name, tmp_path):
+    """A paper card in the reference's details: sign in, agree once, Claude (pretend) writes it for 1 credit; quotes
+    that aren't in the paper are dropped; "Cards for all papers with full text" makes the rest."""
+    from playwright.sync_api import expect, sync_playwright
+    import anthropic_mock
+    from test_bridge_ai_e2e import PAPER
+    srv = anthropic_mock.start()
+    email = f"cards-{browser_name}-{int(time.time())}@example.com"
+    bib = tmp_path / "three.bib"
+    bib.write_text("@article{topham2017, title={Sustainable decommissioning of an offshore wind farm}, author={Topham, Eva}, year={2017}}\n"
+                   "@article{lee2021, title={Export cable recovery costs}, author={Lee, Ann}, year={2021}}\n"
+                   "@article{nofull2020, title={No text for this one}, author={Ng, Al}, year={2020}}\n", encoding="utf-8")
+    lee = ("Export cable recovery costs. " + " ".join(
+        f"Part {i}. In every farm studied, leaving the export cables buried in place doubled the cost of later works." for i in range(15)))
+    errors = []
+    try:
+        with sync_playwright() as pw:
+            b = getattr(pw, browser_name).launch()
+            page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+            page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+            page.click("#wWebStart")
+            page.click('.side button.navb[data-tab="library"]')
+            page.click("#openImport")
+            page.click('[data-guide="imp-file"]')
+            page.set_input_files("#importFile", str(bib))
+            expect(page.locator("#gResult")).to_contain_text("3 added", timeout=60000)
+            page.keyboard.press("Escape")
+            for key, text in (("topham2017", PAPER), ("lee2021", lee)):
+                assert page.evaluate("""async ([key, text]) => (await fetch('/api/clip/fulltext', {method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-Key': key}, body: JSON.stringify({text})})).status""", [key, text]) == 200
+            page.evaluate("loadLibrary()")
+            # no full text: nothing to read yet
+            page.click('#libRows .ref[data-sel="nofull2020"]')
+            expect(page.locator("#cardBox")).to_contain_text("Add its full text first")
+            # not signed in: says so
+            page.click('#libRows .ref[data-sel="topham2017"]')
+            page.click("[data-card-make]")
+            expect(page.locator("#cardMsg")).to_contain_text("Sign in first", timeout=30000)
+            page.click("#acctBtn"); page.click("#acctSettings")
+            page.fill("#acctEmail", email)
+            page.click("#acctSend")
+            expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
+            page.fill("#acctCode", B.bc.start_sign_in(email)["dev_code"])
+            page.click("#acctVerify")
+            expect(page.locator("#acctSignOut")).to_be_visible(timeout=30000)
+            page.click('.side button.navb[data-tab="library"]')
+            page.click('#libRows .ref[data-sel="topham2017"]')
+            # asked once what goes to Claude, then the card
+            page.click("[data-card-make]")
+            expect(page.locator("#cardMsg")).to_contain_text("sends the paper's text to Claude", timeout=30000)
+            page.click("#cardYes")
+            card = page.locator("#cardBox .pcard")
+            expect(card).to_contain_text("Question:", timeout=60000)
+            quotes = card.locator("blockquote")
+            expect(quotes).to_have_count(2)  # the pretend Claude's made-up third quote is dropped
+            expect(card).to_contain_text("No exact quote found in the text")
+            assert "removed at the end of their life" in card.inner_text()
+            page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"paper-card-{browser_name}.png"))
+            # the rest: one click for every paper with full text and no card
+            page.click('#libRows .ref[data-sel="lee2021"]')
+            page.click("[data-card-all]")
+            expect(page.locator("#cardBox .pcard")).to_contain_text("Question:", timeout=60000)
+            assert page.evaluate("fetch('/api/supervisor/cards-needed', {method: 'POST', body: '{}'}).then((r) => r.json())")["n"] == 0
+            quota = page.evaluate("aiFetch('GET', '/api/ai/quota')")
+            assert quota["credits"] == 98  # 1 credit per card
+            assert not errors, errors
+            b.close()
+    finally:
+        srv.stop()

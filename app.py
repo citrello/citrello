@@ -46,6 +46,7 @@ import sources
 import fulltext
 import arxiv
 import latex
+import supervisor
 import updater
 import usage
 import zotero_local
@@ -938,7 +939,7 @@ class Handler(BaseHTTPRequestHandler):
             out["names"] = [(" ".join(x for x in (a.get("given"), a.get("family")) if x) or a.get("literal", ""))
                             for a in c.get("author", [])]
             out.update(volume=c.get("volume", ""), issue=c.get("issue", ""), page=c.get("page", ""),
-                       url=c.get("URL", ""), raw=it.get("raw", ""), fulltext_info=fulltext.summary(it))
+                       url=c.get("URL", ""), raw=it.get("raw", ""), fulltext_info=fulltext.summary(it), card=it.get("card"))
             style = qs.get("style", [""])[0] or load_config().get("style") or "apa"
             try:
                 r = citeformat.Renderer(style, {it["key"]: c})
@@ -1078,6 +1079,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"missing": [{"key": it["key"], "doi": core.norm_doi(it["csl"].get("DOI") or ""),
                                                     "title": core.norm(it["csl"].get("title") or "")[:120]}
                                                    for it in library.load()["items"] if not it.get("fulltext")][:20000]})
+            if path == "/api/supervisor/card-input":  # paper cards: the text Claude reads (the page sends it to the bridge)
+                b = self.json_body()
+                keys = [str(k) for k in (b.get("keys") or [])][:200] or supervisor.needing()
+                return self.send(200, {"papers": supervisor.inputs(keys, int(b.get("limit") or 4)),
+                                       "waiting": len(supervisor.needing(keys))})
+            if path == "/api/supervisor/card-save":  # paper cards: Claude's card, its quotes checked against the text
+                b = self.json_body()
+                try:
+                    return self.send(200, {"card": supervisor.save(str(b.get("key", "")), b.get("card") or {})})
+                except ValueError as e:
+                    return self.send(404, {"error": str(e)})
+            if path == "/api/supervisor/cards-needed":  # how many papers (these, or all) have text but no card
+                b = self.json_body()
+                keys = [str(k) for k in (b.get("keys") or [])] or None
+                return self.send(200, {"n": len(supervisor.needing(keys))})
             if path == "/api/clip/search":  # the extension's Cite panel in Overleaf: find references to cite
                 b = self.json_body()
                 data = library.load()

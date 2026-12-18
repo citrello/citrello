@@ -5,7 +5,7 @@
 
 import { isReviewer, REVIEWER_CREDITS, REVIEWER_TOP_UP_BELOW } from "./reviewer.js";
 
-export const COST = { claim: 3, library: 8, web: 25 };  // credits per paper checked / per library find / per web find
+export const COST = { claim: 3, library: 8, web: 25, card: 1 };  // per paper checked / library find / web find / paper card
 export const PLANS = {
   student: { name: "Student", credits: 1000 },
   researcher: { name: "Researcher", credits: 4000 },

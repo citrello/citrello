@@ -263,6 +263,7 @@ function tGet(bundle, a) {
   const it = getItem(bundle.library, a.key);
   if (!it) throw new Error(`No reference with key '${a.key}'. Use search_references.`);
   const out = { ...summary(it), details: it.csl };
+  if (it.card) out.paper_card = it.card;  // its question, method and findings with exact quotes (supervisor.py)
   if (a.style) out.note = `Formatting in a citation style needs Citrello open (${WEB_APP}); here are the reference's details.`;
   return out;
 }
@@ -283,6 +284,7 @@ function tRead(bundle, a) {
   if (!text) return { key: it.key, reference: shortRef(it), full_text: false, message: NO_TEXT(shortRef(it)) };
   const out = { key: it.key, reference: shortRef(it), full_text: true, words: text.split(/\s+/).filter(Boolean).length,
                 source: (it.fulltext || {}).source || null };
+  if (it.card) out.paper_card = it.card;
   if (a.query) {
     out.passages = passages(text, a.query, 5);
     out.note = "The passages of the paper that best match the query. Ask again with other words, or without a query to read from the start.";

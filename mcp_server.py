@@ -60,6 +60,8 @@ Full texts:
   cited paper supports a sentence, call read_paper with the sentence as the query and quote the passage you rely on.
   find_in_papers searches inside all the user's papers. When a paper has no full text, say so instead of guessing
   from the title, and tell the user how to add it (the Citrello browser button on the paper's page, or its PDF).
+- Some papers have a paper_card (in get_reference and read_paper): its question, method and main findings, each
+  with an exact quote checked against the paper. Use it for an overview; read_paper for anything the card doesn't cover.
 
 LaTeX / Overleaf:
 - Cite with the library keys: \\cite{Key}, \\citep{Key1,Key2}, \\citet{Key}, or the biblatex commands \\parencite / \\textcite.
@@ -164,6 +166,8 @@ def t_read_paper(key, query=None, max_chars=12000):
                 "message": NO_TEXT.format(ref=library.short_ref(it))}
     out = {"key": it["key"], "reference": library.short_ref(it), "full_text": True,
            "words": len(text.split()), "source": it["fulltext"].get("source")}
+    if it.get("card"):
+        out["paper_card"] = it["card"]  # its question, method and findings with exact quotes (made once by Claude)
     if query:
         out["passages"] = fulltext.passages(text, query, n=5)  # "at": how far into the paper (%)
         out["note"] = "The passages of the paper that best match the query. Ask again with other words, or without a query to read from the start."
@@ -205,6 +209,8 @@ def t_get(key, style=None):
         raise ValueError(f"No reference with key {key!r}. Use search_references.")
     out = _summary(it)
     out["details"] = it["csl"]
+    if it.get("card"):
+        out["paper_card"] = it["card"]
     if style:
         r = citeformat.Renderer(style, {it["key"]: it["csl"]})
         i = r.add([{"key": it["key"]}])

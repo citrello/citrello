@@ -57,7 +57,7 @@ pretend Claude API (tests/anthropic_mock.py) and credits charged/refunded; an e2
 for a small project, make its map, ask a question, see quotes that open the paper; the connector reading the map.
 
 ## Order of work (about 2–3 days)
-1. Cards (bridge, app, detail panel, connector) and quote checking.
+1. Cards (bridge, app, detail panel, connector) and quote checking. **Done 18 Dec 2026.**
 2. Topic map and its view.
 3. Ask your library.
 4. Connector tool `topic_map`, feature counts, dashboard cost fix, privacy text.

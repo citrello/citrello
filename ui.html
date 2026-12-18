@@ -145,6 +145,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; align-items: center; }
   .chip, .tag { font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 99px; background: var(--sky); color: var(--cobalt); border: 0; white-space: nowrap; display: inline-block; }
   .tag { margin: 1px 4px 1px 0; }
+  .pcard p { margin: 4px 0; font-size: 14px; } .pcard ul { margin: 4px 0; padding-left: 18px; } .pcard li { margin: 6px 0; font-size: 14px; }
+  .pcard blockquote { margin: 3px 0 0; padding: 4px 10px; border-left: 3px solid var(--lemon, #f6d646); color: var(--muted); font-size: 13px; }
   .chip.ok, .tag.ok { background: var(--ok-soft); color: var(--ok); }
   .chip.new, .tag.new { background: var(--lemon-soft); color: var(--ink); }
   .chip.warn, .tag.warn { background: var(--warn-soft); color: var(--warn); }
@@ -1755,10 +1757,66 @@ async function renderDetail() {
       ${it.doi ? `<br><a href="https://doi.org/${encodeURIComponent(it.doi).replace(/%2F/g, "/")}" target="_blank" rel="noopener">${esc(it.doi)}</a>` : it.url ? `<br><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url)}</a>` : ""}</div>
     ${it.checks && it.checks.length ? `<h4>Reliability</h4>${issuesList(it.checks)}` : it.reliability === "verified" ? `<h4>Reliability</h4><ul class="issues"><li class="ok">Matches the publisher's record. Not retracted.</li></ul>` : ""}
     <h4>Full text</h4>${fullTextBox(it)}
+    <h4>Paper card</h4><div id="cardBox">${cardBox(it)}</div>
     <h4>Projects</h4>
     <div>${it.projects.length ? it.projects.map((p) => `<span class="tag">${esc(p)}</span>`).join("") : '<span class="small muted">None</span>'}</div>
     <div class="row" style="margin-top:18px"><button data-proj="${esc(it.key)}">Change projects</button><button class="danger" data-del="${esc(it.key)}">Delete</button></div>
     <p class="small muted keyline" style="margin:14px 0 0">Citation key <code class="key">${esc(it.key)}</code> · <button class="link" data-copy="\\cite{${esc(it.key)}}">Copy \\cite for LaTeX</button></p>`;
+}
+// The paper card (supervisor.py): its question, method and findings with the exact quote, made once by Claude
+function cardBox(it) {
+  const c = it.card;
+  if (c) {
+    return `<div class="pcard">
+      ${c.question ? `<p><b>Question:</b> ${esc(c.question)}</p>` : ""}
+      ${c.method ? `<p><b>Method:</b> ${esc(c.method)}</p>` : ""}
+      ${(c.findings || []).length ? `<b>Findings</b><ul>${c.findings.map((f) => `<li>${esc(f.finding)}${f.quote
+        ? `<blockquote>“${esc(f.quote)}”</blockquote>` : `<div class="small muted">No exact quote found in the text.</div>`}</li>`).join("")}</ul>` : ""}
+      ${c.limitations ? `<p><b>Limitations:</b> ${esc(c.limitations)}</p>` : ""}
+      ${(c.keywords || []).length ? `<div>${c.keywords.map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</div>` : ""}
+      <p class="small muted" style="margin:6px 0 0">Made by Claude from the paper's text on ${esc(c.made || "")}. Quotes are checked against the text.</p></div>`;
+  }
+  if (!it.fulltext_info) return `<p class="small muted" style="margin:0">Add its full text first: then Claude can note its question, method and findings, each with the exact quote.</p>`;
+  return `<p class="small muted" style="margin:0 0 6px">Claude reads the paper once and notes its question, method and main findings, each with the exact quote from the paper. 1 credit.</p>
+    <div class="row"><button class="primary" data-card-make="${esc(it.key)}">Make its card</button>
+      <button data-card-all="1">Cards for all papers with full text</button></div><div id="cardMsg" class="small" role="status"></div>`;
+}
+// Make paper cards: the text is picked here, Claude (through Citrello's server, credits) writes the cards, and each
+// card's quotes are checked against the paper before it's kept. keys: these papers; null: every paper with text.
+async function makeCards(keys, btn) {
+  const say = (kind, html) => { if ($("cardMsg")) $("cardMsg").innerHTML = html ? `<div class="notice ${kind}" style="margin-top:6px">${html}</div>` : ""; };
+  const st = await aiReadyState();
+  if (!st.ok) {
+    if (st.why === "signin") return say("warn", "Sign in first (Settings → Account, free): paper cards use your account's credits.");
+    if (st.why === "limit") return say("warn", `Not enough credits. <button class="link" data-pro="1">See plans</button>`);
+    if (st.why === "off") return say("warn", "Claude isn't switched on yet.");
+    return say("err", esc(st.error || "Citrello's server couldn't be reached."));
+  }
+  if (!aiConsent()) {
+    say("", "");
+    $("cardMsg").innerHTML = `<div class="notice" style="margin-top:6px"><b>Make cards with Claude?</b> Citrello sends the paper's text to Claude
+      (Anthropic) to read it; Citrello's server keeps nothing. <button class="primary" id="cardYes">Yes, make ${keys ? "it" : "them"}</button></div>`;
+    $("cardYes").onclick = () => { try { localStorage.setItem("citrelloAiOk", "1"); } catch {} makeCards(keys, btn); };
+    return;
+  }
+  if (btn) btn.disabled = true;
+  let made = 0;
+  try {
+    const total = keys ? keys.length : (await post("/api/supervisor/cards-needed", {})).n;
+    for (let round = 0; round < 500; round++) {
+      const {papers} = await post("/api/supervisor/card-input", {keys: keys || [], limit: 4});
+      if (!papers.length) break;
+      say("", `Reading papers… ${made} of ${total} cards made.`);
+      const r = await aiFetch("POST", "/api/ai/card", {papers});
+      if (!(r.cards || []).length) break;
+      for (const c of r.cards) { await post("/api/supervisor/card-save", {key: c.ref, card: c}); made++; }
+    }
+    toast(made === 1 ? "Paper card made" : `${made} paper cards made`);
+    renderDetail();
+  } catch (e) {
+    say("err", e.code === "no_credits" || e.status === 402 ? `Not enough credits for more cards (${made} made). <button class="link" data-pro="1">See plans</button>` : esc(e.message));
+    if (made) renderDetail();
+  } finally { if (btn) btn.disabled = false; }
 }
 function fullTextBox(it) {
   if (it.fulltext_info) return `<span class="tag ok" id="ftSaved">Saved</span>`;
@@ -1812,6 +1870,8 @@ $("detail").onclick = async (ev) => {
   const t = ev.target;
   if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast("Copied " + t.dataset.copy); }
   if (t.dataset.ftGet) getOneFullText(t.dataset.ftGet, t);
+  if (t.dataset.cardMake) makeCards([t.dataset.cardMake], t);
+  if (t.dataset.cardAll) makeCards(null, t);
   if (t.dataset.del && confirm(`Delete ${t.dataset.del} from your library?`)) { await post("/api/library/delete", {keys: [t.dataset.del]}); selKey = null; loadLibrary(); }
   if (t.dataset.proj) {
     const it = lib.items.find((i) => i.key === t.dataset.proj);

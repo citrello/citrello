@@ -42,7 +42,7 @@ def test_claude_checks(claude):
     st, _, raw = call("GET", "/api/ai/quota", headers=me)
     q = json.loads(raw)
     assert st == 200 and q == dict(q, credits=100, bonus=100, plan=None, checks_left=33, ready=True)  # 100 free credits
-    assert q["costs"] == {"claim": 3, "library": 8, "web": 25}
+    assert q["costs"] == {"claim": 3, "library": 8, "web": 25, "card": 1}
 
     # a verdict with the exact words from the paper: 3 credits per paper checked
     st, _, raw = call("POST", "/api/ai/judge", {"items": [ITEM]}, headers=me)
@@ -107,3 +107,27 @@ def test_cloud_copy_endpoints():
     assert r.status == 200 and r.read() == data
     assert call("DELETE", "/api/cloud", headers=me)[0] == 200
     assert json.loads(call("GET", "/api/cloud", headers=me)[2])["exists"] is False
+
+
+PAPER = ("Offshore wind farms must be removed at the end of their life, and the costs of decommissioning are rarely "
+         "published by operators. We modelled the decommissioning of a 300 MW farm with 60 turbines in the North Sea. "
+         "Removing the subsea export cables accounted for 42% of the total decommissioning cost in our model. "
+         "Vessel day rates were the largest uncertainty in every scenario we ran. ") * 6
+
+
+def test_paper_cards(claude):
+    """A paper card: the small model reads the paper's text, 1 credit per paper; the answer is a card per paper."""
+    papers = [{"ref": "Topham2017", "title": "Sustainable decommissioning", "text": PAPER},
+              {"ref": "Short2020", "title": "Too short", "text": "Only an abstract."}]  # too little text: not sent, not charged
+    assert call("POST", "/api/ai/card", {"papers": papers})[0] == 401
+    me = sign_in(f"card{int(time.time())}@example.com")
+    st, _, raw = call("POST", "/api/ai/card", {"papers": papers}, headers=me)
+    assert st == 200, raw
+    r = json.loads(raw)
+    assert [c["ref"] for c in r["cards"]] == ["Topham2017"] and r["quota"]["credits"] == 99
+    c = r["cards"][0]
+    assert c["findings"] and c["findings"][0]["quote"] in PAPER and c["question"]
+    sent = claude[-1]["body"]
+    assert sent["model"] == "claude-haiku-5-5" and sent["output_config"]["format"]["type"] == "json_schema"
+    assert "Short2020" not in sent["messages"][0]["content"]
+    assert call("POST", "/api/ai/card", {"papers": [papers[1]]}, headers=me)[0] == 400  # nothing worth reading

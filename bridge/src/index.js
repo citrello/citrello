@@ -1056,6 +1056,7 @@ async function route(request, env, ctx) {
   if (path === "/api/account/delete" && m === "POST") return apiDeleteAccount(request, env);
   if (path === "/device/connect") return deviceConnect(request, env);
   if (path === "/api/ai/quota" && m === "GET") return aiCall(request, env, (d) => ai.quota(env, d.user_id));
+  if (path === "/api/ai/card" && m === "POST") return aiCall(request, env, async (d) => ai.card(env, d.user_id, await readBody(request)));
   if (path === "/api/ai/judge" && m === "POST") return aiCall(request, env, async (d) => ai.judge(env, d.user_id, await readBody(request)));
   // Finding papers on the web is switched off (Armin, 14 Nov): a web search can't show that no paper supports a
   // sentence, so Citrello finds better sources only in the person's library, where it has the full texts.
