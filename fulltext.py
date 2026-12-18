@@ -8,6 +8,7 @@ computer (in the web app: inside the browser), and the reference notes that it h
 Ways in: a PDF dropped on a reference, a whole folder of PDFs matched to their references (by DOI, then title),
 the browser button on a paper's page, and open-access copies. Ways out: read_paper / find_in_papers for the AI.
 """
+import html
 import io
 import math
 import os
@@ -116,7 +117,10 @@ def match(text, items, title_hint=""):
 def same_paper(it, text):
     """Does this text look like the paper of this reference? Most of its title's words near the start (a PDF
     fetched by the extension could be a different paper: a wrong DOI, another paper's link)."""
-    title = [w for w in _words(it["csl"].get("title", "")) if w not in STOP]
+    # titles from Crossref carry markup (Cs<sub>2</sub>AgBiBr<sub>6</sub>, sometimes escaped as &lt;sub&gt;): drop it,
+    # and leave out words with digits (formulas come out of PDFs as "Cs2AgBiBr6" or "Cs 2 AgBiBr 6")
+    plain = re.sub(r"<[^>]*>", "", html.unescape(html.unescape(it["csl"].get("title", ""))))
+    title = [w for w in _words(plain) if w not in STOP and not any(c.isdigit() for c in w)]
     if len(title) < 3:
         return True  # too short a title to tell
     head = set(_words(text[:12000]))

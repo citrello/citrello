@@ -307,3 +307,16 @@ def test_sample_library_full_text():
         for key in set(added) | set(attached):  # also a paper an earlier test added: its text goes again
             fulltext.remove(key)
         library.delete(added)
+
+
+def test_same_paper_with_markup_in_the_title():
+    """Crossref titles carry markup (Cs<sub>2</sub>AgBiBr<sub>6</sub>, or escaped &lt;sub&gt;); the PDF has the formula
+    as plain text. The right paper is kept, a different one still refused."""
+    it = {"csl": {"title": "High-Quality Cs<sub>2</sub>AgBiBr<sub>6</sub> Double Perovskite Film for Lead-Free Inverted Planar Heterojunction Solar Cells"}}
+    assert fulltext.same_paper(it, "High-Quality Cs2AgBiBr6 Double Perovskite Film for Lead-Free Inverted Planar Heterojunction Solar Cells. Abstract ...")
+    assert fulltext.same_paper(it, "High-Quality Cs 2 AgBiBr 6 Double Perovskite Film for Lead-Free Inverted Planar Heterojunction Solar Cells")
+    esc = {"csl": {"title": "<i>p</i>-Type Charge Transfer Doping of Graphene Oxide with (NiCo)<sub>1&#8722;<i>y</i></sub>Fe<sub><i>y</i></sub>O<sub><i>x</i></sub> for Electrocatalysis"}}
+    assert fulltext.same_paper(esc, "p-Type Charge Transfer Doping of Graphene Oxide with (NiCo)1−yFeyOx for Electrocatalysis")
+    twice = {"csl": {"title": "Tailoring of CsPbIBr&lt;sub&gt;2&lt;/sub&gt; perovskite crystallization via phenylthiourea for solar cells"}}
+    assert fulltext.same_paper(twice, "Tailoring of CsPbIBr2 perovskite crystallization via phenylthiourea for solar cells")
+    assert not fulltext.same_paper(it, "Deep learning. Yann LeCun, Yoshua Bengio, Geoffrey Hinton. Nature 521, 436-444")

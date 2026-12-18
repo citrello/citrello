@@ -269,7 +269,10 @@ def test_extension_finds_the_pdf_and_sets_checks_aside_for_you(tmp_path):
             expect(group).to_have_count(1)
             expect(group).to_contain_text("wants to check that you're a person")
             ok_before = int(fp.locator("#msg").inner_text().split("Finished: ")[1].split(" ")[0])
-            assert ok_before >= 1  # the other site's paper came through while the check waited
+            # one check doesn't write off its site: after a break, that site's other papers were tried and came through;
+            # only the paper behind the check waits for the person
+            assert ok_before == 4
+            expect(group).to_contain_text("1 paper")
             assert fp.locator("#list li.you").count() >= 1
             assert not any(p.url.endswith("/check.html") for p in ctx.pages)  # no check tab left open or pushed forward
             assert fp.title().endswith("need you · Citrello")

@@ -13,6 +13,7 @@ let job = null, state = "idle", results = [], reports = [];
 const checkTabs = {};               // paper index -> the tab showing its "are you human?" check
 const slowHosts = new Set();        // sites that asked for a check: go slower there
 const nextAt = {}, busy = new Set();  // per publisher: when its next paper may start, and whether one is running
+const strikes = {};                 // publisher -> "are you a person?" checks met so far
 const held = {};                    // publisher -> why its papers wait for the person: "check" or "signin"
 const hostOf = {};                  // publisher -> the site it showed (for the "Needs you" list)
 const STATUS = { ok: "Full text ✓", page: "Full text ✓", pdf: "Full text ✓ (PDF)", "no-access": "No access", captcha: "Needs you: check",
@@ -43,6 +44,9 @@ function finished(needsPerson) {
   else if (job.quiet) chrome.tabs.getCurrent().then((t) => t && chrome.tabs.update(t.id, { active: true })).catch(() => {});
 }
 
+// titles without the markup some carry (Cs<sub>2</sub>…, or escaped as &lt;sub&gt;)
+const plainTitle = (t) => { const d = document.createElement("textarea"); d.innerHTML = String(t || ""); d.innerHTML = d.value;
+  return d.value.replace(/<[^>]*>/g, ""); };
 const needsYou = (r) => r === "captcha" || r === "held" || r === "signin";
 
 function render() {
@@ -56,7 +60,7 @@ function render() {
   if (state !== "running") order.sort((a, b) => needsYou(results[b]) - needsYou(results[a]) || a - b);
   $("list").innerHTML = order.map((i) => {
     const p = job.papers[i], r = results[i], cls = r === "page" || r === "pdf" ? "ok" : r === "work" ? "work" : r === "wait" ? "" : needsYou(r) ? "you" : "no";
-    return `<li class="${cls}"><span class="t">${esc(p.title || p.doi || p.url)}</span><span class="s">${esc(STATUS[r] || "")}</span></li>`;
+    return `<li class="${cls}"><span class="t">${esc(plainTitle(p.title) || p.doi || p.url)}</span><span class="s">${esc(STATUS[r] || "")}</span></li>`;
   }).join("");
 }
 
@@ -296,9 +300,18 @@ async function worker(noAccess) {
     busy.delete(pub);
     const slow = slowHosts.has(g.host) ? 3 : 1;  // after a check on that site, three times slower
     nextAt[pub] = Date.now() + (job.testFast ? 300 : slow * (10000 + Math.random() * 10000));
-    if (g.status === "captcha") {  // a person has to answer it: set this site's papers aside and carry on with the rest
+    if (g.status === "captcha") {
+      // a person has to answer it. Checks often go away after a while, so the first time only this paper waits for the
+      // person and the publisher gets a 10-minute break; a second check there sets its other papers aside too.
       slowHosts.add(g.host);
-      hold(pub, "check", g.host, [i]);
+      strikes[pub] = (strikes[pub] || 0) + 1;
+      if (strikes[pub] >= 2) hold(pub, "check", g.host, [i]);
+      else {
+        hostOf[pub] = g.host || hostOf[pub];
+        results[i] = "captcha";
+        nextAt[pub] = Date.now() + (job.testFast ? 1500 : 10 * 60 * 1000);
+        render(); showWaiting();
+      }
       continue;
     }
     let r = g.status === "ok" ? g.how : g.status;
