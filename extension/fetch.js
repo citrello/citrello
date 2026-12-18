@@ -9,33 +9,37 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const PARALLEL = 3;
-// The papers open in a window of their own (holder.html keeps it open between papers), and each paper's tab is shown
-// in it while it's being read: browsers freeze or slow down tabs nobody can see (Edge's "sleeping tabs"), and a
-// frozen tab would never answer. Shown in its own unfocused window, it doesn't get in the person's way.
-let paperWin = null, opening = null;
-async function paperWindow() {  // one window, even when three papers start at the same moment
-  if (opening) return opening;
-  opening = (async () => {
-    if (paperWin && await chrome.windows.get(paperWin).catch(() => null)) return paperWin;
-    const w = await chrome.windows.create({ url: chrome.runtime.getURL("holder.html"), focused: false, type: "normal", width: 640, height: 720 });
-    return (paperWin = w.id);
-  })();
-  try { return await opening; } finally { opening = null; }
+// The papers are read in windows of their own: one small window per paper being read at once, opened unfocused at the
+// start, each with a single tab that goes from paper to paper (holder.html between them). A tab that is the only one
+// in its window is never put to sleep (Edge's "sleeping tabs" freeze background tabs, and a frozen tab never answers),
+// and as no tab is ever created or switched to there, the windows don't jump in front of the person's work.
+const slots = [];                  // per worker: {win, tab}
+const HOLDER = chrome.runtime.getURL("holder.html");
+async function slotTab(n) {
+  const s = slots[n];
+  if (s && await chrome.tabs.get(s.tab).catch(() => null)) return s.tab;
+  const w = await chrome.windows.create({ url: HOLDER, focused: false, type: "normal", width: 560, height: 640,
+                                          left: 40 + 60 * n, top: 40 + 60 * n }).catch(() => null);
+  if (!w) return null;
+  const tab = w.tabs && w.tabs[0] ? w.tabs[0].id : (await chrome.tabs.query({ windowId: w.id }))[0].id;
+  chrome.tabs.update(tab, { autoDiscardable: false }).catch(() => {});
+  slots[n] = { win: w.id, tab };
+  return tab;
 }
-async function newPaperTab(url) {
-  const windowId = await paperWindow().catch(() => null);
-  const tab = await chrome.tabs.create(windowId ? { url, windowId, active: true } : { url, active: false });
-  chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
-  return tab.id;
+// the slot's tab goes to a paper: wait until it has really left the page before (so settle() sees the new one)
+async function goTo(tabId, url) {
+  await chrome.tabs.update(tabId, { url });
+  for (let k = 0; k < 40; k++) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (!t || t.status === "loading" || (t.url && !t.url.startsWith(HOLDER))) return;
+    await sleep(100);
+  }
 }
 function closePaperWindow() {
-  if (paperWin) chrome.windows.remove(paperWin).catch(() => {});
-  paperWin = null;
+  for (const s of slots.splice(0)) if (s) chrome.windows.remove(s.win).catch(() => {});
 }
-// show the tab in its window (wakes it), then run a script in it; a tab that still doesn't answer is given up on
+// run a script in a paper's tab; a tab that doesn't answer (asleep, stuck) is given up on instead of waiting forever
 async function exec(details, ms = 30000) {
-  const tabId = details.target.tabId;
-  await chrome.tabs.update(tabId, { active: true }).catch(() => {});
   let timer;
   const out = Promise.race([chrome.scripting.executeScript(details),
     new Promise((_, no) => { timer = setTimeout(() => no(new Error("The page didn't answer (it may be asleep).")), ms); })]);
@@ -200,12 +204,15 @@ async function openPdfInTab(tabId, url, depth = 0) {
   }
 }
 
-async function fetchOne(p, existingTab = null) {
+async function fetchOne(p, existingTab = null, slot = 0) {
   let tabId = existingTab;
   if (!tabId) {
     const url = p.doi ? doiUrl(p.doi) : p.url;
-    tabId = await newPaperTab(url);
+    tabId = await slotTab(slot);
+    if (tabId) await goTo(tabId, url);
+    else tabId = (await chrome.tabs.create({ url, active: false })).id;  // windows not allowed: a background tab
   }
+  const own = !existingTab && slots.some((x) => x && x.tab === tabId);
   try {
     await settle(tabId);
     if (p.doi && !existingTab) {  // doi.org didn't know this DOI: try it without a glued-on ending
@@ -249,7 +256,8 @@ async function fetchOne(p, existingTab = null) {
   } catch (e) {
     return { status: "error", error: String(e && e.message || e) };
   } finally {
-    chrome.tabs.remove(tabId).catch(() => {});
+    if (own) chrome.tabs.update(tabId, { url: HOLDER }).catch(() => {});  // the slot's tab waits for the next paper
+    else chrome.tabs.remove(tabId).catch(() => {});
   }
 }
 
@@ -315,7 +323,7 @@ $("you").addEventListener("click", async (e) => {
   }
 });
 
-async function worker(noAccess) {
+async function worker(noAccess, slot) {
   while (state === "running") {
     const now = Date.now();
     const i = results.findIndex((r, k) => r === "wait" && !busy.has(pubOf(job.papers[k])) && (nextAt[pubOf(job.papers[k])] || 0) <= now);
@@ -327,7 +335,7 @@ async function worker(noAccess) {
     const p = job.papers[i], pub = pubOf(p);
     busy.add(pub);
     results[i] = "work"; render();
-    const g = await fetchOne(p, checkTabs[i] || null);
+    const g = await fetchOne(p, checkTabs[i] || null, slot);
     delete checkTabs[i];
     busy.delete(pub);
     const slow = slowHosts.has(g.host) ? 3 : 1;  // after a check on that site, three times slower
@@ -385,7 +393,7 @@ async function run() {
   $("msg").innerHTML = "";
   showWaiting();
   const noAccess = {};
-  await Promise.all(Array.from({ length: PARALLEL }, () => worker(noAccess)));
+  await Promise.all(Array.from({ length: PARALLEL }, (_, n) => worker(noAccess, n)));
   const left = results.filter((r) => r === "wait").length, you = results.filter(needsYou).length;
   if (!left && state === "running") {
     state = "done";
