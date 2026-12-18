@@ -262,6 +262,16 @@ def test_extension_finds_the_pdf_and_sets_checks_aside_for_you(tmp_path):
             fp = fetch_page.value
             fp.on("pageerror", lambda e: errors.append("fetch page: " + str(e)))
             fp.click("#start")
+            # the papers open in a window of their own (shown while read, so the browser doesn't put them to sleep)
+            ext_id = (ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")).url.split("/")[2]
+            wins = lambda: ctx.service_workers[0].evaluate("async () => (await chrome.windows.getAll({populate: true})).map((w) => w.tabs.map((t) => t.url))")  # noqa: E731
+            fp.wait_for_function("true")
+            for _ in range(60):
+                if any(any(u.endswith("/holder.html") for u in w) for w in wins()):
+                    break
+                fp.wait_for_timeout(500)
+            assert any(any(u.endswith("/holder.html") for u in w) for w in wins()), wins()
+            assert ext_id
             # nobody answers: the run still finishes, the check's site waits in a list, nothing was brought to the front
             expect(fp.locator("#msg")).to_contain_text("Finished:", timeout=180000)
             expect(fp.locator("#msg")).to_contain_text("need you")
@@ -276,6 +286,8 @@ def test_extension_finds_the_pdf_and_sets_checks_aside_for_you(tmp_path):
             assert fp.locator("#list li.you").count() >= 1
             assert not any(p.url.endswith("/check.html") for p in ctx.pages)  # no check tab left open or pushed forward
             assert fp.title().endswith("need you · Citrello")
+            fp.wait_for_timeout(1000)
+            assert not any(any(u.endswith("/holder.html") for u in w) for w in wins())  # closed when done
             fp.screenshot(path=os.path.join(shots, "extension-needs-you.png"))
             # the person: Open the site, answer the check there, Get these
             with ctx.expect_page() as check_page:

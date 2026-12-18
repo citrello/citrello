@@ -9,6 +9,38 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const PARALLEL = 3;
+// The papers open in a window of their own (holder.html keeps it open between papers), and each paper's tab is shown
+// in it while it's being read: browsers freeze or slow down tabs nobody can see (Edge's "sleeping tabs"), and a
+// frozen tab would never answer. Shown in its own unfocused window, it doesn't get in the person's way.
+let paperWin = null, opening = null;
+async function paperWindow() {  // one window, even when three papers start at the same moment
+  if (opening) return opening;
+  opening = (async () => {
+    if (paperWin && await chrome.windows.get(paperWin).catch(() => null)) return paperWin;
+    const w = await chrome.windows.create({ url: chrome.runtime.getURL("holder.html"), focused: false, type: "normal", width: 640, height: 720 });
+    return (paperWin = w.id);
+  })();
+  try { return await opening; } finally { opening = null; }
+}
+async function newPaperTab(url) {
+  const windowId = await paperWindow().catch(() => null);
+  const tab = await chrome.tabs.create(windowId ? { url, windowId, active: true } : { url, active: false });
+  chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
+  return tab.id;
+}
+function closePaperWindow() {
+  if (paperWin) chrome.windows.remove(paperWin).catch(() => {});
+  paperWin = null;
+}
+// show the tab in its window (wakes it), then run a script in it; a tab that still doesn't answer is given up on
+async function exec(details, ms = 30000) {
+  const tabId = details.target.tabId;
+  await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+  let timer;
+  const out = Promise.race([chrome.scripting.executeScript(details),
+    new Promise((_, no) => { timer = setTimeout(() => no(new Error("The page didn't answer (it may be asleep).")), ms); })]);
+  return out.finally(() => clearTimeout(timer));
+}
 let job = null, state = "idle", results = [], reports = [];
 const checkTabs = {};               // paper index -> the tab showing its "are you human?" check
 const slowHosts = new Set();        // sites that asked for a check: go slower there
@@ -93,7 +125,7 @@ async function settle(tabId) {
 // a check still there after that is a real "are you human?" for the person.
 async function passCheck(tabId, limit = job && job.testFast ? 20000 : 60000) {
   const check = async () => {
-    try { return (await chrome.scripting.executeScript({ target: { tabId }, func: isChallenge }))[0].result; }
+    try { return (await exec({ target: { tabId }, func: isChallenge }))[0].result; }
     catch (e) { return true; }  // the page is reloading (the check passed): look again
   };
   if (!(await check())) return;
@@ -151,14 +183,14 @@ async function openPdfInTab(tabId, url, depth = 0) {
     }
     let type = "";
     try {  // Chrome's PDF viewer may not let extensions look inside: then the address above is the way
-      [{ result: type }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => document.contentType });
+      [{ result: type }] = await exec({ target: { tabId }, func: () => document.contentType });
     } catch (e) { return landed ? pdfFrom(landed) : null; }
     if (type === "application/pdf") {
-      const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: grabPaper, args: ["", "", ""] });
+      const [{ result }] = await exec({ target: { tabId }, func: grabPaper, args: ["", "", ""] });
       return result && result.pdf ? result.pdf : null;
     }
     if (depth) return null;
-    const [{ result: inner }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => {
+    const [{ result: inner }] = await exec({ target: { tabId }, func: () => {
       const el = document.querySelector('iframe[src*="pdf" i], embed[src*="pdf" i], object[data*="pdf" i], iframe#pdf, embed[type="application/pdf"]');
       return el ? new URL(el.getAttribute("src") || el.getAttribute("data"), location.href).href : "";
     } });
@@ -172,7 +204,7 @@ async function fetchOne(p, existingTab = null) {
   let tabId = existingTab;
   if (!tabId) {
     const url = p.doi ? doiUrl(p.doi) : p.url;
-    tabId = (await chrome.tabs.create({ url, active: false })).id;
+    tabId = await newPaperTab(url);
   }
   try {
     await settle(tabId);
@@ -187,7 +219,7 @@ async function fetchOne(p, existingTab = null) {
     await passCheck(tabId);
     let g;
     try {
-      g = (await chrome.scripting.executeScript({ target: { tabId }, func: grabPaper, args: [p.doi, p.type || "", p.title || ""] }))[0].result || { status: "error" };
+      g = (await exec({ target: { tabId }, func: grabPaper, args: [p.doi, p.type || "", p.title || ""] }, 60000))[0].result || { status: "error" };
     } catch (e) {
       g = { status: "error", error: String(e && e.message || e) };  // e.g. the site showed an error page
     }
@@ -367,6 +399,7 @@ async function run() {
     document.title = you ? `${you} papers need you · Citrello` : "Done · Citrello";
     showWaiting();
     if (!you) chrome.storage.local.remove("job");
+    closePaperWindow();
     finished(!!you);
   } else if (state === "paused") {
     $("start").textContent = "Resume";
@@ -397,7 +430,7 @@ $("report").onclick = async () => {
 $("start").onclick = () => run();
 $("pause").onclick = () => { if (state !== "running") return; state = "paused"; $("start").textContent = "Resume"; $("start").classList.remove("hidden");
                               $("pause").classList.add("hidden"); $("msg").innerHTML = `<div class="notice">Pausing after the papers being read now.</div>`; };
-$("stop").onclick = () => { state = "stopped"; Object.values(checkTabs).forEach((t) => chrome.tabs.remove(t).catch(() => {})); $("you").innerHTML = "";
+$("stop").onclick = () => { state = "stopped"; closePaperWindow(); Object.values(checkTabs).forEach((t) => chrome.tabs.remove(t).catch(() => {})); $("you").innerHTML = "";
                              chrome.storage.local.remove("job"); $("pause").classList.add("hidden"); $("stop").classList.add("hidden");
                              if (job) finished();
                              $("msg").innerHTML = `<div class="notice">Stopped. What was fetched is in Citrello.</div>`;
