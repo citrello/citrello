@@ -1,0 +1,27 @@
+"""The website's static pages (site/public): every page's menu reaches the research map, and that page has what
+search engines and link previews read (title, description, canonical address, images that exist)."""
+import glob
+import os
+import re
+
+PUBLIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "site", "public")
+
+
+def test_every_menu_links_the_research_map():
+    pages = [p for p in glob.glob(os.path.join(PUBLIC, "*.html")) + [os.path.join(PUBLIC, "word", "index.html")]
+             if 'aria-label="Main"' in open(p, encoding="utf-8").read()]
+    assert len(pages) >= 10
+    for p in pages:
+        s = open(p, encoding="utf-8").read()
+        assert s.count('href="/research-map"') == 2, p  # the menu and the footer
+
+
+def test_research_map_page():
+    s = open(os.path.join(PUBLIC, "research-map.html"), encoding="utf-8").read()
+    assert re.search(r"<title>[^<]*[Rr]esearch map[^<]*</title>", s)
+    assert '<meta name="description"' in s and '<link rel="canonical" href="https://citrello.app/research-map">' in s
+    assert '"@type":"FAQPage"' in s
+    for src in re.findall(r'src="/(img/[^"]+)"', s):
+        assert os.path.isfile(os.path.join(PUBLIC, src)), src
+    assert all(' alt="' in tag for tag in re.findall(r"<img[^>]+>", s))
+    assert "Refcite" not in s
