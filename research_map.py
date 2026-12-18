@@ -251,6 +251,46 @@ def build(data=None, today=None):
         if len(reviewers) >= 10:
             break
 
+    # the map's people (globe and constellation): everyone above plus the most active others, with how close each one
+    # is to the library (heat), their career stage, where they work now (from their latest papers) and who wrote with whom
+    roles = defaultdict(list)
+    for role, lst in (("collaborator", collaborators), ("supervisor", supervisors), ("reviewer", reviewers)):
+        for p in lst:
+            roles[p["id"]].append(role)
+    for a in active:
+        if lib_auth.get(a):
+            roles[a].append("cited")
+    chosen = [a for a in active if roles.get(a)] + [a for a in active if not roles.get(a)]
+    chosen = chosen[:max(40, len([a for a in active if roles.get(a)]))]
+    top_close = max([stat[a]["close"] for a in chosen] + [0.01])
+    reasons = {p["id"]: {} for p in collaborators + supervisors + reviewers}
+    for role, lst in (("collaborator", collaborators), ("supervisor", supervisors), ("reviewer", reviewers)):
+        for p in lst:
+            reasons[p["id"]][role] = p["reason"]
+    located, pair_works = _locate(chosen, main, since, info)
+    people = []
+    for a in chosen:
+        s, d = stat[a], info.get(a, {})
+        h = (d.get("summary_stats") or {}).get("h_index") or 0
+        heat = 0.7 * min(1, s["close"] / top_close) + (0.2 if s["both"] else 0) + (0.1 if lib_auth.get(a) else 0)
+        stage = ("leader" if s["last"] / max(1, s["papers"]) >= 0.4 and h >= 15 else
+                 "established" if h >= 20 else "early")
+        p = person(a, "")
+        p.update(roles=roles.get(a) or ["field"], reasons=reasons.get(a, {}), heat=round(min(1, heat), 3), stage=stage,
+                 topics=[topic_info[t]["name"] for t in main if t in s["topics"]], niche=bool(s["both"]),
+                 last_author=s["last"], titles=s["titles"])
+        p.update(located.get(a) or {})
+        people.append(p)
+    ids = {p["id"] for p in people}
+    # each work once: recent works may also be among the located ones
+    pairs = Counter()
+    for w in {w.get("id"): w for w in list(pair_works.values()) + [w for w, _ in recent]}.values():
+        au = sorted({_short((x.get("author") or {}).get("id")) for x in w.get("authorships") or []} & ids)
+        for i in range(len(au)):
+            for j in range(i + 1, len(au)):
+                pairs[(au[i], au[j])] += 1
+    edges = [{"a": a, "b": b, "papers": n} for (a, b), n in pairs.most_common(150)]
+
     # 4. papers: much cited in the main topics but not in the library; new ones since the last look
     missing, have = [], set(in_library)
     decade = (today - timedelta(days=10 * 365)).isoformat()
@@ -279,7 +319,106 @@ def build(data=None, today=None):
         "collaborators": collaborators, "supervisors": supervisors, "reviewers": reviewers,
         "missing": missing[:15], "new_papers": new_papers[:15], "news_since": news_from, "retracted": retracted,
         "venues": [{"name": n, "papers": c} for n, c in venues.most_common(10)],
+        "people": people, "edges": edges,
     }
+
+
+def _locate(ids, main, since, info):
+    """Where each person works now, from the institutions on their latest papers in the library's topics (not a
+    profile page): the most common one on their 5 latest papers. Notes other places that appear twice or more
+    ("also at"), a recent move (the 2 latest papers agree on another place), and when the papers disagree. Falls back
+    to OpenAlex's profile (its latest known institution). Coordinates come from the institution's record (ROR).
+    Returns ({id: location fields}, {work id: work}) - the works also show who wrote with whom."""
+    per, works = defaultdict(list), {}
+    for i in range(0, len(ids), 25):
+        chunk = ids[i:i + 25]
+        f = f"author.id:{'|'.join(chunk)},from_publication_date:{since}"
+        if main:
+            f += f",topics.id:{'|'.join(main)}"
+        for w in _works(f, sort="publication_date:desc", per_page=200, articles=True):
+            works[w.get("id")] = w
+            for au in w.get("authorships") or []:
+                aid = _short((au.get("author") or {}).get("id"))
+                if aid in chunk:
+                    insts = [x for x in au.get("institutions") or [] if x.get("id")]
+                    raw = [r for r in au.get("raw_affiliation_strings") or [] if r]
+                    if insts or raw:
+                        per[aid].append({"date": w.get("publication_date") or str(w.get("publication_year") or ""),
+                                         "insts": insts, "raw": raw, "title": w.get("display_name") or "", "doi": _doi(w)})
+    out, need = {}, set()
+    for a in ids:
+        papers = sorted(per.get(a, []), key=lambda p: p["date"], reverse=True)[:5]
+        counts, names = Counter(), {}
+        for p in papers:
+            for x in {_short(x["id"]): x for x in p["insts"]}.values():
+                counts[_short(x["id"])] += 1
+                names[_short(x["id"])] = x
+        loc = {"place_from": "", "also_at": [], "moved": False, "uncertain": False, "evidence": None}
+        if counts:
+            # ties go to the place on the latest paper
+            order = [_short(x["id"]) for p in papers for x in p["insts"]]
+            best = max(counts, key=lambda k: (counts[k], -order.index(k)))
+            latest2 = [{_short(x["id"]) for x in p["insts"]} for p in papers[:2]]
+            if len(latest2) == 2 and (latest2[0] & latest2[1]) and best not in latest2[0]:
+                best = sorted(latest2[0] & latest2[1])[0]
+                loc["moved"] = True
+            loc.update(inst_id=best, institution=names[best].get("display_name", ""),
+                       country=names[best].get("country_code", ""), place_from="papers",
+                       uncertain=counts[best] / len(papers) < 0.4,
+                       also_at=[names[k].get("display_name", "") for k, n in counts.most_common() if k != best and n >= 2][:3])
+            ev = next((p for p in papers if best in {_short(x["id"]) for x in p["insts"]}), papers[0])
+            loc["evidence"] = {"date": ev["date"], "title": ev["title"], "doi": ev["doi"],
+                               "affiliation": _matching(ev["raw"], loc["institution"])}
+        else:
+            lk = ((info.get(a) or {}).get("last_known_institutions") or [{}])[0]
+            if lk.get("id"):
+                loc.update(inst_id=_short(lk["id"]), institution=lk.get("display_name", ""),
+                           country=lk.get("country_code", ""), place_from="profile")
+        if loc.get("inst_id"):
+            need.add(loc["inst_id"])
+        out[a] = loc
+    geo = {}
+    need = sorted(need)
+    for i in range(0, len(need), CHUNK):
+        for ins in _get("institutions", {"filter": "openalex:" + "|".join(need[i:i + CHUNK]), "per-page": CHUNK,
+                                         "select": "id,display_name,country_code,geo"}).get("results") or []:
+            geo[_short(ins.get("id"))] = ins.get("geo") or {}
+    for a, loc in out.items():
+        g = geo.get(loc.get("inst_id"), {})
+        if g.get("latitude") is not None and g.get("longitude") is not None:
+            loc.update(lat=round(g["latitude"], 3), lon=round(g["longitude"], 3), city=g.get("city") or "",
+                       country=loc.get("country") or g.get("country_code") or "")
+    return out, works
+
+
+def _matching(raws, name):
+    """The paper's affiliation line that names this institution (a paper can list several places), or ""."""
+    words = {w for w in re.findall(r"[a-z]{4,}", name.lower()) if w not in ("university", "institute", "national", "college")}
+    best = max(raws, key=lambda r: len(words & set(re.findall(r"[a-z]{4,}", r.lower()))), default="")
+    return best if best and (not words or words & set(re.findall(r"[a-z]{4,}", best.lower()))) else ""
+
+
+def find_institutions(q):
+    """Institutions matching a name (for "Where are you?" on the map)."""
+    res = _get("institutions", {"search": q, "per-page": 8, "select": "id,display_name,country_code,geo"}).get("results") or []
+    return [{"id": _short(i.get("id")), "name": i.get("display_name", ""), "country": i.get("country_code", ""),
+             "city": (i.get("geo") or {}).get("city") or "", "lat": (i.get("geo") or {}).get("latitude"),
+             "lon": (i.get("geo") or {}).get("longitude")} for i in res if (i.get("geo") or {}).get("latitude") is not None]
+
+
+def set_me(me):
+    """The user's own place on the map: {institution, city, country, lat, lon} or {"person": id} ("This is me"),
+    or None to clear. Kept in the library, never sent anywhere."""
+    with library.editing() as data:
+        if me:
+            data["research_map_me"] = {k: me.get(k) for k in ("institution", "city", "country", "lat", "lon", "person") if me.get(k) is not None}
+        else:
+            data.pop("research_map_me", None)
+        return data.get("research_map_me")
+
+
+def me():
+    return library.load().get("research_map_me")
 
 
 def build_and_save():

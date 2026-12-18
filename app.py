@@ -931,7 +931,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"total": len(data["items"]), "projects": data["projects"],
                                    "path": library.library_path(), "items": [item_public(it) for it in items]})
         if path == "/api/research-map":  # the last research map made (or none)
-            return self.send(200, {"map": research_map.saved()})
+            return self.send(200, {"map": research_map.saved(), "me": research_map.me()})
+        if path == "/api/research-map/places":  # "Where are you?": institutions by name (OpenAlex)
+            try:
+                return self.send(200, {"places": research_map.find_institutions(str(qs.get("q", [""])[0])[:120])})
+            except research_map.MapError as e:
+                return self.send(400, {"error": str(e)})
         if path == "/api/library/item":  # the Library's detail panel
             data = library.load()
             it = library.get(data, qs.get("key", [""])[0])
@@ -1087,6 +1092,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, {"map": research_map.build_and_save()})
                 except research_map.MapError as e:
                     return self.send(400, {"error": str(e)})
+            if path == "/api/research-map/me":  # the user's own place on the map (or clear it)
+                b = self.json_body()
+                return self.send(200, {"me": research_map.set_me(b.get("me"))})
             if path == "/api/supervisor/card-input":  # paper cards: the text Claude reads (the page sends it to the bridge)
                 b = self.json_body()
                 keys = [str(k) for k in (b.get("keys") or [])][:200] or supervisor.needing()

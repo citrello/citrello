@@ -269,7 +269,11 @@ function tGet(bundle, a) {
 }
 
 function tMap(bundle) {  // the research map made in Citrello (research_map.py), kept in the library
-  const m = bundle.library.research_map;
+  let m = bundle.library.research_map;
+  if (m) {  // the co-author lines and coordinates are for the drawing
+    const { edges, ...rest } = m;
+    m = { ...rest, people: (m.people || []).map(({ titles, inst_id, lat, lon, ...p }) => p) };
+  }
   if (!m) return { map: null, message: `The user hasn't made their research map yet. Ask them to open Citrello (${WEB_APP}) → Research map → Make my map (free).` };
   return { map: m, note: `From the DOIs in the user's library and OpenAlex (public data), made ${String(m.made || "").slice(0, 10)}. People and papers come with the reason they're suggested; check before acting on them.` };
 }

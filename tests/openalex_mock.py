@@ -8,9 +8,22 @@ T_SOLAR = {"id": "https://openalex.org/T2", "display_name": "Solar concentrators
            "subfield": {"display_name": "Energy engineering"}, "field": {"display_name": "Energy"}}
 
 
+# institutions with their places (OpenAlex takes them from ROR)
+INSTS = {"Univ A": ("I1", "GB", "Oxford", 51.75, -1.25), "Univ B": ("I2", "GB", "Cambridge", 52.2, 0.12),
+         "Univ C": ("I3", "GB", "London", 51.5, -0.12), "Univ D": ("I4", "GB", "Leeds", 53.8, -1.55),
+         "Univ Big": ("I9", "NL", "Delft", 52.0, 4.36), "Univ E": ("I10", "DE", "Berlin", 52.52, 13.4),
+         "Univ F": ("I11", "FR", "Paris", 48.85, 2.35), "Univ G": ("I12", "US", "Boston", 42.36, -71.06),
+         "Univ E2": ("I13", "CH", "Zurich", 47.37, 8.54)}
+
+
+def _ins(name):
+    i = INSTS[name]
+    return {"id": f"https://openalex.org/{i[0]}", "display_name": name, "country_code": i[1]}
+
+
 def _auth(aid, name, inst, pos):
     return {"author_position": pos, "author": {"id": f"https://openalex.org/{aid}", "display_name": name},
-            "institutions": [{"display_name": inst, "country_code": "GB"}]}
+            "institutions": [_ins(inst)], "raw_affiliation_strings": [f"Department of Physics, {inst}"]}
 
 
 def _work(n, doi, title, topics, authors, year=2024, cited=100, source="Optics Express", retracted=False):
@@ -50,10 +63,22 @@ AUTHORS = {
     "A10": {"id": "https://openalex.org/A10", "display_name": "Eve Close", "works_count": 30, "summary_stats": {"h_index": 12},
             "last_known_institutions": [{"display_name": "Univ E", "country_code": "DE"}]},
     "A11": {"id": "https://openalex.org/A11", "display_name": "Fay Near", "works_count": 50, "summary_stats": {"h_index": 18},
-            "last_known_institutions": [{"display_name": "Univ F", "country_code": "FR"}]},
+            "last_known_institutions": [{"id": "https://openalex.org/I11", "display_name": "Univ F", "country_code": "FR"}]},
     "A12": {"id": "https://openalex.org/A12", "display_name": "Gus Far", "works_count": 40, "summary_stats": {"h_index": 20},
             "last_known_institutions": [{"display_name": "Univ G", "country_code": "US"}]},
 }
+# each person's latest papers in the field (for where they work now): Eve Close moved from Univ E to Univ E2 and
+# her two latest papers say so; Fay Near's papers carry no affiliation (so her profile is used)
+LATEST = [
+    _work(60, "10.4/l1", "Metalens concentrator outdoor test", [T_META, T_SOLAR],
+          [_auth("A10", "Eve Close", "Univ E2", "first"), _auth("A9", "Prof Big", "Univ Big", "last")], year=2026),
+    _work(61, "10.4/l2", "Metalens concentrator arrays at scale", [T_META, T_SOLAR],
+          [_auth("A10", "Eve Close", "Univ E2", "first"), _auth("A12", "Gus Far", "Univ G", "last")], year=2025),
+    _work(62, "10.4/l3", "Metalens concentrators revisited", [T_META, T_SOLAR], [_auth("A10", "Eve Close", "Univ E", "first")], year=2024),
+    _work(63, "10.4/l4", "Achromatic metalens arrays", [T_META],
+          [{"author_position": "first", "author": {"id": "https://openalex.org/A11", "display_name": "Fay Near"},
+            "institutions": [], "raw_affiliation_strings": []}], year=2025),
+]
 SEEN = []
 
 
@@ -62,6 +87,18 @@ def answer(url):
     q = dict(urllib.parse.parse_qsl(u.query))
     SEEN.append((u.path, q))
     f = q.get("filter", "")
+    if u.path.endswith("/institutions"):
+        if q.get("search"):
+            hits = [n for n in INSTS if q["search"].lower() in n.lower()]
+        else:
+            ids = set(f.split("openalex:")[1].split(",")[0].split("|"))
+            hits = [n for n, i in INSTS.items() if i[0] in ids]
+        return {"results": [dict(_ins(n), geo={"city": INSTS[n][2], "country_code": INSTS[n][1], "latitude": INSTS[n][3],
+                                                "longitude": INSTS[n][4]}) for n in hits]}
+    if f.startswith("author.id:"):
+        ids = set(f[10:].split(",")[0].split("|"))
+        res = [w for w in LATEST + FIELD if any(a["author"]["id"].rsplit("/", 1)[-1] in ids for a in w["authorships"])]
+        return {"results": sorted(res, key=lambda w: w["publication_date"], reverse=True)}
     if u.path.endswith("/authors"):
         ids = f.split("openalex:")[1].split(",")[0].split("|")
         return {"results": [AUTHORS[i] for i in ids if i in AUTHORS]}

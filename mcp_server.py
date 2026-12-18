@@ -208,6 +208,8 @@ def t_research_map():
     if not m:
         return {"map": None, "message": "The user hasn't made their research map yet. Ask them to open Citrello "
                                         "(citrello.app/app) → Research map → Make my map (free)."}
+    m = {k: v for k, v in m.items() if k != "edges"}  # the co-author lines are for the drawing
+    m["people"] = [{k: v for k, v in p.items() if k not in ("titles", "inst_id", "lat", "lon")} for p in m.get("people") or []]
     return {"map": m, "note": "From the DOIs in the user's library and OpenAlex (public data), made " + m.get("made", "")[:10]
             + ". People and papers come with the reason they're suggested; check before acting on them."}
 

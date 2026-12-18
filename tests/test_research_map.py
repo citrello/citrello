@@ -91,3 +91,50 @@ def test_saved_in_the_library_and_given_to_the_connector(oa, monkeypatch):
         with library.editing() as data:
             data.clear()
             data.update(saved)
+
+
+def test_people_on_the_map(oa):
+    """The globe and constellation's people: heat, stage, roles, and where they work now from their latest papers."""
+    m = R.build(lib_data(), today=date(2026, 12, 18))
+    by = {p["name"]: p for p in m["people"]}
+    eve, fay, big, gus = by["Eve Close"], by["Fay Near"], by["Prof Big"], by["Gus Far"]
+    # Eve's two latest papers are at Univ E2 (Zurich): she moved, and the map says so with the paper that shows it
+    assert eve["institution"] == "Univ E2" and eve["city"] == "Zurich" and eve["moved"] and eve["place_from"] == "papers"
+    assert (eve["lat"], eve["lon"]) == (47.37, 8.54) and eve["evidence"]["doi"] == "10.4/l1"
+    assert eve["evidence"]["affiliation"] == "Department of Physics, Univ E2"
+    # Fay's latest paper has no affiliation: the ones that do say Univ F
+    assert fay["place_from"] == "papers" and fay["institution"] == "Univ F" and fay["city"] == "Paris" and not fay["moved"]
+    assert big["institution"] == "Univ Big" and big["city"] == "Delft"
+    # closeness: the people writing on the library's subject are hotter than the wireless-surfaces one
+    assert eve["heat"] > gus["heat"] and 0 <= gus["heat"] <= 1
+    assert big["stage"] == "leader" and "supervisor" in big["roles"] and "cited" in big["roles"]
+    assert "collaborator" in eve["roles"] and eve["reasons"]["collaborator"]
+    # co-authors: Prof Big wrote with Eve and with Gus
+    pairs = {tuple(sorted((e["a"], e["b"]))): e["papers"] for e in m["edges"]}
+    assert pairs[("A10", "A9")] >= 2 and ("A12", "A9") in pairs and ("A10", "A12") in pairs
+
+
+def test_place_from_the_profile_when_papers_say_nothing(oa, monkeypatch):
+    monkeypatch.setattr(R, "_works", lambda *a, **k: [])
+    loc, _ = R._locate(["A11"], ["T1"], "2024-01-01", {"A11": OA.AUTHORS["A11"]})
+    assert loc["A11"]["place_from"] == "profile" and loc["A11"]["institution"] == "Univ F" and loc["A11"]["city"] == "Paris"
+
+
+def test_where_are_you(oa):
+    hits = R.find_institutions("univ e")
+    assert {h["name"] for h in hits} == {"Univ E", "Univ E2"} and all(h["lat"] is not None for h in hits)
+    saved = library.load()
+    try:
+        assert R.set_me({"institution": "Univ E", "city": "Berlin", "country": "DE", "lat": 52.52, "lon": 13.4, "junk": 1}) == \
+            {"institution": "Univ E", "city": "Berlin", "country": "DE", "lat": 52.52, "lon": 13.4}
+        assert R.me()["city"] == "Berlin"
+        assert R.set_me(None) is None and R.me() is None
+    finally:
+        with library.editing() as data:
+            data.clear(); data.update(saved)
+
+
+def test_the_quoted_affiliation_names_the_place():
+    raws = ["School of Chemistry, Jishou University, China", "Joint Lab, Southwest University of Science and Technology, Mianyang"]
+    assert R._matching(raws, "Southwest University of Science and Technology") == raws[1]
+    assert R._matching(raws[:1], "Southwest University of Science and Technology") == ""  # never a line about another place

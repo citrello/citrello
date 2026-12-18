@@ -148,6 +148,54 @@
   .mapl { margin: 4px 0 0; padding-left: 20px; } .mapl li { margin: 8px 0; }
   .mapbars div { display: grid; grid-template-columns: minmax(180px, 2fr) 3fr 44px; gap: 10px; align-items: center; margin: 5px 0; font-size: 14px; }
   .mapbars i { display: block; height: 10px; border-radius: 99px; background: var(--cobalt, #1d3f8f); }
+  /* research map: globe and constellation (a dark "night sky" stage in both themes) */
+  .mviz { padding: 14px; }
+  .mv-top { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .mv-views { display: inline-flex; background: var(--sky); border-radius: 99px; padding: 3px; }
+  .mv-views button { border: 0; background: none; padding: 6px 16px; border-radius: 99px; font-weight: 700; color: var(--cobalt); cursor: pointer; }
+  .mv-views button.on { background: var(--cobalt); color: #fff; }
+  @media (prefers-color-scheme: dark) { .mv-views button.on { color: #0f1730; } }
+  .mv-me { position: relative; text-align: right; }
+  .mv-mebox { position: absolute; right: 0; top: 26px; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; width: 300px; box-shadow: 0 8px 24px rgba(0,0,0,.18); text-align: left; }
+  .mv-mebox input { width: 100%; box-sizing: border-box; }
+  .mv-mebox button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 6px 4px; border-radius: 6px; cursor: pointer; color: var(--ink); }
+  .mv-mebox button:hover { background: var(--sky); }
+  .mv-filters { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-bottom: 12px; font-size: 13px; }
+  .mv-f { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .mv-f > span, .mv-f label { color: var(--muted); font-weight: 600; }
+  .mv-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .mv-chips button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 3px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .mv-chips button.on { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  @media (prefers-color-scheme: dark) { .mv-chips button.on { color: #0f1730; } }
+  .mv-chips button i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+  .mv-f2 input[type=range] { width: 130px; accent-color: #f08a24; } .mv-f2 select { padding: 3px 6px; }
+  .mv-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+  @media (max-width: 1000px) { .mv-body { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .mv-stage { height: 430px; } .mv-hint { display: none; } .mv-me { text-align: left; } }
+  .mv-stage { position: relative; height: 560px; border-radius: 16px; overflow: hidden; touch-action: none;
+    background: radial-gradient(ellipse at 50% 40%, #16295c 0%, #0b1633 55%, #060c1f 100%); }
+  .mv-stage canvas, .mv-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+  .mv-stage canvas.drag, .mv-stage svg.drag { cursor: grabbing; }
+  .mv-tip { position: absolute; pointer-events: none; background: rgba(8,14,34,.92); color: #e8edf8; border: 1px solid rgba(143,176,255,.35);
+    border-radius: 10px; padding: 7px 10px; font-size: 12.5px; max-width: 260px; z-index: 3; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  .mv-tip b { color: #fff; } .mv-tip small { color: #a9b5d3; }
+  .mv-legend { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 8px; align-items: center; font-size: 11.5px; color: #a9b5d3; }
+  .mv-legend i { width: 110px; height: 7px; border-radius: 9px; background: linear-gradient(90deg, #8fb0ff, #5e81d6, #f6d646, #f08a24, #d7263d); }
+  .mv-count { position: absolute; left: 14px; top: 12px; font-size: 12px; color: #dfe6f7; pointer-events: none; } .mv-count small { color: #7f8db3; }
+  .mv-hint { position: absolute; right: 14px; bottom: 12px; font-size: 11.5px; color: #7f8db3; }
+  .mv-list { position: absolute; inset: 0; overflow: auto; padding: 12px; z-index: 2; color: #e8edf8; cursor: default; }
+  .mv-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .mv-list th { text-align: left; color: #a9b5d3; font-weight: 600; padding: 6px; position: sticky; top: -12px; background: #0b1633; }
+  .mv-list td { padding: 7px 6px; border-top: 1px solid rgba(143,176,255,.15); vertical-align: top; }
+  .mv-list tr { cursor: pointer; } .mv-list tr:hover td { background: rgba(143,176,255,.08); }
+  .mv-heat { display: inline-block; width: 46px; height: 6px; border-radius: 9px; background: rgba(255,255,255,.12); overflow: hidden; vertical-align: middle; }
+  .mv-heat i { display: block; height: 100%; }
+  .mv-side { border: 1px solid var(--line); border-radius: 14px; padding: 14px; max-height: 560px; overflow: auto; box-sizing: border-box; }
+  .mv-side h3 { font: 400 21px/1.2 var(--serif); color: var(--cobalt); margin: 0 0 2px; }
+  .mv-side .mv-where { font-size: 13.5px; margin: 6px 0; } .mv-side p { font-size: 13.5px; margin: 6px 0; }
+  .mv-side .mv-ev { font-size: 12.5px; color: var(--muted); border-left: 3px solid var(--lemon); padding: 3px 9px; margin: 6px 0; }
+  .mv-side .mv-stats { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .mv-side .mv-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .mv-side .mv-btns button { font-size: 13px; padding: 5px 10px; }
+  .mv-side ul { padding-left: 18px; margin: 4px 0; font-size: 13px; } .mv-side li { margin: 4px 0; }
   .pcard p { margin: 4px 0; font-size: 14px; } .pcard ul { margin: 4px 0; padding-left: 18px; } .pcard li { margin: 6px 0; font-size: 14px; }
   .pcard blockquote { margin: 3px 0 0; padding: 4px 10px; border-left: 3px solid var(--lemon, #f6d646); color: var(--muted); font-size: 13px; }
   .chip.ok, .tag.ok { background: var(--ok-soft); color: var(--ok); }
@@ -609,6 +657,32 @@
         the open database of research papers. Only the DOIs go to OpenAlex; nobody else's library is used. Free.</p>
       <div class="row" style="margin-top:10px"><button class="primary" id="mapMake">Make my map</button><span class="small muted" id="mapWhen"></span></div>
       <div id="mapMsg"></div>
+    </div>
+    <div class="card mviz hidden" id="mapViz">
+      <div class="mv-top">
+        <div class="mv-views" role="tablist" aria-label="Map view">
+          <button data-mv-view="globe" class="on" role="tab">Globe</button><button data-mv-view="sky" role="tab">Constellation</button><button data-mv-view="list" role="tab">List</button>
+        </div>
+        <div class="mv-me"><span id="mvMeText" class="small"></span> <button class="link" id="mvMeSet">Set where you are</button>
+          <div id="mvMeBox" class="mv-mebox hidden"><input id="mvMeQ" placeholder="Your university or institute" aria-label="Your university or institute"><div id="mvMeHits"></div></div></div>
+      </div>
+      <div class="mv-filters">
+        <div class="mv-f"><span>Who</span><div id="mvRole" class="mv-chips"></div></div>
+        <div class="mv-f"><span>Position</span><div id="mvStage" class="mv-chips"></div></div>
+        <div class="mv-f mv-f2"><label for="mvClose">Closeness to your work: <b id="mvCloseV">any</b></label><input type="range" id="mvClose" min="0" max="90" step="10" value="0"></div>
+        <div class="mv-f mv-f2"><label for="mvCountry">Country</label><select id="mvCountry"><option value="">All countries</option></select></div>
+      </div>
+      <div class="mv-body">
+        <div class="mv-stage" id="mvStage0">
+          <canvas id="mvGlobe" aria-label="Globe of the people in your field. Drag to turn it, scroll to zoom."></canvas>
+          <svg id="mvSky" class="hidden" aria-label="Constellation of the people in your field"></svg>
+          <div id="mvList" class="mv-list hidden"></div>
+          <div id="mvTip" class="mv-tip hidden"></div>
+          <div class="mv-legend" id="mvLegend"><span>Further from your work</span><i></i><span>Closer</span></div><div class="mv-count" id="mvCount"></div>
+          <div class="mv-hint" id="mvHint">Drag to turn the world · scroll to zoom · click a person</div>
+        </div>
+        <aside class="mv-side" id="mvSide"><p class="muted small" style="margin:0">Click a person to see who they are, where they work now (from their latest papers) and why they're suggested.</p></aside>
+      </div>
     </div>
     <div id="mapOut"></div>
   </section>
@@ -1801,16 +1875,18 @@ function cardBox(it) {
 }
 // ---------- Your research map (research_map.py: the library's DOIs + OpenAlex) ----------
 async function loadMap() {
-  try { const {map} = await api("/api/research-map"); renderMap(map); } catch (e) { $("mapMsg").innerHTML = `<div class="notice err">${esc(e.message)}</div>`; }
+  try { const {map, me} = await api("/api/research-map"); renderMap(map, me); } catch (e) { $("mapMsg").innerHTML = `<div class="notice err">${esc(e.message)}</div>`; }
 }
 async function makeMap() {
   const b = $("mapMake"); b.disabled = true;
   $("mapMsg").innerHTML = `<div class="notice" style="margin-top:8px">Looking up your papers and your field on OpenAlex… This takes 10–30 seconds.</div>`;
-  try { const {map} = await post("/api/research-map/build", {}); $("mapMsg").innerHTML = ""; renderMap(map); }
+  try { const {map} = await post("/api/research-map/build", {}); $("mapMsg").innerHTML = ""; renderMap(map, MV.me); }
   catch (e) { $("mapMsg").innerHTML = `<div class="notice err" style="margin-top:8px">${esc(e.message)}</div>`; }
   finally { b.disabled = false; }
 }
-function renderMap(m) {
+function renderMap(m, me) {
+  mvSetup(m, me);
+  const viz = m && (m.people || []).length;
   $("mapMake").textContent = m ? "Update my map" : "Make my map";
   $("mapWhen").textContent = m ? `Made ${new Date(m.made).toLocaleDateString()} from ${m.papers_mapped} of your ${m.papers_with_doi} papers with a DOI.` : "";
   if (!m) { $("mapOut").innerHTML = ""; return; }
@@ -1830,15 +1906,383 @@ function renderMap(m) {
     card("The people and labs your work stands on", `<p class="small muted" style="margin:0 0 6px">The authors and institutions that appear most in your library.</p>
       <div>${m.key_authors.map((a) => `<span class="tag">${link("https://openalex.org/" + a.id, a.name)} · ${a.in_library}</span>`).join("") || '<span class="small muted">No author appears more than once yet.</span>'}</div>
       ${m.labs.length ? `<h4>Labs and institutions</h4><div>${m.labs.map((l) => `<span class="tag">${esc(l.name)} · ${l.papers}</span>`).join("")}</div>` : ""}`) +
-    card("Possible collaborators", people(m.collaborators, "Active researchers whose recent papers are closest to yours, from the last three years. Worth a message or a conference chat.")) +
-    card("Possible supervisors or postdoc hosts", people(m.supervisors, "Group leaders (last author on recent papers) in your topics. From published papers only: check they're taking people.")) +
-    card("Suggested reviewers for your next paper", people(m.reviewers, "Experts in your topics, one per institution. Before suggesting them to a journal, leave out your co-authors and colleagues (conflicts of interest).")) +
+    (viz ? "" : card("Possible collaborators", people(m.collaborators, "Active researchers whose recent papers are closest to yours, from the last three years. Worth a message or a conference chat."))) +
+    (viz ? "" : card("Possible supervisors or postdoc hosts", people(m.supervisors, "Group leaders (last author on recent papers) in your topics. From published papers only: check they're taking people."))) +
+    (viz ? "" : card("Suggested reviewers for your next paper", people(m.reviewers, "Experts in your topics, one per institution. Before suggesting them to a journal, leave out your co-authors and colleagues (conflicts of interest)."))) +
     card("Important papers you're missing", `<p class="small muted" style="margin:0 0 6px">Much-cited papers of the last ten years in your topics that aren't in your library, closest to your subject first.</p>${papers(m.missing)}`) +
     card(`New in your field since ${new Date(m.news_since).toLocaleDateString()}`, papers(m.new_papers)) +
     (m.retracted.length ? card("Retracted papers in your library", papers(m.retracted, false)) : "") +
     card("Where your field publishes", `<div>${m.venues.map((v) => `<span class="tag">${esc(v.name)} · ${v.papers}</span>`).join("")}</div>
       <p class="small muted" style="margin:6px 0 0">Journals of your papers and of the most cited recent papers in your topics.</p>`);
 }
+// ---------- the map's people: a globe you can turn and a constellation around you (people/edges from research_map.py) ----------
+const MV_LAND = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADg/wEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADA/v8/AOD//z8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+///D/////5//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAH/j/+//////8PAAAAgB0AAHgAAAAAAH8AAAAAAAAAAAAAAAAAAAAAAAAAAOD//wP8//////8BAACAfx4AAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAAAAA4+I73//n///////8AAAAAfwAAAAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAAAOAQACDwP4D///////8BAAAAPAQAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAADzAgPP5H8D//////38AAAAAAAAAAAAA4AEAAAD+DwAAAAAAAAAAAAAAAAAAAIC/g7PfBwAA/v////8AAAAAAAAAAADgBwAAwP//PwAA4B8AAAAAAAAAAAAAAAAMAAB8AgAA+P////8AAAAAAAAAAABwAAAA/P//AwAAAAAAAAAAAAAAAAAAAP8Ahvc5OwAA8P///38AAAAAAAAAAAAcAADg////34cHAAcAAAAAAAAAAAAAgN9/xzf8RwAA4P///z8AAAAAAAAAAAAPAB7g//////8fgD8AAAAAAQAAAAAAAO//B3f8/wsA4P///z8AAAAAAAAAAAAPAG////////8f2f8HAAAAAAD4HwAAAAD4H/D4/38A4P///xMAAAAAAPAHAAAAgN//////////////DwAAAAD+///h/4//H+/Bg/8BwP7//w8AAAAAwP8fAAAAj9///////////////88/A+D///////8DB8TPB/4AAP///wAAAAAA8P//AwDjf77/////////////////DwD////////////vh/kPwP//BwAAAAAA/P//H/P//5//////////////////34H8////////////Afw/gP//AQAQAAAA/v8fH////+///////////////////vD///////////9fAPwYgP8PAOA/AAAA/+N/8P//////////////////////QID4///////////Pw/0DAP8HAMAfAACA//F//v////////////////////8/AAP4///////////BBPAHAP4HAAAAAADg//z///////////////////////9/AID///////////8AQ4ABAPwBAAAAAAD8P/7///////////////////////9fAMD//////////z8AwA8AAPgBAAAAAAD+H/7/////////////////////Of8BAID///z//////z8AwD8AAMABAAAAAAD+P/z///////////////////9/wH8AAAD8MwD//////x8AwH8MAAAAAAAAAAD+P2D///////////////////95cAAAAACAAwD8/////38AwP8eAAAAAAAAgAGcH/D//////////////////wEAOAAAAADADgDA/////38AgP8/AAAAAAAAwANAH/T//////////////////wAAfgAAAAAwAAAA//////8PgP8/AAAAAAAAwAFwD/7/////////////////PwAAfwAAAAAGAAAA//////8/wP//AAAAAAAAwAOwA/7/////////////////DwCAPwAAAIAAAAAA/v//////8///BwAAAAAAOAcgcP//////////////////HwAAHwAAAAAAAACA+P//////4///DwAAAAAAOA74/////////////////////wUADwAAAAAAAAAA8P//////4///DwAAAAAAGD///////////////////////wUAAwAAAAAAAAAA8P//////7///FwAAAAAAAB///////////////////////wUAAgAAAAAAAAAA0P//////////DAAAAAAAgOH//////////////////////w0AAAAAAAAAAAAAYP////////8xLAAAAAAAAPz//////////////////////wwAAAAAAAAAAAAAAP7//////38HfgAAAAAAgP///////////////////////wQAAAAAAAAAAAAAAP3///////8HUAAAAAAAAP7/////////////////////fwQAAAAAAAAAAAAAAP////////+XAAAAAAAAAPz///93/D/+////////////PwwAAAAAAAAAAAAAAP////////9/AAAAAAAAAPj//f9j/g/+////////////HwAAAAAAAAAAAAAAAP////////8MAAAAAAAAAPj/+P8B/Mf/////////////DwQAAAAAAAAAAAAAAP///////z8AAAAAAAAAcPzH8/8A8I//////////////Bx4AAAAAAAAAAAAAAP///////x8AAAAAAAAA+H+Aw/8AwA/+//////////9/AA8AAAAAAAAAAAAAAP///////x8AAAAAAAAA+D8Aj//w4R/8//////////8/AAAAAAAAAAAAAAAAAP///////wMAAAAAAAAA+B8wuE/+/z/+/////////98fAAMAAAAAAAAAAAAAAP///////wMAAAAAAAAA+A8wEMf//x/+/////////0cOAAMAAAAAAAAAAAAAAP7//////wEAAAAAAAAA+A8AAM7//x/8/////////wMOAAEAAAAAAAAAAAAAAP7//////wAAAAAAAAAA+AcABob//z/8/////////zccwAEAAAAAAAAAAAAAAPz//////wAAAAAAAAAAQOB/AAQ2/////////////x8c8AEAAAAAAAAAAAAAAPj//////wAAAAAAAAAAQPx/AAAA/////////////w8Y/gEAAAAAAAAAAAAAAPD/////fwAAAAAAAAAA4P8/AAAA/////////////w+EGwAAAAAAAAAAAAAAAMD/////HwAAAAAAAAAA8P9/AACA/////////////x/AAwAAAAAAAAAAAAAAAID/////DwAAAAAAAAAA+P//BwaA/////////////x/AAAAAAAAAAAAAAAAAAID9////BwAAAAAAAAAA/P//D3+E/////////////z9AAAAAAAAAAAAAAAAAAAD5////BwAAAAAAAAAA/P//f////////////////x8AAAAAAAAAAAAAAAAAAADy/x8GBgAAAAAAAAAA/P/////v/8///////////z8AAAAAAAAAAAAAAAAAAAD0/w8ABgAAAAAAAAAA/v////+//4///////////z8AAAAAAAAAAAAAAAAAAADu/wcADgAAAAAAAACA//////8f/x/+/////////x8AAAAAAAAAAAAAAAAAAACI/wcALAAAAAAAAADA//////8//z/g/////////w8AAAAAAAAAAAAAAAAAAACQ/wcACAAAAAAAAADg//////9//r+A/////////wcAAAAAAAAAAAAAAAAAAAAQ/wMAAAAAAAAAAADg//////9//n8cgP///////ycAAAAAAAAAAAAAAAAAAAAA/gMAAAAAAAAAAADw////////+P9/AP///////xEAAAAAAAAAAAAAAAAAAAAA/AMAHQAAAAAAAADw////////+P//APz/f///fxAAAAAAAAAAAAAAAAAAAAAA+AcAYAAAAAAAAAD4////////+f9/APz/B///BgAAAAAAAAAAAAAAAAAAAAAA/AccgAEAAAAAAADw////////8f9/AOD/B/5/AAAAAAAAAAAAAAAAAQAAAAAA+A8eADgAAAAAAADw////////4f8/AOD/Afw/BgAAAAAAAAAAAAAAAAAAAAAA8J8PAPwCAAAAAADw////////4/8fAOD/APw/AgAAAAAAAAAAAAAAAAAAAAAAgP8PAAAAAAAAAADw////////x/8HAOB/APx/ADAAAAAAAAAAAAAAAAAAAAAAAP4PAAAAAAAAAAD4////////h/8BAOA/APz/ADAAAAAAAAAAAAAAAAAAAAAAAID/AAAAAAAAAAD4////////j/8AAMAPAMD/ATAAAAAAAAAAAAAAAAAAAAAAAAD/AQAAAAAAAAD4////////nx8AAMAPAMD/ATAAAAAAAAAAAAAAAAAAAAAAAAD8AAAAAAAAAAD4////////vwcAAIAPAMD/AcAAAAAAAAAAAAAAAAAAAAAAAADgAQAAAAAAAAD4////////fwAAAIAPAMD8AQABAAAAAAAAAAAAAAAAAAAAAADAAAgAAAAAAADw////////f2AAAAAPAID4AUACAAAAAAAAAAAAAAAAAAAAAADAAe9TAAAAAADg/////////34AAAAPAEBwAAgAAAAAAAAAAAAAAAAAAAAAAAAAE+9/AAAAAADA/////////38AAAAXAEAgAAQCAAAAAAAAAAAAAAAAAAAAAAAAz///AAAAAACA/////////z8AAAASAMAAAIACAAAAAAAAAAAAAAAAAAAAAAAAyP//AQAAAACA/////////z8AAAAwAIAAAEAHAAAAAAAAAAAAAAAAAAAAAAAAgP//AwAAAAAA/v///////x8AAAAwAAADAAMBAAAAAAAAAAAAAAAAAAAAAAAAwP//fwAAAAAA/A/+/////x8AAAAAAAAHAAcAAAAAAAAAAAAAAAAAAAAAAAAAgP///wAAAAAAEAD8/////w8AAAAAADAGwAcAAAAAAAAAAAAAAAAAAAAAAAAAgP///wEAAAAAAADA/////wcAAAAAAGAG4AEAAAAAAAAAAAAAAAAAAAAAAAAA4P///wEAAAAAAADA/////wMAAAAAAMAM+AMAAAAAAAAAAAAAAAAAAAAAAAAA4P///wMAAAAAAADg/////wEAAAAAAIAL/gMQAAAAAAAAAAAAAAAAAAAAAAAA8P///wMAAAAAAADg////fwAAAAAAAIAH/vMQAAAAAAAAAAAAAAAAAAAAAAAA8P///wcAAAAAAADg////PwAAAAAAAAAP/gMAAQAAAAAAAAAAAAAAAAAAAAAA+P///38AAAAAAADg////PwAAAAAAAAAO/DmAAwAAAAAAAAAAAAAAAAAAAAAA+P///38BAAAAAADA////HwAAAAAAAAA+/DkA8gAAAAAAAAAAAAAAAAAAAAAA8P////8fAAAAAACA////DwAAAAAAAAA8wChE/gcAAAAAAAAAAAAAAAAAAAAA+P////8/AAAAAACA////BwAAAAAAAAA4AEAA8B8AAAAAAAAAAAAAAAAAAAAA+P//////AQAAAAAA////BwAAAAAAAAAwAEAAxD8NAAAAAAAAAAAAAAAAAAAA+P//////AQAAAAAA////BwAAAAAAAADAAQAAxP+AAAAAAAAAAAAAAAAAAAAA8P//////AQAAAAAA/v//BwAAAAAAAACAHwAAwH8ABAAAAAAAAAAAAAAAAAAA4P//////AQAAAAAA/v//BwAAAAAAAAAAQFYEAMcAAAAAAAAAAAAAAAAAAAAA4P//////AAAAAAAA/v//DwAAAAAAAAAAAAgBAIABMAAAAAAAAAAAAAAAAAAAwP//////AAAAAAAA/v//DwAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAgP////9/AAAAAAAA/P//DwAAAAAAAAAAAAAAAQQAAAAAAAAAAAAAAAAAAAAAgP////8/AAAAAAAA/v//HyAAAAAAAAAAAACAHwQAAAAAAAAAAAAAAAAAAAAAAP////8fAAAAAAAA/v//HyAAAAAAAAAAAADADwwAAAAAAAAAAAAAAAAAAAAAAP////8fAAAAAAAA////HzAAAAAAAAAAAADsDxwAAAAAAAAAAAAAAAAAAAAAAP7///8fAAAAAAAA////DzgAAAAAAAAAAAD/DxwAAAAAAAAAAAAAAAAAAAAAAPj///8fAAAAAAAA////Dz8AAAAAAAAAAAD/Pz4AAAiAAAAAAAAAAAAAAAAAAOD///8fAAAAAAAA////Ax8AAAAAAAAAAMD//z4AAABAAAAAAAAAAAAAAAAAAMD///8PAAAAAAAA////AB8AAAAAAAAAAMD//z8AAAAAAAAAAAAAAAAAAAAAAMD///8PAAAAAAAA/v9/AB8AAAAAAAAAAOD//38AAAAAAAAAAAAAAAAAAAAAAMD///8PAAAAAAAA/v9/AB8AAAAAAAAAAPz///8BAAEAAAAAAAAAAAAAAAAAAMD///8HAAAAAAAA/P9/gA8AAAAAAAAAgP////8BAAIAAAAAAAAAAAAAAAAAAMD///8DAAAAAAAA/P//gA8AAAAAAAAAwP////8DAAAAAAAAAAAAAAAAAAAAAMD//38AAAAAAAAA/P9/AA8AAAAAAAAAwP////8HAAAAAAAAAAAAAAAAAAAAAOD//x8AAAAAAAAA+P9/AAcAAAAAAAAA4P////8PAAAAAAAAAAAAAAAAAAAAAOD//w8AAAAAAAAA+P8fAAIAAAAAAAAAwP////8fAAAAAAAAAAAAAAAAAAAAAOD//wcAAAAAAAAA+P8fAAAAAAAAAAAA4P////8fAAAAAAAAAAAAAAAAAAAAAOD//wcAAAAAAAAA+P8fAAAAAAAAAAAAwP////8fAAAAAAAAAAAAAAAAAAAAAOD//wcAAAAAAAAA8P8PAAAAAAAAAAAAgP////8/AAAAAAAAAAAAAAAAAAAAAOD//wMAAAAAAAAA4P8HAAAAAAAAAAAAgP////8fAAAAAAAAAAAAAAAAAAAAAPD//wMAAAAAAAAA4P8HAAAAAAAAAAAAgP////8fAAAAAAAAAAAAAAAAAAAAAPD//wEAAAAAAAAAwP8DAAAAAAAAAAAAAP////8fAAAAAAAAAAAAAAAAAAAAAOD//wAAAAAAAAAAwP8BAAAAAAAAAAAAAP8D/P8PAAAAAAAAAAAAAAAAAAAAAPD/fwAAAAAAAAAAwH8AAAAAAAAAAAAAgP8A2P8HAAAAAAAAAAAAAAAAAAAAAPD/OwAAAAAAAAAAgAEAAAAAAAAAAAAAAAcA6P8HAAAAAAAAAAAAAAAAAAAAAPj/BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP8DAAACAAAAAAAAAAAAAAAAAPj/BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8DAAAEAAAAAAAAAAAAAAAAAPz/BwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8DAAAIAAAAAAAAAAAAAAAAAPj/AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGgAAAA4AAAAAAAAAAAAAAAAAPg/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAPw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAPwHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAALAAAAAAAAAAAAAAAAAPwfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAIADAAAAAAAAAAAAAAAAAPgHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAMABAAAAAAAAAAAAAAAAAPwHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAP4DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAIAfAAAAAAAeeADADwAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAPD/AADA/////////z8AAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAgP///wH4//////////8DAAAAAAAAAAAAAAAAAAAAADAfAAAAAAAAAAAAAADw8////wP+////////////AwAAAAAAAAAAAAAAAAAAAHA/AAAAAAAAAAA8//P//////+D/////////////HwAAAAAAAAAAAAAAAAAAAP5+AAAAAAAA5v////////////D//////////////38AAAAAAAAAAAAAAAAAAAB+AAAAAACA/////////////////////////////38AAAAAAAAAYAYA4ON/OPh/AAAAAADw/////////////////////////////x8AAAAAAADwv/EXgP////8fAAAAAADw/////////////////////////////wMAAAAAAPz///////////8HAAAAAAD+/////////////////////////////wAAAAAAAPz//////////z8AAAAAAP///////////////////////////////wAAAADA/////////////wEAAAAA8P///////////////////////////////wAAAACH////////////PwAAAPgA/////////////////////////////////wcAAAAcgP//////////fwAAAP4BwP//////////////////////////////HwAAAAAAAP7//////////wf8wD8AwP//////////////////////////////DwAAAAAA/v////////////8HAAD4////////////////////////////////HwAAAAAA+P//////////////4f///////////////////////////////////wAAAAAA/P///////////////////////////////////////////////////x8A3x8AAP7///////////////////////////////////////////////////8/////f///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////";  // land, 1° cells (360 × 180, bit per cell, from Natural Earth's public-domain outline)
+const MV_ROLES = [["", "Everyone"], ["collaborator", "Collaborators"], ["supervisor", "Supervisors"], ["reviewer", "Reviewers"], ["cited", "Authors you cite"], ["field", "Others in your field"]];
+const MV_STAGES = [["", "All"], ["leader", "Group leaders"], ["established", "Established"], ["early", "Early career"]];
+const MV_STAGE_TEXT = {leader: "Group leader", established: "Established researcher", early: "Early-career researcher"};
+const MV_ROLE_TEXT = {collaborator: "Possible collaborator", supervisor: "Possible supervisor", reviewer: "Possible reviewer", cited: "You cite them", field: "Active in your field"};
+const MV_HEAT = [[143, 176, 255], [94, 129, 214], [246, 214, 70], [240, 138, 36], [215, 38, 61]];
+function mvColor(h, a = 1) {
+  h = Math.max(0, Math.min(1, h || 0)) * (MV_HEAT.length - 1);
+  const i = Math.min(MV_HEAT.length - 2, Math.floor(h)), t = h - i, c = MV_HEAT[i].map((v, k) => Math.round(v + (MV_HEAT[i + 1][k] - v) * t));
+  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+}
+const mvCountryName = (cc) => { try { return new Intl.DisplayNames([navigator.language || "en"], {type: "region"}).of(cc.toUpperCase()); } catch (e) { return cc; } };
+const mvFlag = (cc) => cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0))) : "";
+const MV = {m: null, me: null, view: "globe", role: "", stage: "", close: 0, country: "", sel: null, hover: null,
+  yaw: -10, pitch: 25, zoom: 1, started: false, spin: true, sky: -Math.PI / 2, dots: null};
+
+function mvLandDots() {  // evenly spread dots on the sphere, kept where the cell is land
+  if (MV.dots) return MV.dots;
+  const bin = atob(MV_LAND), out = [];
+  const land = (lat, lon) => { const x = Math.min(359, Math.floor(lon + 180)), y = Math.min(179, Math.floor(90 - lat)), i = y * 360 + x; return (bin.charCodeAt(i >> 3) >> (i & 7)) & 1; };
+  const step = 1.35;
+  for (let lat = -85; lat <= 85; lat += step) {
+    const n = Math.max(1, Math.round(360 * Math.cos(lat * Math.PI / 180) / step));
+    for (let k = 0; k < n; k++) { const lon = -180 + (k + 0.5) * 360 / n; if (land(lat, lon)) out.push(mvVec(lat, lon)); }
+  }
+  return (MV.dots = out);
+}
+function mvVec(lat, lon) { const a = lat * Math.PI / 180, b = lon * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; }
+
+function mvPeople() {  // the people the filters keep (never the user themself)
+  const me = MV.me && MV.me.person;
+  return (MV.m.people || []).filter((p) => p.id !== me && (!MV.role || p.roles.includes(MV.role)) && (!MV.stage || p.stage === MV.stage)
+    && (p.heat || 0) * 100 >= MV.close && (!MV.country || p.country === MV.country));
+}
+function mvSetup(m, me) {
+  MV.m = m; MV.me = me || null;
+  const box = $("mapViz");
+  if (!m || !(m.people || []).length) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  // people at the same place sit in a small ring around it, so each one can be seen and clicked
+  const at = {};
+  for (const p of m.people) if (p.lat != null) (at[p.lat + "," + p.lon] = at[p.lat + "," + p.lon] || []).push(p);
+  for (const g of Object.values(at)) g.forEach((p, i) => {
+    const r = g.length > 1 ? 0.9 + 0.25 * Math.floor(i / 8) : 0, a = i * 2 * Math.PI / Math.min(8, g.length);
+    p._v = mvVec(p.lat + r * Math.sin(a), p.lon + r * Math.cos(a) / Math.max(0.2, Math.cos(p.lat * Math.PI / 180)));
+  });
+  const n = (k, v) => m.people.filter((p) => k === "role" ? (!v || p.roles.includes(v)) : (!v || p.stage === v)).length;
+  $("mvRole").innerHTML = MV_ROLES.map(([v, t]) => `<button data-mv-role="${v}" class="${MV.role === v ? "on" : ""}">${t} <small>${n("role", v)}</small></button>`).join("");
+  $("mvStage").innerHTML = MV_STAGES.map(([v, t]) => `<button data-mv-stage="${v}" class="${MV.stage === v ? "on" : ""}">${t}</button>`).join("");
+  const cs = {}; for (const p of m.people) if (p.country) cs[p.country] = (cs[p.country] || 0) + 1;
+  $("mvCountry").innerHTML = `<option value="">All countries</option>` + Object.entries(cs).sort((a, b) => b[1] - a[1])
+    .map(([c, k]) => `<option value="${esc(c)}"${MV.country === c ? " selected" : ""}>${mvFlag(c)} ${esc(mvCountryName(c))} (${k})</option>`).join("");
+  mvMeText();
+  if (!MV.started) {
+    MV.started = true;
+    const pl = m.people.filter((p) => p._v), v = MV.me && MV.me.lat != null ? mvVec(MV.me.lat, MV.me.lon) : pl.length ? pl.map((p) => p._v).reduce((a, b) => a.map((x, i) => x + b[i])) : null;
+    if (v) { const n = Math.hypot(...v); MV.yaw = -Math.atan2(v[0], v[2]) * 180 / Math.PI; MV.pitch = Math.max(-60, Math.min(60, Math.asin(v[1] / n) * 180 / Math.PI)); }
+  }
+  mvShow(MV.view);
+}
+function mvMeText() {
+  const me = MV.me;
+  $("mvMeText").innerHTML = me ? `You: <b>${esc(me.institution || "")}</b>${me.city ? ", " + esc(me.city) : ""}` : `<span class="muted">Show yourself on the map:</span>`;
+  $("mvMeSet").textContent = me ? "Change" : "Set where you are";
+}
+function mvShow(view) {
+  MV.view = view;
+  document.querySelectorAll("[data-mv-view]").forEach((b) => b.classList.toggle("on", b.dataset.mvView === view));
+  $("mvGlobe").classList.toggle("hidden", view !== "globe"); $("mvSky").classList.toggle("hidden", view !== "sky"); $("mvList").classList.toggle("hidden", view !== "list");
+  $("mvHint").textContent = view === "globe" ? "Drag to turn · scroll to zoom · click a person" : view === "sky" ? "Closer to your work = nearer you · drag to turn" : "";
+  $("mvTip").classList.add("hidden");
+  mvDraw();
+}
+function mvDraw() {
+  if (!MV.m) return;
+  const ps = mvPeople();
+  const nowhere = MV.view === "globe" ? ps.filter((p) => p.lat == null).length : 0;
+  $("mvCount").innerHTML = `${ps.length} ${ps.length === 1 ? "person" : "people"}${nowhere ? ` <small>· ${nowhere} without a known place (see the List)</small>` : ""}`;
+  $("mvLegend").classList.toggle("hidden", MV.view === "list"); $("mvCount").classList.toggle("hidden", MV.view === "list");
+  if (MV.view === "globe") mvGlobe(); else if (MV.view === "sky") mvSky(); else mvList(ps);
+}
+
+// --- the globe (canvas, orthographic, drawn by hand) ---
+function mvProj(v, W, H) {
+  const y = MV.yaw * Math.PI / 180, p = MV.pitch * Math.PI / 180;
+  const x1 = v[0] * Math.cos(y) + v[2] * Math.sin(y), z1 = -v[0] * Math.sin(y) + v[2] * Math.cos(y);
+  const y2 = v[1] * Math.cos(p) - z1 * Math.sin(p), z2 = v[1] * Math.sin(p) + z1 * Math.cos(p);
+  const R = Math.min(W, H) * 0.42 * MV.zoom;
+  return [W / 2 + R * x1, H / 2 - R * y2, z2, R];
+}
+function mvGlobe() {
+  const c = $("mvGlobe"), dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (!W) return;
+  if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const R = Math.min(W, H) * 0.42 * MV.zoom, cx = W / 2, cy = H / 2;
+  // atmosphere and ocean
+  let gr = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.18);
+  gr.addColorStop(0, "rgba(94,129,214,.35)"); gr.addColorStop(1, "rgba(94,129,214,0)");
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 1.18, 0, 7); g.fill();
+  gr = g.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
+  gr.addColorStop(0, "#1f3a7d"); gr.addColorStop(1, "#0c1a40");
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  // land as dots, lit towards the middle
+  const ds = Math.max(1.1, R / 210);
+  for (const v of mvLandDots()) {
+    const [x, y, z] = mvProj(v, W, H);
+    if (z <= 0) continue;
+    g.fillStyle = `rgba(143,176,255,${0.18 + 0.55 * z})`; g.fillRect(x - ds / 2, y - ds / 2, ds, ds);
+  }
+  const ps = mvPeople(), ids = new Set(ps.map((p) => p.id)), by = Object.fromEntries(ps.map((p) => [p.id, p]));
+  const focus = MV.sel || MV.hover;
+  // co-author arcs, lifted off the surface
+  for (const e of MV.m.edges || []) {
+    const a = by[e.a], b = by[e.b];
+    if (!a || !b || !a._v || !b._v) continue;
+    const on = focus && (e.a === focus || e.b === focus);
+    if (focus && !on && MV.sel) continue;
+    const d = Math.acos(Math.max(-1, Math.min(1, a._v[0] * b._v[0] + a._v[1] * b._v[1] + a._v[2] * b._v[2])));
+    if (d < 1e-4) continue;
+    g.beginPath(); let started = false;
+    for (let k = 0; k <= 32; k++) {
+      const t = k / 32, s1 = Math.sin((1 - t) * d) / Math.sin(d), s2 = Math.sin(t * d) / Math.sin(d), lift = 1 + 0.1 * Math.min(d, 1.6) * Math.sin(Math.PI * t);
+      const v = [0, 1, 2].map((i) => (a._v[i] * s1 + b._v[i] * s2) * lift);
+      const [x, y, z] = mvProj(v, W, H);
+      const vis = z > 0;
+      if (vis) { started ? g.lineTo(x, y) : g.moveTo(x, y); started = true; } else started = false;
+    }
+    g.strokeStyle = on ? "rgba(246,214,70,.9)" : `rgba(200,215,255,${Math.min(0.45, 0.12 + 0.08 * e.papers)})`;
+    g.lineWidth = on ? 1.8 : 1; g.stroke();
+  }
+  // people: glowing dots, hotter = closer to your work, bigger = higher h-index
+  MV.hits = [];
+  const order = ps.filter((p) => p._v).map((p) => [p, mvProj(p._v, W, H)]).filter(([, q]) => q[2] > 0).sort((u, v) => u[1][2] - v[1][2]);
+  for (const [p, [x, y, z]] of order) {
+    const r = (2.6 + Math.sqrt(p.h_index || 1) * 0.75) * Math.min(1.6, 0.7 + 0.3 * MV.zoom), dim = MV.sel && MV.sel !== p.id && !mvLinked(MV.sel, p.id);
+    g.globalAlpha = (dim ? 0.35 : 1) * (0.55 + 0.45 * z);
+    g.shadowColor = mvColor(p.heat); g.shadowBlur = 14; g.fillStyle = mvColor(p.heat);
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = "rgba(255,255,255,.85)"; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, 7); g.fill();
+    if (p.id === MV.sel || p.id === MV.hover) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r + 4, 0, 7); g.stroke(); }
+    g.globalAlpha = 1;
+    MV.hits.push([p, x, y, r]);
+  }
+  // names of the closest few, and of the chosen one
+  g.font = "600 11.5px Figtree, system-ui, sans-serif"; g.textBaseline = "middle";
+  const named = new Set(order.slice().sort((u, v) => v[0].heat - u[0].heat).slice(0, MV.zoom > 1.6 ? 14 : 6).map(([p]) => p.id));
+  if (MV.sel) named.add(MV.sel); if (MV.hover) named.add(MV.hover);
+  for (const [p, [x, y, z]] of order) if (named.has(p.id) && z > 0.25) {
+    const t = p.name, w = g.measureText(t).width;
+    g.fillStyle = "rgba(6,12,31,.72)"; g.fillRect(x + 8, y - 9, w + 10, 18);
+    g.fillStyle = "#f1f4fc"; g.fillText(t, x + 13, y);
+  }
+  // you
+  if (MV.me && MV.me.lat != null) {
+    const [x, y, z] = mvProj(mvVec(MV.me.lat, MV.me.lon), W, H);
+    if (z > 0) {
+      const pulse = 6 + 4 * Math.abs(Math.sin(Date.now() / 600));
+      g.strokeStyle = "rgba(246,214,70,.7)"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, pulse + 4, 0, 7); g.stroke();
+      g.fillStyle = "#f6d646"; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+      g.strokeStyle = "#0b1633"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6, 0, 7); g.stroke();
+      g.font = "700 12px Figtree, system-ui, sans-serif"; g.fillStyle = "#f6d646"; g.fillText("You", x + 12, y);
+    }
+  }
+}
+function mvLinked(a, b) { return (MV.m.edges || []).some((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a)); }
+function mvLoop() {  // slow turn until the user takes over; the "You" pin pulses
+  if (MV.view === "globe" && MV.m && !$("mapViz").classList.contains("hidden") && !$("tab-map").classList.contains("hidden")) {
+    if (MV.spin && !MV.dragging) MV.yaw += 0.06;
+    if (MV.fly) { const f = MV.fly, t = Math.min(1, (Date.now() - f.t0) / 900), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      MV.yaw = f.y0 + (f.y1 - f.y0) * e; MV.pitch = f.p0 + (f.p1 - f.p0) * e; if (t >= 1) MV.fly = null; }
+    mvGlobe();
+  }
+  requestAnimationFrame(mvLoop);
+}
+function mvFlyTo(lat, lon) {  // turn the globe so this place faces you
+  let y1 = -lon; while (y1 - MV.yaw > 180) y1 -= 360; while (y1 - MV.yaw < -180) y1 += 360;
+  MV.spin = false; MV.fly = {t0: Date.now(), y0: MV.yaw, y1, p0: MV.pitch, p1: Math.max(-70, Math.min(70, lat))};
+}
+
+// --- the constellation (SVG): you in the middle, closer to your work = nearer, one sector per kind of person ---
+function mvSky() {
+  const svg = $("mvSky"), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W) return;
+  const ps = mvPeople(), cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 46, r0 = 54;
+  const hi = Math.max(0.05, ...ps.map((p) => p.heat)), lo = Math.min(hi - 0.05, ...ps.map((p) => p.heat)), radOf = (h) => r0 + 16 + (hi - h) / (hi - lo) * (R - r0 - 16);
+  const kind = (p) => MV.role || p.roles[0];  // with a "Who" filter on, everyone shown is in that one group
+  const sectors = MV_ROLES.slice(1).map(([v]) => v).filter((v) => ps.some((p) => kind(p) === v));
+  const pos = {};
+  sectors.forEach((s, si) => {
+    const span = 2 * Math.PI / sectors.length, grp = ps.filter((p) => kind(p) === s).sort((a, b) => b.heat - a.heat);
+    grp.forEach((p, i) => {
+      const a = MV.sky + si * span + span * (0.12 + 0.76 * (grp.length === 1 ? 0.5 : i / (grp.length - 1))) + (i % 2 ? 0.04 : -0.04);
+      const rad = radOf(p.heat) + (i % 3 - 1) * 9;
+      pos[p.id] = [cx + rad * Math.cos(a), cy + rad * Math.sin(a)];
+    });
+  });
+  const focus = MV.hover || MV.sel;
+  const rings = [0, 1 / 3, 2 / 3, 1].map((f) => { const h = hi - f * (hi - lo), r = radOf(h);
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(143,176,255,${0.2 - f * 0.1})" stroke-dasharray="2 5"/>
+    <text x="${cx + r * 0.71 + 4}" y="${cy + r * 0.71 + 10}" fill="rgba(169,181,211,.65)" font-size="10">${Math.round(h * 100)}%</text>`; }).join("");
+  const labels = sectors.map((s, si) => {
+    const span = 2 * Math.PI / sectors.length, a = MV.sky + si * span + span / 2, x = cx + (R + 26) * Math.cos(a), y = cy + (R + 26) * Math.sin(a);
+    if (sectors.length < 2) return "";
+    return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" fill="#dfe6f7" font-size="12" font-weight="700" opacity=".85">${esc(MV_ROLES.find((r) => r[0] === s)[1])}</text>
+      <line x1="${cx + r0 * Math.cos(MV.sky + si * span)}" y1="${cy + r0 * Math.sin(MV.sky + si * span)}" x2="${cx + (R + 8) * Math.cos(MV.sky + si * span)}" y2="${cy + (R + 8) * Math.sin(MV.sky + si * span)}" stroke="rgba(143,176,255,.12)"/>`;
+  }).join("");
+  const lines = (MV.m.edges || []).filter((e) => pos[e.a] && pos[e.b] && (e.papers >= 2 || (focus && (e.a === focus || e.b === focus)))).map((e) => {
+    const on = focus && (e.a === focus || e.b === focus), [x1, y1] = pos[e.a], [x2, y2] = pos[e.b];
+    const mx = (x1 + x2) / 2 + (cy - (y1 + y2) / 2) * 0.15, my = (y1 + y2) / 2 + ((x1 + x2) / 2 - cx) * 0.15;
+    return `<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" fill="none" stroke="${on ? "rgba(246,214,70,.95)" : "rgba(200,215,255," + (focus ? 0.05 : Math.min(0.3, 0.04 + 0.04 * e.papers)) + ")"}" stroke-width="${on ? 2 : 1}"/>`;
+  }).join("");
+  const cites = ps.filter((p) => p.in_library && pos[p.id]).map((p) => `<line x1="${cx}" y1="${cy}" x2="${pos[p.id][0]}" y2="${pos[p.id][1]}" stroke="rgba(246,214,70,${focus === p.id ? 0.9 : 0.22})" stroke-dasharray="3 4"/>`).join("");
+  const named = new Set(ps.length <= 12 ? ps.map((p) => p.id) : ps.slice().sort((a, b) => b.heat - a.heat).slice(0, 6).map((p) => p.id)); if (focus) named.add(focus);
+  const nodes = ps.filter((p) => pos[p.id]).map((p) => {
+    const [x, y] = pos[p.id], r = 4 + Math.sqrt(p.h_index || 1) * 0.9, dim = focus && focus !== p.id && !mvLinked(focus, p.id);
+    return `<g class="mv-node" data-mv-p="${esc(p.id)}" style="transform:translate(${x}px,${y}px);opacity:${dim ? 0.3 : 1}">
+      <circle r="${r + 7}" fill="${mvColor(p.heat, 0.18)}"/><circle r="${r}" fill="${mvColor(p.heat)}" filter="url(#mvGlow)"/>
+      <circle r="${r * 0.32}" cx="${-r * 0.3}" cy="${-r * 0.3}" fill="rgba(255,255,255,.8)"/>
+      ${p.id === MV.sel ? `<circle r="${r + 4}" fill="none" stroke="#fff" stroke-width="2"/>` : ""}
+      ${named.has(p.id) ? `<text x="${r + 6}" y="4" fill="#f1f4fc" font-size="11.5" font-weight="600" paint-order="stroke" stroke="rgba(6,12,31,.8)" stroke-width="3">${esc(p.name)}</text>` : ""}</g>`;
+  }).join("");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = `<defs><filter id="mvGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <radialGradient id="mvYou"><stop offset="0" stop-color="#fff6c4"/><stop offset=".6" stop-color="#f6d646"/><stop offset="1" stop-color="#f6d646" stop-opacity="0"/></radialGradient></defs>
+    ${rings}${labels}${cites}${lines}
+    <circle cx="${cx}" cy="${cy}" r="30" fill="url(#mvYou)" opacity=".5"/><circle cx="${cx}" cy="${cy}" r="15" fill="#f6d646" stroke="#0b1633" stroke-width="2"/>
+    <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#0b1633">You</text>${nodes}`;
+}
+
+// --- the list ---
+function mvList(ps) {
+  const rows = ps.slice().sort((a, b) => b.heat - a.heat).map((p) => `<tr data-mv-p="${esc(p.id)}">
+    <td><b>${esc(p.name)}</b><div style="color:#a9b5d3;font-size:12px">${esc(MV_STAGE_TEXT[p.stage] || "")}${p.h_index ? " · h-index " + p.h_index : ""}</div></td>
+    <td>${esc(p.institution || "—")}<div style="color:#a9b5d3;font-size:12px">${mvFlag(p.country)} ${esc(p.city || "")}${p.city && p.country ? ", " : ""}${esc(p.country ? mvCountryName(p.country) : "")}</div></td>
+    <td>${p.roles.map((r) => esc(MV_ROLE_TEXT[r])).join("<br>")}</td>
+    <td><span class="mv-heat"><i style="width:${Math.round(p.heat * 100)}%;background:${mvColor(p.heat)}"></i></span> ${Math.round(p.heat * 100)}%</td></tr>`).join("");
+  $("mvList").innerHTML = ps.length ? `<table><thead><tr><th>Person</th><th>Where they work now</th><th>Why</th><th>Closeness</th></tr></thead><tbody>${rows}</tbody></table>`
+    : `<p style="color:#a9b5d3">Nobody matches these filters.</p>`;
+}
+
+// --- the person's card ---
+function mvCard(id) {
+  MV.sel = id; const p = (MV.m.people || []).find((x) => x.id === id), side = $("mvSide");
+  if (!p) { side.innerHTML = ""; return; }
+  const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+  const ev = p.evidence, where = p.institution ? `<b>${esc(p.institution)}</b>${p.city ? ", " + esc(p.city) : ""}${p.country ? ` ${mvFlag(p.country)} ${esc(mvCountryName(p.country))}` : ""}` : "Place not known";
+  const from = p.place_from === "papers" ? `From their latest papers in your field${ev ? `; the latest one with this place (${esc(String(ev.date || "").slice(0, 7))}):` : "."}`
+    : p.place_from === "profile" ? "From their OpenAlex profile: their recent papers don't list a place." : "";
+  const co = (MV.m.edges || []).filter((e) => e.a === id || e.b === id).map((e) => [(MV.m.people || []).find((x) => x.id === (e.a === id ? e.b : e.a)), e.papers]).filter((x) => x[0]);
+  side.innerHTML = `<h3>${esc(p.name)}</h3>
+    <div class="mv-stats"><span class="tag" style="background:${mvColor(p.heat, 0.25)};color:inherit">${Math.round(p.heat * 100)}% close to your work</span>
+      <span class="tag">${esc(MV_STAGE_TEXT[p.stage] || "")}</span>${p.h_index ? `<span class="tag">h-index ${p.h_index}</span>` : ""}${p.works ? `<span class="tag">${p.works} papers</span>` : ""}</div>
+    <div class="mv-where">${where}</div>
+    ${from ? `<p class="small muted" style="margin:2px 0">${from}</p>` : ""}
+    ${ev ? `<div class="mv-ev">${ev.affiliation ? `“${esc(ev.affiliation)}”<br>` : ""}${ev.doi ? link("https://doi.org/" + ev.doi, ev.title) : esc(ev.title)}</div>` : ""}
+    ${p.moved ? `<p class="small">Moved recently: their two latest papers are from here.</p>` : ""}
+    ${p.uncertain ? `<p class="small">Their latest papers list several places; this is the most common.</p>` : ""}
+    ${(p.also_at || []).length ? `<p class="small">Also at: ${p.also_at.map(esc).join("; ")}</p>` : ""}
+    ${p.roles.map((r) => `<p><b>${esc(MV_ROLE_TEXT[r])}.</b> ${esc((p.reasons || {})[r] || (r === "cited" ? `You cite ${p.in_library} of their papers.` : `${p.recent_papers} recent papers on ${(p.topics || []).join(" and ")}.`))}</p>`).join("")}
+    ${(p.titles || []).length ? `<p class="small muted" style="margin-bottom:0">Recent papers in your topics:</p><ul>${p.titles.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+    ${co.length ? `<p class="small muted" style="margin-bottom:0">Wrote with:</p><ul>${co.slice(0, 6).map(([q, n]) => `<li><button class="link" data-mv-p="${esc(q.id)}">${esc(q.name)}</button> <span class="muted">(${n})</span></li>`).join("")}</ul>` : ""}
+    <div class="mv-btns">${link(p.openalex, "Open their profile").replace("<a ", '<a class="btn" ')}${p.orcid ? link(p.orcid, "ORCID").replace("<a ", '<a class="btn" ') : ""}
+      <button data-mv-intro="${esc(p.id)}">Copy an intro email request</button><button class="link" data-mv-isme="${esc(p.id)}">This is me</button></div>
+    <p class="small muted">From published papers only (OpenAlex). Check their page before you write.</p>`;
+  mvDraw();
+}
+function mvIntro(p) {
+  const m = MV.m, niche = m.niche ? m.niche.topics.join(" and ") : (m.topics[0] || {}).name || "my field";
+  return `Help me write a short, friendly first email (under 150 words) to ${p.name}${p.institution ? ` at ${p.institution}` : ""}. ` +
+    `I work on ${niche}. Why I'm writing: ${Object.values(p.reasons || {})[0] || "our topics are close"} ` +
+    `${(p.titles || [])[0] ? `Mention their recent paper "${p.titles[0]}". ` : ""}Ask one clear question and don't overpraise. Leave [brackets] for what you don't know about me.`;
+}
+
+// --- interaction ---
+function mvHit(ev) {
+  const c = MV.view === "globe" ? $("mvGlobe") : $("mvSky"), b = c.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
+  if (MV.view === "globe") { let best = null, bd = 12; for (const [p, px, py, r] of MV.hits || []) { const d = Math.hypot(px - x, py - y) - r; if (d < bd) { bd = d; best = p; } } return [best, x, y]; }
+  const g = ev.target.closest && ev.target.closest("[data-mv-p]");
+  return [g ? (MV.m.people || []).find((p) => p.id === g.dataset.mvP) : null, x, y];
+}
+function mvTip(p, x, y) {
+  const t = $("mvTip");
+  if (!p) { t.classList.add("hidden"); return; }
+  t.innerHTML = `<b>${esc(p.name)}</b> · ${Math.round(p.heat * 100)}% close<br><small>${esc(p.institution || "")}${p.city ? ", " + esc(p.city) : ""}</small><br><small>${p.roles.map((r) => esc(MV_ROLE_TEXT[r])).join(" · ")}</small>`;
+  t.classList.remove("hidden");
+  const st = $("mvStage0").getBoundingClientRect();
+  t.style.left = Math.min(x + 14, st.width - 270) + "px"; t.style.top = Math.max(8, y - 10) + "px";
+}
+for (const id of ["mvGlobe", "mvSky"]) {
+  const el = $(id), pts = new Map();
+  el.addEventListener("pointerdown", (ev) => { el.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); MV.drag0 = [ev.clientX, ev.clientY, MV.yaw, MV.pitch, MV.sky, MV.zoom]; MV.moved = 0; MV.dragging = true; MV.spin = false; MV.fly = null; });
+  el.addEventListener("pointermove", (ev) => {
+    if (MV.dragging && pts.has(ev.pointerId)) {
+      pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      const [x0, y0, yaw0, p0, s0, z0] = MV.drag0, dx = ev.clientX - x0, dy = ev.clientY - y0;
+      MV.moved = Math.max(MV.moved, Math.hypot(dx, dy)); el.classList.toggle("drag", MV.moved > 3);
+      if (pts.size === 2 && MV.view === "globe") {  // pinch to zoom
+        const [a, b] = [...pts.values()]; MV.pinch0 = MV.pinch0 || Math.hypot(a[0] - b[0], a[1] - b[1]);
+        MV.zoom = Math.max(0.7, Math.min(4, z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / MV.pinch0)); return;
+      }
+      if (MV.view === "globe") { MV.yaw = yaw0 + dx * 0.35 / MV.zoom; MV.pitch = Math.max(-80, Math.min(80, p0 + dy * 0.35 / MV.zoom)); }
+      else if (MV.moved > 3) { MV.sky = s0 + dx / 160; mvSky(); }
+      return;
+    }
+    const [p, x, y] = mvHit(ev);
+    if ((p && p.id) !== MV.hover) { MV.hover = p && p.id; if (MV.view === "sky") mvSky(); }
+    el.style.cursor = p ? "pointer" : "";
+    mvTip(p, x, y);
+  });
+  const up = (ev) => {
+    pts.delete(ev.pointerId); if (pts.size < 2) MV.pinch0 = null;
+    if (!MV.dragging) return;
+    MV.dragging = pts.size > 0; el.classList.remove("drag");
+    if (MV.moved <= 3) { const [p] = mvHit(ev); if (p) mvCard(p.id); }
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  el.addEventListener("pointerleave", () => { MV.hover = null; mvTip(null); if (MV.view === "sky") mvSky(); });
+}
+$("mvGlobe").addEventListener("wheel", (ev) => { ev.preventDefault(); MV.spin = false; MV.zoom = Math.max(0.7, Math.min(4, MV.zoom * Math.exp(-ev.deltaY / 500))); }, {passive: false});
+$("mapViz").addEventListener("click", async (ev) => {
+  const t = ev.target, d = t.dataset || {};
+  if (d.mvView) return mvShow(d.mvView);
+  if (d.mvRole !== undefined) { MV.role = d.mvRole; document.querySelectorAll("[data-mv-role]").forEach((b) => b.classList.toggle("on", b === t.closest("button"))); return mvDraw(); }
+  const rb = t.closest("[data-mv-role]"); if (rb) { MV.role = rb.dataset.mvRole; document.querySelectorAll("[data-mv-role]").forEach((b) => b.classList.toggle("on", b === rb)); return mvDraw(); }
+  if (d.mvStage !== undefined) { MV.stage = d.mvStage; document.querySelectorAll("[data-mv-stage]").forEach((b) => b.classList.toggle("on", b === t)); return mvDraw(); }
+  if (d.mvIntro) {
+    const p = MV.m.people.find((x) => x.id === d.mvIntro);
+    await navigator.clipboard.writeText(mvIntro(p)).catch(() => {});
+    t.textContent = "Copied: paste it into Claude or ChatGPT"; return;
+  }
+  if (d.mvIsme) {
+    const p = MV.m.people.find((x) => x.id === d.mvIsme);
+    const {me} = await post("/api/research-map/me", {me: {person: p.id, institution: p.institution, city: p.city, country: p.country, lat: p.lat, lon: p.lon}});
+    MV.me = me; MV.sel = null; $("mvSide").innerHTML = `<p class="small">Done: you're on the map at ${esc(p.institution || "your place")}, and you're no longer listed among the suggestions.</p>`;
+    mvMeText(); return mvDraw();
+  }
+  if (d.mvPlace) {
+    const pl = JSON.parse(d.mvPlace), {me} = await post("/api/research-map/me", {me: pl});
+    MV.me = me; $("mvMeBox").classList.add("hidden"); mvMeText(); if (me && me.lat != null) mvFlyTo(me.lat, me.lon); return mvDraw();
+  }
+  if (t.id === "mvMeClear") { await post("/api/research-map/me", {me: null}); MV.me = null; $("mvMeBox").classList.add("hidden"); mvMeText(); return mvDraw(); }
+  if (t.id === "mvMeSet") { $("mvMeBox").classList.toggle("hidden"); $("mvMeQ").focus(); $("mvMeHits").innerHTML = MV.me ? `<button id="mvMeClear">Remove me from the map</button>` : ""; return; }
+  const pl = t.closest("#mvList [data-mv-p], #mvSide [data-mv-p]");
+  if (pl) { mvCard(pl.dataset.mvP); const p = MV.m.people.find((x) => x.id === pl.dataset.mvP); if (p && p.lat != null && MV.view === "globe") mvFlyTo(p.lat, p.lon); }
+});
+let mvQT = null;
+$("mvMeQ").addEventListener("input", () => {
+  clearTimeout(mvQT); const q = $("mvMeQ").value.trim();
+  if (q.length < 3) return;
+  mvQT = setTimeout(async () => {
+    try {
+      const {places} = await api("/api/research-map/places?q=" + encodeURIComponent(q));
+      $("mvMeHits").innerHTML = places.map((p) => `<button data-mv-place="${esc(JSON.stringify({institution: p.name, city: p.city, country: p.country, lat: p.lat, lon: p.lon}))}">${mvFlag(p.country)} ${esc(p.name)}<br><small class="muted">${esc(p.city)}</small></button>`).join("")
+        || `<p class="small muted">No match. Try the full name.</p>`;
+    } catch (e) { $("mvMeHits").innerHTML = `<p class="small">${esc(e.message)}</p>`; }
+  }, 350);
+});
+$("mvClose").addEventListener("input", () => { MV.close = +$("mvClose").value; $("mvCloseV").textContent = MV.close ? `at least ${MV.close}%` : "any"; mvDraw(); });
+$("mvCountry").addEventListener("change", () => {
+  MV.country = $("mvCountry").value; mvDraw();
+  const ps = (MV.m.people || []).filter((p) => p.country === MV.country && p.lat != null);
+  if (ps.length && MV.view === "globe") { const v = ps.map((p) => p._v).reduce((a, b) => a.map((x, i) => x + b[i])), n = Math.hypot(...v);
+    mvFlyTo(Math.asin(v[1] / n) * 180 / Math.PI, Math.atan2(v[0], v[2]) * 180 / Math.PI); MV.zoom = Math.max(MV.zoom, 1.5); }
+});
+window.addEventListener("resize", () => { if (MV.view === "sky") mvSky(); });
+requestAnimationFrame(mvLoop);
 $("mapMake").onclick = makeMap;
 $("mapOut").onclick = async (ev) => {
   const doi = ev.target.dataset && ev.target.dataset.mapAdd;
