@@ -237,3 +237,12 @@ def test_cloud_merge_brings_in_corrections_and_deletions(lib):
     items = library.load()["items"]
     assert [i["id"] for i in items] == [a["id"]]
     assert items[0]["csl"]["author"] == [{"family": "Hsu", "given": "Liyi"}] and items[0]["hand_fields"] == ["author"]
+
+
+def test_update_word_document_says_what_to_do_when_the_file_isnt_there():
+    """An AI often passes a document attached in the chat: the answer says how to get it to Citrello instead."""
+    import mcp_server
+    with pytest.raises(ValueError) as e:
+        mcp_server.t_update_doc("/nowhere/attached-in-chat.docx")
+    msg = str(e.value)
+    assert msg.startswith("File not found") and "attached in this chat" in msg and "Documents" in msg

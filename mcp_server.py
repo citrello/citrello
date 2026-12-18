@@ -345,7 +345,11 @@ def t_create_doc(text, output_path=None, style=None, title=None):
 def t_update_doc(path, style=None, output_path=None):
     src = _check_remote_path(os.path.abspath(os.path.expanduser(path)), [".docx"])
     if not os.path.exists(src):
-        raise ValueError(f"File not found: {src}")
+        raise ValueError(f"File not found on the user's computer: {src}. update_word_document works on a .docx saved "
+                         "where Citrello runs; a document attached in this chat isn't there. Ask the user for the "
+                         "document's full path on their computer, or to open it in Citrello (Documents → Check and fix "
+                         "a document), which updates its citations and gives them the corrected copy. To start a new "
+                         "document from text instead, use create_word_document.")
     out = os.path.abspath(os.path.expanduser(output_path)) if output_path else src
     if _remote() and not _in_docs(out):
         out = os.path.join(_docs_folder(), os.path.basename(out))  # web connectors save a copy, never overwrite
