@@ -120,6 +120,14 @@ def _save(data):
         latex.run_exports(data)
     except Exception:
         pass
+    for fn in list(ON_SAVE):  # e.g. the desktop app's .bib link for Overleaf (app.py)
+        try:
+            fn(data)
+        except Exception:
+            pass
+
+
+ON_SAVE = []  # functions called with the library after each save
 
 
 @contextlib.contextmanager

@@ -363,22 +363,48 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return;
   }
   if (msg.action === "fetch" && Array.isArray(msg.papers) && sender.tab) {  // Citrello: fetch these papers' texts with my access
-    const papers = msg.papers.filter((p) => p && p.key && (p.doi || p.url)).slice(0, 2000).map((p) => ({
-      key: String(p.key), doi: String(p.doi || ""), url: String(p.url || ""), title: String(p.title || "").slice(0, 300),
-      type: String(p.type || "") }));
     // only a local test copy of Citrello may ask to skip the pause between papers
     const testFast = !!msg.fast && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(msg.origin || "");
-    // quiet (a claim being checked): with site access already allowed, the fetch page opens behind Citrello, starts
-    // by itself and closes when done; without it, it opens in front, as the access prompt needs a click there
-    const quiet = !!msg.quiet;
-    chrome.permissions.contains({ origins: ["<all_urls>"] }).catch(() => false).then((allowed) => {
-      const auto = quiet && (allowed || testFast);
-      return chrome.storage.local.set({ job: { papers, citrelloTab: sender.tab.id, origin: msg.origin || "", testFast, quiet, auto, at: Date.now() } })
-        .then(() => chrome.tabs.create({ url: chrome.runtime.getURL("fetch.html"), index: sender.tab.index + 1, active: !auto }))
-        .then(() => reply({ ok: true, n: papers.length, auto }));
-    });
+    startFetch(msg.papers, sender.tab, msg.origin || "", !!msg.quiet, testFast).then(reply);
+    return true;
+  }
+  if (msg.action === "fetch-text" && Array.isArray(msg.papers)) {  // a paper just added (toolbar panel, Overleaf): its text
+    textForNew(msg.papers).then(reply, (e) => reply({ ok: false, error: String(e && e.message || e) }));
     return true;
   }
 });
+
+// The fetch page for these papers. quiet (a claim being checked, a paper just added): with site access already
+// allowed, the fetch page opens behind Citrello, starts by itself and closes when done; without it, it opens in front,
+// as the access prompt needs a click there.
+async function startFetch(list, citrello, origin, quiet, testFast) {
+  const papers = list.filter((p) => p && p.key && (p.doi || p.url)).slice(0, 2000).map((p) => ({
+    key: String(p.key), doi: String(p.doi || ""), url: String(p.url || ""), title: String(p.title || "").slice(0, 300),
+    type: String(p.type || "") }));
+  if (!papers.length) return { ok: false, n: 0 };
+  const allowed = await chrome.permissions.contains({ origins: ["<all_urls>"] }).catch(() => false);
+  const auto = quiet && (allowed || testFast);
+  await chrome.storage.local.set({ job: { papers, citrelloTab: citrello.id, origin, testFast, quiet, auto, at: Date.now() } });
+  await chrome.tabs.create({ url: chrome.runtime.getURL("fetch.html"), index: citrello.index + 1, active: !auto });
+  return { ok: true, n: papers.length, auto };
+}
+
+// A paper added from the toolbar panel or Overleaf without its text: the extension fetches it right away, in the
+// background, like "Fetch the missing ones" does (its page, its PDF, the person's access). The Citrello tab keeps it.
+async function textForNew(papers) {
+  const { desktop } = await settings();
+  let tab;
+  if (desktop) {  // the desktop app's page takes the text (it has the bridge too)
+    tab = (await chrome.tabs.query({ url: [DESKTOP + "/*", "http://127.0.0.1:8585/*"] }))[0];
+    if (!tab) {
+      tab = await chrome.tabs.create({ url: DESKTOP + "/", active: false });
+      if (!(await waitReady(tab.id, 30000))) return { ok: false, error: "Citrello for desktop didn't open." };
+    }
+  } else {
+    tab = await citrelloTab();
+  }
+  const { testAppBase } = await chrome.storage.local.get("testAppBase");
+  return startFetch(papers, tab, "", true, !!testAppBase);
+}
 
 chrome.tabs.onRemoved.addListener((id) => { ready.delete(id); forgetTab(String(id)); });

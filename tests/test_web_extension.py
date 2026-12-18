@@ -155,6 +155,14 @@ def test_extension_fetches_full_texts_and_adds_from_the_toolbar(tmp_path):
             expect(pop.locator("#ft")).to_contain_text("Full text found", timeout=30000)
             pop.click("#add")
             expect(pop.locator("#doneMsg")).to_contain_text("With its full text", timeout=60000)
+            pop.close()
+            paper.close()
+            # a page without the text: Add, and the extension goes for the text by itself in the background
+            paper, pop = panel_for("/nothing.html")
+            expect(pop.locator("#existing")).to_contain_text("[@lecun2015]", timeout=LOAD)
+            pop.click("#add")
+            expect(pop.locator("#doneMsg")).to_contain_text("Getting its full text in the background", timeout=60000)
+            assert any(p.url.endswith("/fetch.html") for p in ctx.pages)
             app_tabs = sw.evaluate("async (base) => (await chrome.tabs.query({})).filter((t) => (t.url || '').startsWith(base + '/app/') && !t.url.includes('clip')).length", BASE)
             assert app_tabs == 1  # opened once, and left open for next time
             assert not errors, errors
@@ -815,6 +823,22 @@ def test_cite_in_overleaf(tmp_path):
             expect(ovl.locator("#citrello-overleaf #list li").first).to_contain_text("LeCun et al. 2015", timeout=60000)
             ovl.locator("#citrello-overleaf #list li").first.click()
             ovl.wait_for_function("view.state.doc.toString().includes('\\\\cite{topham2017,lecun2015}')", timeout=10000)
+            # with citrello.bib in the project, a paper new in the library gets a note: refresh citrello.bib
+            ovl.evaluate("""() => { const li = document.createElement('li'); li.setAttribute('role', 'treeitem');
+                li.innerHTML = '<span>linked_file</span><span>citrello.bib</span>'; li.onclick = () => { window.openedBib = true; };
+                document.querySelector('[role=tree]').appendChild(li); }""")
+            ovl.evaluate("() => { const d = view.state.doc.toString(); view.dispatch({selection: {anchor: d.indexOf('Wind')}}); }")
+            fab.click()
+            q.fill("deep learning")
+            expect(ovl.locator("#citrello-overleaf #list li").first).to_contain_text("LeCun", timeout=60000)
+            q.press("Enter")
+            toast = ovl.locator("#citrello-overleaf #toast")
+            expect(toast).to_contain_text("new in your library")
+            ovl.screenshot(path=os.path.join(shots, "overleaf-refresh-note.png"))
+            toast.locator("#toastGo").click()
+            ovl.wait_for_function("window.openedBib === true", timeout=5000)
+            ovl.evaluate("() => document.querySelector('[role=tree]').lastChild.remove()")  # back to a project without it
+            ovl.evaluate("() => { const d = view.state.doc.toString(); view.dispatch({changes: {from: d.indexOf('\\\\cite{lecun2015}'), to: d.indexOf('\\\\cite{lecun2015}') + 16}}); }")
             # another command, remembered
             ovl.evaluate("() => view.dispatch({selection: {anchor: view.state.doc.toString().indexOf('Wind')}})")
             fab.click()

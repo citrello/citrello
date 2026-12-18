@@ -181,11 +181,21 @@ $("add").onclick = async () => {
         withText = true;
       } catch (e) { /* the reference is added; the text can be added later */ }
     }
+    // no text on the page: the extension gets it now in the background (the paper's PDF, with your access)
+    let fetching = false;
+    if (!withText && (r.created || needsText)) {  // new, or in the library without its text
+      const page = (await chrome.tabs.get(tabId).catch(() => ({}))).url || "";
+      const f = await chrome.runtime.sendMessage({ action: "fetch-text", papers: [{ key, doi: (rec.csl && rec.csl.DOI) || "",
+        url: /^https?:/.test(page) ? page : (rec.csl && rec.csl.URL) || "", title: (rec.csl && rec.csl.title) || "", type: (rec.csl && rec.csl.type) || "" }] })
+        .catch(() => null);
+      fetching = !!(f && f.ok);
+    }
     show("found", false); show("done");
     $("doneMsg").innerHTML = needsText && withText
       ? `Full text added to <code>[@${esc(key)}]</code>. Citrello can now check your citations of this paper against what it really says.`
       : `${r.created ? "Added" : "Already in your library"}: <code>[@${esc(key)}]</code>` +
-        (project ? ` · ${esc(project)}` : "") + (withText ? "<br>With its full text: ChatGPT and Claude can read it." : "");
+        (project ? ` · ${esc(project)}` : "") + (withText ? "<br>With its full text: ChatGPT and Claude can read it."
+          : fetching ? "<br>Getting its full text in the background (its PDF, with your access)." : "");
     chrome.runtime.sendMessage({ action: "badge", tabId });
     $("copy").focus();
   } catch (e) {

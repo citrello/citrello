@@ -75,7 +75,9 @@ def test_cite_add_adds_and_returns_the_key(lib, monkeypatch):
 
 
 def test_biblink_and_cited(lib):
-    assert post("/api/clip/biblink", {"make": True}) == (200, {"on": False, "desktop": True})  # desktop: no link
+    import bridge_client
+    if not bridge_client.load_account():  # not signed in: no link (signed in, see the desktop test below)
+        assert post("/api/clip/biblink", {"make": True}) == (200, {"on": False, "signed_in": False})
     assert post("/api/clip/cited", {}) == (200, {"ok": True})
 
 
@@ -108,3 +110,55 @@ def test_titles_without_html(lib):
                            "author": [{"family": "Cheng", "given": "X"}], "issued": {"date-parts": [[2024]]}}, None, "test")
     st, d = post("/api/clip/search", {"q": "ligand exchange"})
     assert d["items"][0]["title"] == "Sequential Ligand Exchange of All-Inorganic CsPbI3 Perovskite Quantum Dots"
+
+
+def test_desktop_app_keeps_the_bib_link_up_to_date(lib, monkeypatch):
+    """Papers added in the desktop app reach Overleaf too: after a change, the app sends the .bib to the account's
+    link when it's on (and never when it's off or nobody is signed in)."""
+    import app
+    import bridge_client
+    calls = []
+    state = {"on": True}
+
+    def api(method, path, body=None, token=None, timeout=25):
+        calls.append((method, path))
+        if method == "POST":
+            state["on"] = True
+        return {"on": state["on"], "url": "https://mcp.citrello.app/bib/x.bib", "entries": 2}
+
+    def put_text(path, text, token, timeout=60):
+        calls.append(("PUT", path, text))
+        return {"on": True, "url": "https://mcp.citrello.app/bib/x.bib", "entries": text.count("@article")}
+    monkeypatch.setattr(bridge_client, "api", api)
+    monkeypatch.setattr(bridge_client, "put_text", put_text)
+    monkeypatch.setattr(bridge_client, "load_account", lambda: {"token": "cdt_test"})
+    app.BIBLINK.update(on=None, checked=0)
+    assert app.biblink_push()["entries"] == 2
+    put = [c for c in calls if c[0] == "PUT"][-1]
+    assert put[1] == "/api/biblink/bib" and "Topham" in put[2] and "LeCun" in put[2]
+    # off: nothing sent
+    calls.clear(); state["on"] = False; app.BIBLINK.update(on=None, checked=0)
+    assert app.biblink_push() is None and not [c for c in calls if c[0] == "PUT"]
+    # the Cite panel's "Get my .bib link" from the desktop app: switches it on and sends the .bib at once
+    info = app.biblink_info(make=True)
+    assert info["on"] and info["signed_in"] and info["url"].endswith(".bib") and [c for c in calls if c[0] == "PUT"]
+    # nobody signed in
+    monkeypatch.setattr(bridge_client, "load_account", lambda: None)
+    assert app.biblink_push() is None and app.biblink_info() == {"on": False, "signed_in": False}
+
+
+def test_library_saves_call_the_listeners(lib):
+    seen = []
+    lib.ON_SAVE.append(lambda data: seen.append(len(data["items"])))
+    try:
+        with lib.editing():
+            pass
+    finally:
+        lib.ON_SAVE.pop()
+    assert seen == [2]
+
+
+def test_cite_entries_say_when_and_whether_they_have_text(lib):
+    st, d = post("/api/clip/search", {"q": "deep"})
+    it = d["items"][0]
+    assert it["added"] and it["fulltext"] is False and it["type"] == "article-journal"

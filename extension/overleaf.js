@@ -78,6 +78,7 @@
     code{font:12px ui-monospace,Menlo,monospace;background:#f3f5fa;padding:1px 4px;border-radius:4px;word-break:break-all}
     .bib{font-size:13px;border-top:1px solid #e3e8f3;margin-top:10px;padding-top:8px}
     #ref select{max-width:250px}
+    #toast code{word-break:normal;white-space:nowrap}
     .bib ol{margin:6px 0 0;padding-left:18px} .bib li{padding:2px 0;cursor:default} .bib li:hover{background:none}
   </style>
   <div class="panel hidden" id="panel" role="dialog" aria-label="Cite with Citrello">
@@ -90,6 +91,7 @@
     <div class="bib" id="ref"></div>
     <div class="bib" id="bib"></div>
   </div>
+  <div class="panel hidden" id="toast" role="status" style="width:320px"></div>
   <div style="display:flex;justify-content:flex-end"><button class="fab" id="fab" title="Cite from your Citrello library (Ctrl+Shift+L)">🍋 Cite</button></div>`;
   const $ = (id) => root.getElementById(id);
   let items = [], sel = 0, timer = null, seq = 0, added = 0;
@@ -129,6 +131,12 @@
       call("/api/clip/cited", {}).catch(() => {});
       say(r.already ? `<code>${esc(it.key)}</code> is already in this citation.` : `Cited <code>${esc(it.key)}</code> ✓`, "ok");
       close(false);
+      // a paper added to the library recently may not be in Overleaf's copy of citrello.bib yet
+      const recent = it.created || (Date.now() - Date.parse(it.added || 0) < 24 * 3600 * 1000);
+      if (recent && hasCitrelloBib() !== false) {
+        toast(`<b>${esc(it.label || it.key)}</b> is new in your library. If it shows [?] after Recompile, refresh
+          <code>citrello.bib</code> first.`, "Open citrello.bib", openBib);
+      }
     } catch (e) { say(esc(e.message), "err"); }
   }
 
@@ -137,9 +145,32 @@
     try {
       const it = await call("/api/clip/cite-add", { text });
       added++;
+      if (!it.fulltext && (it.doi || it.url)) {  // its text too, in the background (with the person's access)
+        chrome.runtime.sendMessage({ action: "fetch-text", papers: [{ key: it.key, doi: it.doi, url: it.url, title: it.title, type: it.type }] })
+          .catch(() => {});
+      }
       await cite(it);
       showBib();
     } catch (e) { say(esc(e.message), "err"); }
+  }
+
+  // a note above the Cite button (the panel is closed by then), with one action
+  function toast(html, label, action) {
+    const t = $("toast");
+    t.innerHTML = `<div>${html}</div><div class="row"><button class="go" id="toastGo">${esc(label)}</button>` +
+      `<button class="ln" id="toastX">Close</button></div>`;
+    t.classList.remove("hidden");
+    $("toastGo").onclick = () => { action(); t.classList.add("hidden"); };
+    $("toastX").onclick = () => t.classList.add("hidden");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.add("hidden"), 20000);
+  }
+  // open citrello.bib in Overleaf's editor, where its Refresh button is (a click on it in the file list)
+  function openBib() {
+    const item = [...document.querySelectorAll('[role="treeitem"]')].find((el) => /citrello\.bib/i.test(el.textContent || ""));
+    const target = item && (item.querySelector("button, [role=button], .item-name, span") || item);
+    if (target) target.click();
+    else say("Open citrello.bib in the file list on the left, then click Refresh.", "muted");
   }
 
   function pick(i) {
@@ -204,6 +235,8 @@
         if (d.desktop) {
           $("link").innerHTML = `<p class="muted">The .bib link comes from Citrello in the browser (citrello.app) with a free account.
             With Citrello for desktop: Documents → <b>Keep a .bib up to date</b>, in a folder Overleaf syncs with (Dropbox or Git).</p>`;
+        } else if (d.error) {
+          $("link").innerHTML = `<p class="err">${esc(d.error)}</p>`;
         } else if (!d.signed_in) {
           $("link").innerHTML = `<p class="muted">Sign in to Citrello first (Settings → Account, free): the link comes from your account.</p>`;
         } else {

@@ -418,7 +418,8 @@ def cite_entry(it):
     c = it["csl"]
     return {"key": it["key"], "label": " ".join(x for x in (short_authors(c), core.year_of(c)) if x),
             "title": _plain(c.get("title", "")), "container": _plain(c.get("container-title") or c.get("publisher", "")),
-            "doi": c.get("DOI", ""), "reliability": it.get("reliability")}
+            "doi": c.get("DOI", ""), "url": c.get("URL", ""), "type": c.get("type", ""), "reliability": it.get("reliability"),
+            "added": it.get("added", ""), "fulltext": bool(it.get("fulltext"))}
 
 
 def _plain(text):
@@ -1097,8 +1098,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, dict(cite_entry(it), created=created))
             if path == "/api/clip/cited":  # the Cite panel put a citation in the text (only counted, see usage.py)
                 return self.send(200, {"ok": True})
-            if path == "/api/clip/biblink":  # the web app answers this itself (its .bib link); here: none
-                return self.send(200, {"on": False, "desktop": True})
+            if path == "/api/clip/biblink":  # the Cite panel in Overleaf: the account's .bib link (the web app answers itself)
+                return self.send(200, biblink_info(bool(self.json_body().get("make"))))
             if path == "/api/clip/preview":  # browser button: what is this page?
                 b = self.json_body()
                 rec = library.resolve_clip(str(b.get("url", ""))[:2000], str(b.get("title", ""))[:500],
@@ -1465,6 +1466,51 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
 
+# ---- the .bib link for Overleaf, kept up to date by the desktop app too (the web app does it in web.js) ----
+BIBLINK = {"on": None, "checked": 0, "timer": None}
+
+
+def biblink_info(make=False):
+    """The account's .bib link: {on, url, entries, signed_in}; make=True switches it on and sends the .bib at once."""
+    a = bridge_client.load_account()
+    if not a:
+        return {"on": False, "signed_in": False}
+    try:
+        info = bridge_client.api("GET", "/api/biblink", token=a["token"])
+        if not info.get("on") and make:
+            bridge_client.api("POST", "/api/biblink", {}, token=a["token"])
+            info = biblink_push(force=True) or bridge_client.api("GET", "/api/biblink", token=a["token"])
+        BIBLINK.update(on=bool(info.get("on")), checked=time.time())
+        return {"on": bool(info.get("on")), "url": info.get("url", ""), "entries": info.get("entries", 0),
+                "saved_at": info.get("saved_at", 0), "signed_in": True}
+    except bridge_client.BridgeError as e:
+        return {"on": False, "signed_in": True, "error": str(e)}
+
+
+def biblink_push(force=False):
+    """Send the whole library's .bib to the account's link (when it's on). Returns the link's info, or None."""
+    a = bridge_client.load_account()
+    if not a:
+        return None
+    try:
+        if not force and (BIBLINK["on"] is None or time.time() - BIBLINK["checked"] > 600):
+            BIBLINK.update(on=bool(bridge_client.api("GET", "/api/biblink", token=a["token"]).get("on")), checked=time.time())
+        if not force and not BIBLINK["on"]:
+            return None
+        return bridge_client.put_text("/api/biblink/bib", latex.bibtex(library.load()["items"]), a["token"])
+    except Exception:
+        return None
+
+
+def _biblink_soon(_data=None):
+    """After a change to the library: send the .bib a few seconds later (several changes, one upload)."""
+    if BIBLINK["timer"]:
+        BIBLINK["timer"].cancel()
+    BIBLINK["timer"] = threading.Timer(5, biblink_push)
+    BIBLINK["timer"].daemon = True
+    BIBLINK["timer"].start()
+
+
 def usage_enabled():
     return load_config().get("usage_stats") != "off" and not os.environ.get("CITRELLO_NO_USAGE")
 
@@ -1533,6 +1579,8 @@ def main():
     print(f"Citrello is running at {url}  (close it with the Quit button on the page)")
     if bridge_client.load_account():
         bridge_client.CONNECTION.start()  # link to ChatGPT / Claude on the web
+    library.ON_SAVE.append(_biblink_soon)  # the .bib link for Overleaf follows the library
+    threading.Thread(target=biblink_push, daemon=True).start()  # and catches up with changes made while closed
     # anonymous daily count (version and system only); off in Settings
     usage.start(bridge_client.BRIDGE, usage_enabled, lambda: bool(bridge_client.load_account()), store_package)
     if not args.no_browser:

@@ -93,6 +93,21 @@ def api(method, path, body=None, token=None, timeout=25):
         raise BridgeError("Can't reach the Citrello server. Check your internet connection.") from e
 
 
+def put_text(path, text, token, timeout=60):
+    """PUT a text body (the .bib link's file) with this computer's sign-in."""
+    req = urllib.request.Request(BRIDGE + path, data=text.encode("utf-8"), method="PUT")
+    req.add_header("User-Agent", "Citrello/" + core.VERSION)
+    req.add_header("Content-Type", "text/plain; charset=utf-8")
+    req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        raise BridgeError(f"Citrello server error ({e.code})", e.code) from e
+    except (urllib.error.URLError, OSError) as e:
+        raise BridgeError("Can't reach the Citrello server. Check your internet connection.") from e
+
+
 def start_sign_in(email):
     """Emails a 6-digit code."""
     return api("POST", "/api/auth/start", {"email": email})
