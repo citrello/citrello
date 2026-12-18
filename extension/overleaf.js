@@ -9,6 +9,16 @@
   if (!/\/project\/[0-9a-f]{6,}/i.test(location.pathname)) return;
 
   const COMMANDS = ["\\cite", "\\citep", "\\citet", "\\parencite", "\\textcite", "\\autocite"];
+  // reference-list styles that come with Overleaf (TeX Live): BibTeX .bst files, and biblatex styles
+  const STYLES = [
+    ["bibtex", "unsrt", "Numbers, in citing order"], ["bibtex", "plain", "Numbers, sorted by author"],
+    ["bibtex", "abbrv", "Numbers, short first names"], ["bibtex", "IEEEtran", "IEEE"], ["bibtex", "acm", "ACM"],
+    ["bibtex", "elsarticle-num", "Elsevier, numbers"], ["bibtex", "apalike", "Author and year"],
+    ["bibtex", "plainnat", "Author and year, with natbib"], ["bibtex", "unsrtnat", "Numbers, with natbib"],
+    ["biblatex", "numeric-comp", "biblatex: numbers"], ["biblatex", "authoryear", "biblatex: author and year"],
+    ["biblatex", "apa", "biblatex: APA"], ["biblatex", "nature", "biblatex: Nature"], ["biblatex", "ieee", "biblatex: IEEE"],
+  ];
+  const styleName = (id) => { const s = STYLES.find((x) => x[1] === id); return s ? `${s[2]} (${id})` : id; };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const looksAddable = (q) => /10\.\d{4,9}\/\S+/.test(q) || /^https?:\/\//.test(q) || (q.length > 60 && /\d{4}/.test(q));
 
@@ -67,6 +77,7 @@
     button.ln{font:inherit;font-size:13px;border:0;background:none;color:#1d3f8f;text-decoration:underline;cursor:pointer;padding:0}
     code{font:12px ui-monospace,Menlo,monospace;background:#f3f5fa;padding:1px 4px;border-radius:4px;word-break:break-all}
     .bib{font-size:13px;border-top:1px solid #e3e8f3;margin-top:10px;padding-top:8px}
+    #ref select{max-width:250px}
     .bib ol{margin:6px 0 0;padding-left:18px} .bib li{padding:2px 0;cursor:default} .bib li:hover{background:none}
   </style>
   <div class="panel hidden" id="panel" role="dialog" aria-label="Cite with Citrello">
@@ -76,6 +87,7 @@
     <input id="q" placeholder="Search your library, or paste a DOI or reference" autocomplete="off" spellcheck="false">
     <ul id="list"></ul>
     <div class="msg hidden" id="msg"></div>
+    <div class="bib" id="ref"></div>
     <div class="bib" id="bib"></div>
   </div>
   <div style="display:flex;justify-content:flex-end"><button class="fab" id="fab" title="Cite from your Citrello library (Ctrl+Shift+L)">🍋 Cite</button></div>`;
@@ -137,6 +149,44 @@
   }
 
   // the footer: how the references get into Overleaf (citrello.bib), and a reminder to refresh it after adding
+  // "Reference list": add \bibliographystyle + \bibliography{citrello} (or biblatex's lines) to the open file, or change
+  // its style. Only the open file, only on a click.
+  const bibCall = (op, style, kind) => chrome.runtime.sendMessage({ action: "overleaf-bib", op, style, kind }).catch(() => null);
+  async function showRef() {
+    const box = $("ref"), d = await bibCall("info");
+    if (!d || !d.ok) { box.innerHTML = ""; return; }
+    if (!d.hasDoc) {
+      box.innerHTML = `<span class="muted">Reference list: open your main .tex file (the one with <code>\\begin{document}</code>) to add it.</span>`;
+      return;
+    }
+    const kinds = d.biblatex ? ["biblatex"] : d.list || d.style ? ["bibtex"] : ["bibtex", "biblatex"];
+    const opts = STYLES.filter((x) => kinds.includes(x[0]))
+      .map(([k, id, name]) => `<option value="${k}:${id}"${id === d.style ? " selected" : ""}>${esc(name)}</option>`).join("") +
+      (d.style && !STYLES.some((x) => x[1] === d.style) ? `<option value="${d.biblatex ? "biblatex" : "bibtex"}:${esc(d.style)}" selected>${esc(d.style)}</option>` : "") +
+      `<option value="other">Other…</option>`;
+    const has = d.list && d.citrello;
+    box.innerHTML = (has ? `<b>Reference list:</b> ${esc(styleName(d.style || "?"))}`
+        : d.list ? `<b>Reference list:</b> this file has one, but it doesn't read <code>citrello.bib</code> yet.`
+        : `<b>Reference list:</b> not in this file yet, so citations show as [?].`) +
+      `<div class="row"><select id="style">${opts}</select><button class="go" id="refGo">${has ? "Change style" : d.list ? "Add citrello.bib to it" : "Add the reference list"}</button></div>` +
+      (d.style && has ? `<p class="muted" style="margin:6px 0 0">Journal templates often set the style: change it only if your journal allows.</p>` : "") +
+      `<div id="refMsg"></div>`;
+    $("refGo").onclick = async () => {
+      let v = $("style").value;
+      if (v === "other") {
+        const name = (prompt("The style's name (a .bst file, e.g. ieeetr, or a biblatex style with \"biblatex:\" before it):") || "").trim();
+        if (!name) return;
+        v = /^biblatex:/i.test(name) ? `biblatex:${name.replace(/^biblatex:\s*/i, "")}` : `bibtex:${name}`;
+      }
+      const [kind, style] = v.split(":");
+      if (has && style === d.style) return;
+      const r = await bibCall("apply", style, kind);
+      if (r && r.ok) { showRef(); say(has ? `Style changed to ${esc(styleName(style))}. Recompile to see it.` : "Reference list added. Recompile to see it.", "ok"); }
+      else if (r && r.error === "mixed") $("refMsg").innerHTML = `<p class="err">This file uses ${d.biblatex ? "biblatex" : "BibTeX"}: choose one of its styles.</p>`;
+      else $("refMsg").innerHTML = `<p class="err">Couldn't change the file. Click in the editor and try again.</p>`;
+    };
+  }
+
   async function showBib() {
     const box = $("bib"), has = hasCitrelloBib();
     if (has) {
@@ -173,7 +223,7 @@
 
   function open() {
     $("panel").classList.remove("hidden");
-    say(""); showBib();
+    say(""); showBib(); showRef();
     $("q").focus(); $("q").select();
     search();
   }

@@ -215,6 +215,68 @@ async function overleafSync() {  // the script registered exactly when it's turn
 chrome.runtime.onStartup && chrome.runtime.onStartup.addListener(() => { overleafSync().catch(() => {}); });
 chrome.runtime.onInstalled && chrome.runtime.onInstalled.addListener(() => { overleafSync().catch(() => {}); });
 
+// In the page's own world: the open .tex file's reference list. op "info": what it has (BibTeX or biblatex, its
+// style, whether it reads citrello.bib). op "apply": add what's missing and set the style, only in the open file:
+//   BibTeX:   \bibliographystyle{<style>} and \bibliography{citrello} above \end{document} (citrello added to an
+//             existing \bibliography{...}; \usepackage{natbib} for the natbib styles)
+//   biblatex: style=<style> in \usepackage[...]{biblatex}, \addbibresource{citrello.bib}, \printbibliography
+// Commented-out lines don't count. A file mixing the two is left alone.
+function overleafBib(op, style, kind) {
+  const el = document.querySelector(".cm-content");
+  const t = el && (el.cmTile || el.cmView);
+  const view = t && ((t.root && t.root.view) || (t.rootView && t.rootView.view) || t.view);
+  if (!view || !view.dispatch || !view.state) return { ok: false, error: "editor" };
+  const doc = view.state.doc.toString();
+  const live = (re) => {  // matches outside comments
+    const g = new RegExp(re.source, "g"), out = [];
+    let m;
+    while ((m = g.exec(doc))) {
+      const ls = doc.lastIndexOf("\n", m.index) + 1;
+      if (!/(^|[^\\])%/.test(doc.slice(ls, m.index))) out.push(m);
+    }
+    return out;
+  };
+  const one = (re) => live(re)[0] || null;
+  const begin = one(/\\begin\{document\}/), end = one(/\\end\{document\}/);
+  const bst = one(/\\bibliographystyle\{([^}]*)\}/), bib = one(/\\bibliography\{([^}]*)\}/);
+  const blx = one(/\\usepackage(\[[^\]]*\])?\{biblatex\}/), print = one(/\\printbibliography/);
+  const res = live(/\\addbibresource(?:\[[^\]]*\])?\{([^}]*)\}/), natbib = one(/\\usepackage(\[[^\]]*\])?\{natbib\}/);
+  const blxStyle = blx && blx[1] ? ((/(?:^|[,[\s])style\s*=\s*([\w-]+)/.exec(blx[1]) || [])[1] || "") : "";
+  const info = {
+    hasDoc: !!(begin && end), biblatex: !!blx, style: blx ? (blxStyle || "numeric") : (bst ? bst[1].trim() : ""),
+    citrello: blx ? res.some((m) => /^\s*citrello(\.bib)?\s*$/.test(m[1]))
+      : !!(bib && bib[1].split(",").map((s) => s.trim()).includes("citrello")),
+    list: blx ? !!print : !!bib,
+  };
+  if (op !== "apply") return Object.assign({ ok: true }, info);
+  if (!info.hasDoc) return { ok: false, error: "nodoc" };
+  if ((kind === "biblatex") !== !!blx && (blx || bst || bib)) return { ok: false, error: "mixed", info };
+  const changes = [], at = (pos, insert) => changes.push({ from: pos, to: pos, insert });
+  const lineStart = (i) => doc.lastIndexOf("\n", i - 1) + 1;
+  const pre = lineStart(begin.index), fin = lineStart(end.index);
+  if (kind === "biblatex") {
+    if (blx) {
+      const opts = blx[1] ? blx[1].slice(1, -1) : "";
+      const next = /(^|,)\s*style\s*=/.test(opts) ? opts.replace(/(^|,)(\s*)style\s*=\s*[\w-]+/, `$1$2style=${style}`)
+        : (opts.trim() ? `style=${style},${opts}` : `style=${style}`);
+      changes.push({ from: blx.index, to: blx.index + blx[0].length, insert: `\\usepackage[${next}]{biblatex}` });
+    } else {
+      at(pre, `\\usepackage[style=${style}]{biblatex}\n`);
+    }
+    if (!info.citrello) at(pre, "\\addbibresource{citrello.bib}\n");
+    if (!print) at(fin, "\\printbibliography\n");
+  } else {
+    if (/nat$/.test(style) && !natbib) at(pre, "\\usepackage{natbib}\n");
+    if (bst) changes.push({ from: bst.index, to: bst.index + bst[0].length, insert: `\\bibliographystyle{${style}}` });
+    else at(bib ? lineStart(bib.index) : fin, `\\bibliographystyle{${style}}\n`);
+    if (!bib) at(fin, "\\bibliography{citrello}\n");
+    else if (!info.citrello) { const p = bib.index + bib[0].length - 1; at(p, bib[1].trim() ? ",citrello" : "citrello"); }
+  }
+  changes.sort((a, b) => a.from - b.from);
+  view.dispatch({ changes, userEvent: "input" });
+  return Object.assign({ ok: true, changed: changes.length }, overleafBib("info"));
+}
+
 // in the page's own world, where Overleaf's editor (CodeMirror 6) is: \cite{key} at the cursor, or only the key
 // when the cursor is inside a \cite{...} already
 function overleafInsert(key, cmd) {
@@ -249,6 +311,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const cmd = /^\\[A-Za-z]+$/.test(msg.cmd || "") ? msg.cmd : "\\cite";
     chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, world: "MAIN",
                                      func: overleafInsert, args: [String(msg.key), cmd] })
+      .then(([res]) => reply((res && res.result) || { ok: false }), () => reply({ ok: false }));
+    return true;
+  }
+  if (msg.action === "overleaf-bib" && sender.tab) {  // the Cite panel's "Reference list"
+    const style = /^[\w-]{1,40}$/.test(msg.style || "") ? msg.style : "plain";
+    chrome.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, world: "MAIN",
+                                     func: overleafBib, args: [msg.op === "apply" ? "apply" : "info", style, msg.kind === "biblatex" ? "biblatex" : "bibtex"] })
       .then(([res]) => reply((res && res.result) || { ok: false }), () => reply({ ok: false }));
     return true;
   }

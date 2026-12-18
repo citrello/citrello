@@ -719,7 +719,7 @@ def overleaf_site():
       <div id="editor" style="height:400px"></div>
       <script type="module">
         import {EditorView, basicSetup} from "https://esm.sh/codemirror@6.0.1";
-        window.view = new EditorView({doc: "Wind farms are hard to remove As shown in \\n\\n\\\\bibliography{citrello}\\n",
+        window.view = new EditorView({doc: "\\\\documentclass{article}\\n\\\\begin{document}\\nWind farms are hard to remove As shown in \\n\\n% \\\\bibliography{old}\\n\\\\end{document}\\n",
                                       extensions: [basicSetup], parent: document.getElementById("editor")});
       </script></body></html>"""
 
@@ -816,13 +816,30 @@ def test_cite_in_overleaf(tmp_path):
             ovl.locator("#citrello-overleaf #list li").first.click()
             ovl.wait_for_function("view.state.doc.toString().includes('\\\\cite{topham2017,lecun2015}')", timeout=10000)
             # another command, remembered
-            ovl.evaluate("() => view.dispatch({selection: {anchor: 0}})")
+            ovl.evaluate("() => view.dispatch({selection: {anchor: view.state.doc.toString().indexOf('Wind')}})")
             fab.click()
             ovl.locator("#citrello-overleaf #cmd").select_option("\\citep")
             q.fill("lecun")
             expect(ovl.locator("#citrello-overleaf #list li").first).to_contain_text("LeCun", timeout=60000)
             q.press("Enter")
-            ovl.wait_for_function("view.state.doc.toString().startsWith('\\\\citep{lecun2015}Wind farms')", timeout=10000)
+            ovl.wait_for_function("view.state.doc.toString().includes('\\\\citep{lecun2015}Wind farms')", timeout=10000)
+            # the reference list: none yet (the commented-out one doesn't count), added with one click above \end{document}
+            fab.click()
+            ref = ovl.locator("#citrello-overleaf #ref")
+            expect(ref).to_contain_text("not in this file yet")
+            ovl.locator("#citrello-overleaf #style").select_option("bibtex:unsrt")
+            ovl.locator("#citrello-overleaf #refGo").click()
+            ovl.wait_for_function("view.state.doc.toString().endsWith('\\\\bibliographystyle{unsrt}\\n\\\\bibliography{citrello}\\n\\\\end{document}\\n')", timeout=10000)
+            expect(ref).to_contain_text("Numbers, in citing order (unsrt)")
+            ovl.screenshot(path=os.path.join(shots, "overleaf-reflist.png"))
+            # another style: that one line changes, and natbib comes with a natbib style
+            ovl.locator("#citrello-overleaf #style").select_option("bibtex:plainnat")
+            ovl.locator("#citrello-overleaf #refGo").click()
+            ovl.wait_for_function("(() => { const d = view.state.doc.toString(); return d.includes('\\\\bibliographystyle{plainnat}') && "
+                                  "!d.includes('{unsrt}') && d.indexOf('\\\\usepackage{natbib}') < d.indexOf('\\\\begin{document}') && "
+                                  "d.split('\\\\bibliography{citrello}').length === 2 && d.includes('% \\\\bibliography{old}'); })()", timeout=10000)
+            expect(ref).to_contain_text("plainnat")
+            ovl.locator("#citrello-overleaf #close").click()
             # the .bib link: comes from a Citrello account
             fab.click()
             ovl.locator("#citrello-overleaf #getLink").click()
