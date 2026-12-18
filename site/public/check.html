@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Check the references in your paper · Citrello</title>
-<meta name="description" content="Free reference checker: find retracted papers, wrong DOIs, duplicates and citation mistakes in your Word document or PDF. Runs in your browser; your paper never leaves your computer.">
-<meta property="og:title" content="Check the references in your paper, free">
-<meta property="og:description" content="Retracted papers, wrong DOIs, duplicates and citation mistakes, found in a minute. Your paper never leaves your computer.">
+<title>Free Reference Checker: Find Fake and Retracted References · Citrello</title>
+<meta name="description" content="Free reference checker for Word and PDF. Finds references that don't exist, retracted papers, wrong DOIs and duplicates. Your paper never leaves your computer.">
+<meta property="og:title" content="Free reference checker: find fake and retracted references">
+<meta property="og:description" content="References that don't exist, retracted papers, wrong DOIs and duplicates, found in a minute. Your paper never leaves your computer.">
+<meta property="og:url" content="https://citrello.app/check">
+<link rel="canonical" href="https://citrello.app/check">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,7 +44,79 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
 .cta{background:var(--sky);border-radius:22px;padding:26px 28px;margin:0 0 72px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
 .cta h2{font-size:28px;margin:0 0 4px}.cta p{margin:0}
 .cta .grow{flex:1;min-width:260px}
+.info{padding:56px 0 8px;max-width:46em}
+.info h2{font-size:clamp(28px,3.4vw,38px);margin:0 0 14px}
+.info p,.info li{font-size:17px}
+.finds{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.finds li{background:var(--sky);border-radius:16px;padding:14px 18px}
+.finds b{color:var(--cobalt)}
+.info ol{padding-left:22px}.info ol li{margin:6px 0}
+.check-faq{padding-bottom:56px}
 </style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "Is the reference checker free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes, and you don't need an account. Citrello is a free, open-source reference manager."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can ChatGPT check references?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "ChatGPT can help, but it can also make up references itself, and it may tell you a reference is real when it isn't. A reference checker looks each reference up in scholarly databases instead of guessing."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How can I check if ChatGPT made up my references?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Check three things for every reference: does the paper exist, does the DOI open that exact paper, and does the paper say what you cite it for. The reference checker does the first two for a whole paper at once. Citrello's claim check does the third."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How can I verify my references online?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Drop your Word file or PDF in the checker above. You get a list of references that can't be found, wrong DOIs, retracted papers and duplicates."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How do I check if a DOI is valid?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Open it at doi.org and check that it opens the paper in your reference, not just any paper. To check every DOI in a paper at once, use the checker above."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does a reference that can't be found mean it's fake?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Not always. Books, book chapters, reports and very new papers are sometimes missing from scholarly databases. Check those by hand before you change anything."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does my paper get uploaded?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. The checker runs in your browser, so your paper never leaves your computer."
+   }
+  }
+ ]
+}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -61,7 +135,7 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
 
 <main id="main" class="wrap">
   <section class="ck-hero">
-    <h1>Check your paper's references</h1>
+    <h1>Free reference checker</h1>
     <p>References that don't exist, retracted papers, wrong DOIs, duplicates and citations with no reference. Free, for any Word document or PDF.</p>
     <span class="private">Your paper never leaves your computer.</span>
   </section>
@@ -74,10 +148,56 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
     <div id="result"></div>
   </section>
 
+
+  <section class="info" aria-labelledby="finds">
+    <h2 id="finds">What the reference checker finds</h2>
+    <ul class="finds">
+      <li><b>References that don't exist.</b> Real-sounding authors and a title that can't be found anywhere: the most common kind of reference an AI makes up.</li>
+      <li><b>Wrong DOIs.</b> A DOI that opens nothing, or opens a different paper. A DOI can work and still point to the wrong paper, so Citrello compares the paper it opens with your reference's title and authors.</li>
+      <li><b>Retracted papers.</b> Papers retracted since they were published, and DOIs that point to a retraction notice instead of the paper.</li>
+      <li><b>Duplicates.</b> The same paper listed twice, often in two slightly different forms.</li>
+      <li><b>Citations with no reference.</b> In-text citations with no entry in your reference list.</li>
+    </ul>
+  </section>
+
+  <section class="info" aria-labelledby="how">
+    <h2 id="how">How to check your references</h2>
+    <ol>
+      <li>Drop your Word file or PDF in the box above.</li>
+      <li>Citrello reads your citations and reference list, then looks up every reference on Crossref and doi.org. A reference that can't be found there gets a second look on OpenAlex, which also lists books and reports.</li>
+      <li>You see every reference that needs a look, and why. Open the results in Citrello to fix your paper in one click.</li>
+    </ol>
+    <p>It works with citations from Zotero, Mendeley, EndNote or Word, and with references typed by hand. The checker runs in your browser: your paper is never uploaded, and you don't need an account.</p>
+  </section>
+
+  <section class="info" aria-labelledby="why">
+    <h2 id="why">Why references go wrong</h2>
+    <p><b>AI makes references up.</b> ChatGPT, Claude and other AI tools can write a reference that looks perfect: real authors who work in the field, a likely journal, a DOI. But the paper doesn't exist.</p>
+    <p><b>It happens in published papers too.</b> In December 2026 we ran Citrello on about 1,500 papers published that year. 7 peer-reviewed papers in Q1–Q3 journals had references that can't be found anywhere, up to 10 of 62 in one paper. In one, a reference on a school sun-safety programme has a DOI that opens a study on online cannabis consultations. All were reported on PubPeer.</p>
+    <p><b>Copying and pasting adds errors.</b> Wrong years, wrong DOIs and the same paper listed twice are easy to miss in a long list. Your supervisor, examiner or reviewer may click your DOIs. Check them first.</p>
+  </section>
+
+  <section class="info" aria-labelledby="ai">
+    <h2 id="ai">Write with AI, without fake references</h2>
+    <p>Checking finds the problem. Citrello can also stop it at the source: connect Claude or ChatGPT to your Citrello library, and they cite only papers in your library, each checked on Crossref.</p>
+    <p>Then check the claim: does the cited paper actually say what your sentence says? Citrello shows you the passage and whether it supports your sentence. <a href="/connect">Connect Claude or ChatGPT</a>.</p>
+  </section>
+
+  <section class="faq check-faq" aria-labelledby="faq">
+    <h2 id="faq">Questions</h2>
+    <details><summary>Is the reference checker free?</summary><p>Yes, and you don't need an account. Citrello is a free, open-source reference manager.</p></details>
+    <details><summary>Can ChatGPT check references?</summary><p>ChatGPT can help, but it can also make up references itself, and it may tell you a reference is real when it isn't. A reference checker looks each reference up in scholarly databases instead of guessing.</p></details>
+    <details><summary>How can I check if ChatGPT made up my references?</summary><p>Check three things for every reference: does the paper exist, does the DOI open that exact paper, and does the paper say what you cite it for. The reference checker does the first two for a whole paper at once. Citrello's claim check does the third.</p></details>
+    <details><summary>How can I verify my references online?</summary><p>Drop your Word file or PDF in the checker above. You get a list of references that can't be found, wrong DOIs, retracted papers and duplicates.</p></details>
+    <details><summary>How do I check if a DOI is valid?</summary><p>Open it at doi.org and check that it opens the paper in your reference, not just any paper. To check every DOI in a paper at once, use the checker above.</p></details>
+    <details><summary>Does a reference that can't be found mean it's fake?</summary><p>Not always. Books, book chapters, reports and very new papers are sometimes missing from scholarly databases. Check those by hand before you change anything.</p></details>
+    <details><summary>Does my paper get uploaded?</summary><p>No. The checker runs in your browser, so your paper never leaves your computer.</p></details>
+  </section>
+
   <section class="cta">
     <div class="grow"><h2>Want this inside Word and your AI?</h2>
-      <p>Citrello keeps your library, puts live citations in Word, and lets Claude and ChatGPT cite only real, checked papers.</p></div>
-    <a class="btn" href="/app/">Open app</a>
+      <p>Citrello is a free reference manager built for writing with AI. It keeps your library, puts live citations in Word and Overleaf, switches between 10,000+ citation styles in one click, and imports from Zotero, Mendeley or EndNote. See <a href="/pricing">pricing</a>.</p></div>
+    <a class="btn" href="/app/">Open Citrello free</a>
   </section>
 </main>
 
@@ -93,6 +213,7 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
       <a href="/connect">ChatGPT and Claude</a>
       <a href="/extension">Extension</a>
       <a href="/download">Desktop app</a>
+      <a href="/pricing">Pricing</a>
       <a href="https://github.com/citrello/citrello">GitHub</a>
       <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
       <a href="https://github.com/citrello/citrello/blob/main/LICENSE">Licence (AGPL)</a>

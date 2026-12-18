@@ -3,16 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Citrello: your AI-friendly reference manager</title>
-<meta name="description" content="Your AI-friendly reference manager: check that every citation says what you wrote, in Citrello or in Claude or ChatGPT. Check any paper free, cite in Word and Overleaf.">
+<title>Citrello: Free AI Reference Manager and Reference Checker</title>
+<meta name="description" content="Free, open-source reference manager for writing with AI. Find references that don't exist, wrong DOIs and retracted papers. Works with Word, Overleaf, Claude and ChatGPT.">
 <meta property="og:title" content="Citrello: references used to be the bitter end. Now they're dessert.">
-<meta property="og:description" content="Free, open-source reference manager for Claude, ChatGPT, Word and Overleaf.">
+<meta property="og:description" content="Free, open-source reference manager for writing with AI. Check any paper's references free.">
 <meta property="og:url" content="https://citrello.app/">
+<link rel="canonical" href="https://citrello.app/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "Citrello",
+ "url": "https://citrello.app/",
+ "applicationCategory": "EducationalApplication",
+ "operatingSystem": "Web, Windows, macOS",
+ "description": "Free, open-source reference manager built for writing with AI. Checks papers for references that don't exist, retracted papers, wrong DOIs and duplicates.",
+ "offers": [
+  {
+   "@type": "Offer",
+   "name": "Free",
+   "price": "0",
+   "priceCurrency": "GBP"
+  },
+  {
+   "@type": "Offer",
+   "name": "Student",
+   "price": "6",
+   "priceCurrency": "GBP"
+  },
+  {
+   "@type": "Offer",
+   "name": "Researcher",
+   "price": "18",
+   "priceCurrency": "GBP"
+  }
+ ],
+ "license": "https://www.gnu.org/licenses/agpl-3.0.html"
+}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -77,13 +110,14 @@
 
 <!-- 2. Check a paper -->
 <section class="wrap home-check" id="check">
-  <h2>Check your paper's references.</h2>
+  <h2>Check your paper's references, free.</h2>
   <p class="lead">References that don't exist, retracted papers, wrong DOIs and duplicates. <span class="private">Free. Your paper never leaves your computer.</span></p>
   <div class="tool">
     <label class="drop" id="homeDrop"><input type="file" id="homeFile" accept=".docx,.pdf" hidden>
       <strong>Choose your paper or drag it here</strong>
       <div class="hint">Word (.docx) or PDF</div></label>
   </div>
+  <p class="note"><a href="/check">What the reference checker finds, and how it works</a></p>
 </section>
 
 <!-- 3. Your AI can't make up references -->
@@ -150,7 +184,7 @@
 <!-- 7. Free, open, private -->
 <section class="privacy">
   <div class="wrap narrow">
-    <h2>Free, open source, and yours.</h2>
+    <h2>A free reference manager: open source, and yours.</h2>
     <p>Your library stays in your browser or on your computer. No ads, no tracking of you: only anonymous feature counts, which you can turn off. <a href="/privacy">Privacy</a> · <a href="https://github.com/citrello/citrello">Source code</a></p>
   </div>
 </section>
@@ -187,6 +221,7 @@
       <a href="/connect">ChatGPT and Claude</a>
       <a href="/extension">Extension</a>
       <a href="/download">Desktop app</a>
+      <a href="/pricing">Pricing</a>
       <a href="https://github.com/citrello/citrello">GitHub</a>
       <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
       <a href="https://github.com/citrello/citrello/blob/main/LICENSE">Licence (AGPL)</a>
