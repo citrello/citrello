@@ -417,8 +417,13 @@ def cite_entry(it):
     """One reference as the Cite panel shows it: "Wang et al. 2020", its title and where it appeared."""
     c = it["csl"]
     return {"key": it["key"], "label": " ".join(x for x in (short_authors(c), core.year_of(c)) if x),
-            "title": c.get("title", ""), "container": c.get("container-title") or c.get("publisher", ""),
+            "title": _plain(c.get("title", "")), "container": _plain(c.get("container-title") or c.get("publisher", "")),
             "doi": c.get("DOI", ""), "reliability": it.get("reliability")}
+
+
+def _plain(text):
+    """Text without the HTML some records carry (Crossref titles: CsPbI<sub>3</sub>)."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(text or ""))).strip()
 
 
 def item_public(it):

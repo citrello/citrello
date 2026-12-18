@@ -99,3 +99,12 @@ def test_overleaf_script_is_packaged_and_off_by_default():
     assert not any("overleaf" in h for h in man["host_permissions"])
     bg = open(os.path.join(ROOT, "extension", "background.js"), encoding="utf-8").read()
     assert 'world: "MAIN"' in bg and "registerContentScripts" in bg
+
+
+def test_titles_without_html(lib):
+    """Crossref titles carry HTML (CsPbI<sub>3</sub>): the Cite panel shows plain text."""
+    with lib.editing() as data:
+        lib.add_csl(data, {"type": "article-journal", "title": "Sequential Ligand Exchange of All-Inorganic CsPbI<sub>3</sub> Perovskite Quantum Dots",
+                           "author": [{"family": "Cheng", "given": "X"}], "issued": {"date-parts": [[2024]]}}, None, "test")
+    st, d = post("/api/clip/search", {"q": "ligand exchange"})
+    assert d["items"][0]["title"] == "Sequential Ligand Exchange of All-Inorganic CsPbI3 Perovskite Quantum Dots"

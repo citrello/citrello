@@ -25,7 +25,8 @@
   function hasCitrelloBib() {
     const items = document.querySelectorAll('[role="treeitem"]');
     if (!items.length) return null;
-    return [...items].some((el) => /(^|\s)citrello\.bib(\s|$)/.test((el.getAttribute("aria-label") || el.textContent || "").trim()));
+    // the item's text may run into its icons' names ("linked_filecitrello.bibmore_vert"), so look for the name anywhere
+    return [...items].some((el) => /citrello\.bib/i.test(`${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`));
   }
 
   // the citation, put in by the background script in the page's own world (where the editor is); else typed in
