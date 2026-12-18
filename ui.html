@@ -2761,7 +2761,7 @@ $("tab-papers").addEventListener("dragover", (e) => { if (e.target.closest(".dro
 $("tab-papers").addEventListener("drop", (e) => { if (e.target.closest(".drop")) { e.preventDefault(); attachPdfs(e.dataTransfer.files); } });
 
 // ---------- the Citrello browser extension (it runs on this page: see extension/bridge.js) ----------
-let extVersion = null;
+let extVersion = null, extAsked = 0;
 function renderOverleafCard() {
   const box = $("ovlExt");
   if (!box) return;
@@ -2841,6 +2841,7 @@ window.addEventListener("message", async (e) => {
   if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.citrelloExt !== "string") return;
   const m = e.data;
   if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); }
+  if (m.citrelloExt === "fetch-started" || m.citrelloExt === "fetch-failed") extAsked = 0;
   if (m.citrelloExt === "fetch-started" && m.quiet) { if (extStarted) { extStarted(m); extStarted = null; } }
   else if (m.citrelloExt === "fetch-started") impNote("ok", `The extension is fetching ${m.n} paper${m.n === 1 ? "" : "s"} in its own tab. The texts appear here as they come in.`);
   if (m.citrelloExt === "fetch-done") for (const p of m.papers || []) if (!p.ok) wakeText(p.key, false);  // no access: stop waiting
@@ -2881,7 +2882,8 @@ window.postMessage({citrelloExt: "ping"}, location.origin);  // in case the exte
 // (a wrong DOI leads to the wrong page, or nowhere) and missing ones are found. Returns a sentence for the result.
 async function verifyFirst() {
   if ($("ftVerify") && !$("ftVerify").checked) return "";
-  const keys = papersLib.items.filter((i) => !i.fulltext && i.reliability !== "verified").map((i) => i.key);
+  // each reference is checked once: those checked before (found or not) aren't checked again every time
+  const keys = papersLib.items.filter((i) => !i.fulltext && i.reliability !== "verified" && !i.checked_online).map((i) => i.key);
   if (!keys.length) return "";
   impNote("warn", `Step 1 of 2: checking ${keys.length} reference${keys.length === 1 ? "" : "s"} online, to correct wrong DOIs…`);
   const {id} = await post("/api/library/verify", {keys, include_verified: false});
@@ -2903,8 +2905,13 @@ async function fetchWithExtension() {
     const first = await verifyFirst();
     const papers = papersLib.items.filter((i) => !i.fulltext && (i.doi || i.url)).map((i) => ({key: i.key, doi: i.doi, url: i.url, title: i.title, type: i.type}));
     if (!papers.length) return impNote("ok", first + "Every reference with a DOI or a link already has its full text.");
-    if (first) impNote("ok", first + "Step 2 of 2: the extension is opening the papers…");
+    impNote("ok", first + (first ? "Step 2 of 2: " : "") + "the extension is opening the papers…");
+    extAsked = Date.now();
     window.postMessage({citrelloExt: "fetch", papers, fast: !!window.CITRELLO_TEST_FAST}, location.origin);
+    // the extension answers at once; silence means this page still talks to an old copy (installed or updated after
+    // the page opened)
+    setTimeout(() => { if (extAsked && Date.now() - extAsked >= 9000) { extAsked = 0;
+      impNote("err", `The extension didn't answer. It was probably installed or updated after this page opened: <button class="link" onclick="location.reload()">reload this page</button> and click Get the full texts again.`); } }, 10000);
   } catch (e) { impNote("err", esc(e.message)); }
   finally { if ($("ftGet")) $("ftGet").disabled = false; }
 }

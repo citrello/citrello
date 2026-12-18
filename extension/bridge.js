@@ -3,7 +3,11 @@
 // the toolbar panel's requests (look up, add, keep the text).
 (function () {
   // the extension may add this again to a tab (one open before it, or one it lost track of): just say hello again
-  if (window.__citrelloAnnounce) { window.__citrelloAnnounce(); return; }
+  // A copy left from before the extension was reinstalled or updated can't reach the extension any more ("orphaned"):
+  // it stays silent, and the new copy takes over.
+  const alive = () => { try { return !!(chrome.runtime && chrome.runtime.id); } catch (e) { return false; } };
+  if (window.__citrelloAnnounce && window.__citrelloAlive && window.__citrelloAlive()) { window.__citrelloAnnounce(); return; }
+  window.__citrelloAlive = alive;
   const VERSION = chrome.runtime.getManifest().version;
   const toPage = (m) => window.postMessage(Object.assign({ citrelloExt: "" }, m), location.origin);
   const hello = () => toPage({ citrelloExt: "hello", version: VERSION });
@@ -11,11 +15,16 @@
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.citrelloExt !== "string") return;
     const m = e.data;
+    if (!alive()) return;  // an old copy: the new one answers
     if (m.citrelloExt === "ping") hello();
     if (m.citrelloExt === "fetch") {
-      chrome.runtime.sendMessage({ action: "fetch", papers: m.papers, origin: location.origin, fast: !!m.fast, quiet: !!m.quiet })
-        .then((r) => toPage({ citrelloExt: "fetch-started", n: r && r.n, auto: !!(r && r.auto), quiet: !!m.quiet }))
-        .catch((err) => toPage({ citrelloExt: "fetch-failed", error: String(err && err.message || err) }));
+      try {
+        chrome.runtime.sendMessage({ action: "fetch", papers: m.papers, origin: location.origin, fast: !!m.fast, quiet: !!m.quiet })
+          .then((r) => toPage({ citrelloExt: "fetch-started", n: r && r.n, auto: !!(r && r.auto), quiet: !!m.quiet }))
+          .catch((err) => toPage({ citrelloExt: "fetch-failed", error: String(err && err.message || err) }));
+      } catch (err) {
+        toPage({ citrelloExt: "fetch-failed", error: "The extension was updated after this page opened: reload this page and try again." });
+      }
     }
   });
 
@@ -53,7 +62,7 @@
   });
   // Tell the extension "this is the Citrello tab", so it uses this one instead of opening another. In the web app only
   // the tab that holds the library says so (a second tab shows "already open in another tab" and stays quiet).
-  const announce = () => chrome.runtime.sendMessage({ action: "bridge-here" }).catch(() => {});
+  const announce = () => { try { chrome.runtime.sendMessage({ action: "bridge-here" }).catch(() => {}); } catch (e) { /* an old copy */ } };
   const root = document.documentElement;
   window.__citrelloAnnounce = () => { if (!root.classList.contains("web") || root.dataset.citrelloMain) announce(); };
   if (!/\/(clip|mendeley)(\.html)?$/.test(location.pathname)) {

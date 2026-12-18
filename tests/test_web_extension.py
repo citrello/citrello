@@ -160,9 +160,12 @@ def test_extension_fetches_full_texts_and_adds_from_the_toolbar(tmp_path):
             # a page without the text: Add, and the extension goes for the text by itself in the background
             paper, pop = panel_for("/nothing.html")
             expect(pop.locator("#existing")).to_contain_text("[@lecun2015]", timeout=LOAD)
+            opened = []
+            ctx.on("page", lambda p: opened.append(p))
             pop.click("#add")
             expect(pop.locator("#doneMsg")).to_contain_text("Getting its full text in the background", timeout=60000)
-            assert any(p.url.endswith("/fetch.html") for p in ctx.pages)
+            # (the quiet fetch page closes by itself once done: seen opening is enough)
+            assert any(p.url.endswith("/fetch.html") for p in ctx.pages + opened)
             app_tabs = sw.evaluate("async (base) => (await chrome.tabs.query({})).filter((t) => (t.url || '').startsWith(base + '/app/') && !t.url.includes('clip')).length", BASE)
             assert app_tabs == 1  # opened once, and left open for next time
             assert not errors, errors
@@ -907,3 +910,92 @@ def test_cite_in_overleaf(tmp_path):
             ctx.close()
     finally:
         srv.shutdown()
+
+
+def test_first_click_after_installing_and_no_second_scan(tmp_path):
+    """The extension installed (or reinstalled) while Citrello is already open: the first "Get the full texts" opens
+    the fetch page (the extension takes over the open tab). And references checked online once (at import) aren't
+    checked again each time, even those that couldn't be confirmed."""
+    import json
+    import socket
+    import tempfile
+    import time
+    from playwright.sync_api import expect, sync_playwright
+    sys.path.insert(0, os.path.dirname(__file__))
+    import test_doccheck as T
+    from test_web_app import publisher_site
+    pdf = str(tmp_path / "p.pdf")
+    T.make_pdf(pdf, [["A paper"] + [f"Section {i}." for i in range(40)]])
+    site, srv = publisher_site(pdf)
+    ext = str(tmp_path / "ext")
+    subprocess.run([sys.executable, os.path.join(ROOT, "packaging", "build_extension.py"), "--test", ext], check=True)
+    bib = tmp_path / "refs.bib"
+    bib.write_text(f"@article{{lecun2015, title={{Deep learning}}, year={{2015}}, url={{{site}/nothing.html}}}}\n"
+                   f"@article{{other2016, title={{Another paper nobody has}}, year={{2016}}, url={{{site}/nothing.html?2}}}}\n",
+                   encoding="utf-8")
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0)); port = so.getsockname()[1]
+    proc = None
+    try:
+        with sync_playwright() as pw:
+            # a browser with a normal profile, where an extension can be installed while it runs (as people do)
+            proc = subprocess.Popen([pw.chromium.executable_path, f"--remote-debugging-port={port}",
+                                     f"--user-data-dir={tempfile.mkdtemp(dir=tmp_path)}", "--enable-unsafe-extension-debugging",
+                                     "--no-first-run", "--no-sandbox", "--window-size=1280,800"]
+                                    + (["--headless=new"] if HEADLESS else []) + ["about:blank"],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for _ in range(50):
+                try:
+                    b = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
+                    break
+                except Exception:  # noqa: BLE001  (not listening yet)
+                    time.sleep(0.2)
+            ctx = b.contexts[0]
+            ctx.route("https://api.crossref.org/**", lambda route: route.fulfill(  # found nowhere: "not found online"
+                status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"},
+                body=json.dumps({"status": "ok", "message": {"items": [], "total-results": 0}})))
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(BASE + "/app/")
+            page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+            page.click("#wWebStart")
+            page.click('.side button.navb[data-tab="library"]')
+            page.click("#openImport")
+            page.click('[data-guide="imp-file"]')
+            page.set_input_files("#importFile", str(bib))
+            expect(page.locator("#libRows .ref")).to_have_count(2, timeout=60000)
+            page.keyboard.press("Escape")
+            assert not page.evaluate("extVersion")
+            # now the person installs the extension, with Citrello open
+            cdp = b.new_browser_cdp_session()
+            ext_id = cdp.send("Extensions.loadUnpacked", {"path": ext})["id"]
+            page.wait_for_function("extVersion", timeout=15000)  # it reached the open page by itself
+            page.click('.side button.navb[data-tab="papers"]')
+            # every note the page shows, to see whether the references were checked online ("Step 1 of 2: checking…")
+            page.evaluate("""() => { window.notes = []; new MutationObserver(() => window.notes.push($('papersMsg').textContent))
+                .observe($('papersMsg'), {childList: true, subtree: true, characterData: true}); }""")
+            scans = lambda: sum(1 for n in page.evaluate("window.notes") if "Step 1 of 2" in n)  # noqa: E731
+            with ctx.expect_page(timeout=90000) as fetch_page:  # the first click: the scan, then the fetch page opens
+                page.click("#ftGet")
+            assert fetch_page.value.url.endswith("/fetch.html")
+            # the import already checked both online (neither could be confirmed): no second scan before fetching
+            assert page.evaluate("papersLib.items.every((i) => i.checked_online && i.reliability !== 'verified')")
+            assert scans() == 0, page.evaluate("window.notes")
+            fetch_page.value.close()
+            page.evaluate("window.notes = []")
+            # reinstalled (or updated) with Citrello still open: the old copy in the page stays quiet, the new one answers;
+            # and the references checked once aren't checked again
+            cdp.send("Extensions.uninstall", {"id": ext_id})
+            cdp.send("Extensions.loadUnpacked", {"path": ext})
+            page.wait_for_timeout(3000)
+            with ctx.expect_page(timeout=30000) as fetch_page:
+                page.click("#ftGet")
+            assert fetch_page.value.url.endswith("/fetch.html")
+            assert scans() == 0, page.evaluate("window.notes")
+            assert not errors, errors
+            b.close()
+    finally:
+        srv.shutdown()
+        if proc:
+            proc.kill()

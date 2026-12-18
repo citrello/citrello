@@ -242,7 +242,15 @@ async function overleafSync() {  // the script registered exactly when it's turn
   return false;
 }
 chrome.runtime.onStartup && chrome.runtime.onStartup.addListener(() => { overleafSync().catch(() => {}); });
-chrome.runtime.onInstalled && chrome.runtime.onInstalled.addListener(() => { overleafSync().catch(() => {}); });
+chrome.runtime.onInstalled && chrome.runtime.onInstalled.addListener(() => {
+  overleafSync().catch(() => {});
+  // Citrello tabs open from before the install or update: they get the page script now, so the first click works
+  // without reloading them (a manifest's content scripts only reach pages opened afterwards)
+  const pages = [...new Set((chrome.runtime.getManifest().content_scripts || []).flatMap((c) => c.matches || []))];
+  chrome.tabs.query({ url: pages }).then((tabs) => {
+    for (const t of tabs) chrome.scripting.executeScript({ target: { tabId: t.id }, files: ["bridge.js"] }).catch(() => {});
+  }).catch(() => {});
+});
 
 // In the page's own world: the open .tex file's reference list. op "info": what it has (BibTeX or biblatex, its
 // style, whether it reads citrello.bib). op "apply": add what's missing and set the style, only in the open file:
