@@ -321,6 +321,8 @@ def platform_site(pdf_path, other_pdf=None):
     late = ("<title>Article</title><main id='m'>Loading…</main><script>setTimeout(() => {"
             f"document.getElementById('m').innerHTML = {article!r}; }}, 2000)</script>")
     pages = {
+        # a paper whose PDF download never finishes (the server keeps the connection open): it must not stop the rest
+        "/hang.html": '<title>Hang</title><meta name="citation_pdf_url" content="/hang.pdf"><p>Abstract only. Buy this article.</p>',
         "/redirect.html": "<title>Redirecting</title><p>Redirecting…</p><script>setTimeout(() => location.replace('/late.html'), 2500)</script>",
         "/late.html": late,
         "/autocheck.html": ("<title>Just a moment...</title><p id='c'>Checking your browser before accessing the site.</p>"
@@ -340,6 +342,14 @@ def platform_site(pdf_path, other_pdf=None):
             pass
 
         def do_GET(self):
+            if self.path == "/hang.pdf":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.end_headers()
+                self.wfile.write(b"%PDF-1.4\n")
+                import time
+                time.sleep(90)
+                return
             if self.path.split("?")[0] in ("/sd/pii/S123/pdfft", "/sd/pii/S999/pdfft"):
                 # like ScienceDirect: the PDF link works only as a page visit (not for a script fetching it), and
                 # sends the visit on to a signed address that anyone holding it may fetch
@@ -405,7 +415,8 @@ def test_extension_waits_for_pages_knows_platforms_and_runs_in_parallel(tmp_path
             {"id": "tool", "type": "webpage", "title": "A web tool", "URL": f"{a}/tool.html"},
             {"id": "cfcheck", "type": "article-journal", "title": "Behind a check that reloads", "URL": f"{b}/cfcheck.html"},
             {"id": "sd", "type": "article-journal", "title": "Rotating prism array for solar tracking", "URL": f"{a}/sd/pii/S123"},
-            {"id": "book", "type": "book", "title": "Nonimaging Optics", "URL": f"{b}/book.html"}]
+            {"id": "book", "type": "book", "title": "Nonimaging Optics", "URL": f"{b}/book.html"},
+            {"id": "hang", "type": "article-journal", "title": "A PDF that never finishes", "URL": f"{b}/hang.html"}]
     lib = tmp_path / "refs.json"
     lib.write_text(json.dumps(refs), encoding="utf-8")
     ext = str(tmp_path / "ext")
@@ -432,7 +443,7 @@ def test_extension_waits_for_pages_knows_platforms_and_runs_in_parallel(tmp_path
             page.click("#openImport")
             page.click('[data-guide="imp-file"]')
             page.set_input_files("#importFile", str(lib))
-            expect(page.locator("#libRows .ref")).to_have_count(8, timeout=60000)
+            expect(page.locator("#libRows .ref")).to_have_count(9, timeout=60000)
             page.click("#gNext")
             expect(page.locator("#verifyMsg")).to_contain_text("checked:", timeout=120000)  # the import's own check
             page.click('.side button.navb[data-tab="papers"]')
@@ -442,7 +453,7 @@ def test_extension_waits_for_pages_knows_platforms_and_runs_in_parallel(tmp_path
             fp = fetch_page.value
             fp.click("#start")
             fp.wait_for_function("document.querySelectorAll('#list li.work').length >= 2", timeout=60000)  # two at once
-            expect(fp.locator("#msg")).to_contain_text("Finished: 6 of 8 full texts added", timeout=300000)
+            expect(fp.locator("#msg")).to_contain_text("Finished: 6 of 9 full texts added", timeout=300000)
             items = fp.locator("#list li")
             expect(items.nth(0)).to_contain_text("Full text ✓")              # waited for the redirect and the script
             expect(items.nth(1)).to_contain_text("Full text ✓")              # the check cleared by itself: no stop
@@ -453,6 +464,7 @@ def test_extension_waits_for_pages_knows_platforms_and_runs_in_parallel(tmp_path
             # its own PDF (opened in the tab, as the site refuses fetching it), not the "Recommended" paper's
             expect(items.nth(6)).to_contain_text("Full text ✓ (PDF)")
             expect(items.nth(7)).to_contain_text("Book: add the chapters you cite")
+            expect(items.nth(8)).to_contain_text("Didn't load")  # given up on after the time limit; the others went on
             # the report for what didn't work: how the page was built, no text
             expect(fp.locator("#report")).to_be_visible()
             ctx.grant_permissions(["clipboard-read", "clipboard-write"])
@@ -535,8 +547,8 @@ console.log(JSON.stringify([doiUrl(process.argv[2]), doiPdfUrls('10.21236/ada213
 
 
 def test_extension_notices_a_paper_in_the_library_without_its_text(tmp_path):
-    """Opening a paper's page that's in the library without its text: a badge and a box on the page say so by
-    themselves, and "Add its text" keeps the text. Pages Citrello doesn't know (or that have their text) say nothing."""
+    """Opening a paper's page that's in the library without its text: the extension saves its text by itself and a box
+    on the page says so (nothing to click). Pages Citrello doesn't know (or that have their text) say nothing."""
     from playwright.sync_api import expect, sync_playwright
     sys.path.insert(0, os.path.dirname(__file__))
     import test_doccheck as T
@@ -577,16 +589,14 @@ def test_extension_notices_a_paper_in_the_library_without_its_text(tmp_path):
             other.wait_for_timeout(2500)
             assert other.locator("#citrello-notice").count() == 0
             other.close()
-            # the paper's page: the box comes by itself, with a badge on the icon
+            # the paper's page: its text is saved by itself, and the box says so
             paper = ctx.new_page()
             paper.goto(site + "/article.html")
             box = paper.locator("#citrello-notice")
-            expect(box).to_contain_text("in your library, but Citrello doesn't have its full text", timeout=30000)
+            expect(box).to_contain_text("saving it to Citrello", timeout=30000)
             tab_id = sw.evaluate("async (url) => (await chrome.tabs.query({url}))[0].id", site + "/article.html")
-            assert sw.evaluate("async (tabId) => await chrome.action.getBadgeText({tabId})", tab_id) == "+"
+            expect(box).to_contain_text("Full text saved to Citrello", timeout=60000)
             paper.screenshot(path=os.path.join(shots, "extension-notice.png"))
-            box.locator("#add").click()
-            expect(box).to_contain_text("Full text added", timeout=60000)
             assert sw.evaluate("async (tabId) => await chrome.action.getBadgeText({tabId})", tab_id) == "✓"
             page.bring_to_front()
             expect(page.locator("#libChips")).to_contain_text("1 with full text", timeout=30000)

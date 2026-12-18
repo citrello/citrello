@@ -7,7 +7,16 @@
 /* global grabPaper, pdfFrom, clickAndFollow, isChallenge */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// waiting: through a worker, whose timers the browser doesn't slow down when this page is in the background (ticker.js)
+const ticker = (() => { try { return new Worker(chrome.runtime.getURL("ticker.js")); } catch (e) { return null; } })();
+const waiting = new Map();
+let tickN = 0;
+if (ticker) ticker.onmessage = (e) => { const r = waiting.get(e.data.id); waiting.delete(e.data.id); if (r) r(); };
+const sleep = (ms) => new Promise((r) => {
+  if (!ticker) return setTimeout(r, ms);
+  const id = ++tickN; waiting.set(id, r); ticker.postMessage({ id, ms });
+});
+const paperLimit = () => (job && job.testFast ? 50000 : 5 * 60 * 1000);  // one paper never holds its window longer
 const PARALLEL = 3;
 // The papers are read in windows of their own: one small window per paper being read at once, opened unfocused at the
 // start, each with a single tab that goes from paper to paper (holder.html between them). A tab that is the only one
@@ -40,10 +49,8 @@ function closePaperWindow() {
 }
 // run a script in a paper's tab; a tab that doesn't answer (asleep, stuck) is given up on instead of waiting forever
 async function exec(details, ms = 30000) {
-  let timer;
-  const out = Promise.race([chrome.scripting.executeScript(details),
-    new Promise((_, no) => { timer = setTimeout(() => no(new Error("The page didn't answer (it may be asleep).")), ms); })]);
-  return out.finally(() => clearTimeout(timer));
+  return Promise.race([chrome.scripting.executeScript(details),
+    sleep(ms).then(() => { throw new Error("The page didn't answer (it may be asleep)."); })]);
 }
 let job = null, state = "idle", results = [], reports = [];
 const checkTabs = {};               // paper index -> the tab showing its "are you human?" check
@@ -102,9 +109,10 @@ function render() {
 
 function waitForLoad(tabId, timeout = 45000) {
   return new Promise((resolve) => {
-    const done = (ok) => { chrome.tabs.onUpdated.removeListener(listen); clearTimeout(t); resolve(ok); };
+    let over = false;
+    const done = (ok) => { if (over) return; over = true; chrome.tabs.onUpdated.removeListener(listen); resolve(ok); };
     const listen = (id, info) => { if (id === tabId && info.status === "complete") done(true); };
-    const t = setTimeout(() => done(false), timeout);
+    sleep(timeout).then(() => done(false));
     chrome.tabs.onUpdated.addListener(listen);
     chrome.tabs.get(tabId).then((tab) => { if (tab.status === "complete" && tab.url && !tab.url.startsWith("about:")) done(true); }).catch(() => done(false));
   });
@@ -335,7 +343,17 @@ async function worker(noAccess, slot) {
     const p = job.papers[i], pub = pubOf(p);
     busy.add(pub);
     results[i] = "work"; render();
-    const g = await fetchOne(p, checkTabs[i] || null, slot);
+    // a paper that takes too long (a page or a download that never finishes) is given up on, and its window is
+    // replaced, so this worker goes on with the next papers instead of stopping
+    let over = false;
+    const g = await Promise.race([fetchOne(p, checkTabs[i] || null, slot).finally(() => { over = true; }),
+      sleep(paperLimit()).then(() => {
+        if (over) return null;  // (finished in time: this timer has nothing to do)
+        const s = slots[slot]; slots[slot] = null;
+        if (s) chrome.windows.remove(s.win).catch(() => {});
+        return { status: "error", error: "The page took too long." };
+      })]);
+    over = true;
     delete checkTabs[i];
     busy.delete(pub);
     const slow = slowHosts.has(g.host) ? 3 : 1;  // after a check on that site, three times slower
@@ -357,7 +375,8 @@ async function worker(noAccess, slot) {
     let r = g.status === "ok" ? g.how : g.status;
     if (g.status === "ok") {
       try {
-        const saved = await chrome.tabs.sendMessage(job.citrelloTab, { action: "fulltext", key: p.key, how: g.how, text: g.text, pdf: g.pdf });
+        const saved = await Promise.race([chrome.tabs.sendMessage(job.citrelloTab, { action: "fulltext", key: p.key, how: g.how, text: g.text, pdf: g.pdf }),
+          sleep(120000).then(() => ({ ok: false }))]);
         if (!saved || !saved.ok) r = "failed";
       } catch (e) {
         results[i] = "wait"; render();
@@ -386,6 +405,9 @@ async function run() {
       return;
     }
   }
+  // neither this page nor the Citrello tab that keeps the texts may be put to sleep by the browser while it runs
+  chrome.tabs.getCurrent().then((t) => t && chrome.tabs.update(t.id, { autoDiscardable: false })).catch(() => {});
+  chrome.tabs.update(job.citrelloTab, { autoDiscardable: false }).catch(() => {});
   state = "running";
   $("start").classList.add("hidden"); $("pause").classList.remove("hidden"); $("stop").classList.remove("hidden");
   $("stop").textContent = "Stop"; document.title = "Citrello: full texts with your access";

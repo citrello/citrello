@@ -16,7 +16,8 @@ function toBase64(buf) {
 async function pdfFrom(url, depth = 0) {
   let r, buf;
   try {
-    r = await fetch(url, { credentials: "include" });
+    // a server that never finishes would hold this paper (and its worker) forever: give up after a minute
+    r = await fetch(url, { credentials: "include", signal: AbortSignal.timeout(60000) });
     if (!r.ok) return null;
     buf = await r.arrayBuffer();
   } catch (e) {

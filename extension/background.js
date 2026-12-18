@@ -96,7 +96,9 @@ async function citrelloApi(msg) {
 // With the extension allowed to read pages (asked the first time it fetches papers, or from its button), each page
 // that finishes loading is compared with the list of library papers that have no text (by DOI, then title). That
 // list comes from Citrello and stays in the extension; nothing about the pages you visit leaves this computer. On a
-// match: a badge on the icon and a small box on the page, "Add its text".
+// match, the extension takes the paper's text from the page (or the PDF it links to, with the person's access) by
+// itself, keeps it in Citrello and says so in a small box on the page; nothing to click. When it can't (no access on
+// this page, a check), the box says why, with "Try again".
 const normDoi = (d) => String(d || "").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, "").replace(/^doi:\s*/, "");
 const normTitle = (t) => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^0-9a-z]+/g, " ").trim().slice(0, 120);
 async function watchList(force) {  // the list, refreshed from Citrello at most every 5 minutes (when it's open)
@@ -133,12 +135,25 @@ async function checkPage(tabId, url) {
   const dois = pageDois(info);
   const titles = [...((info.meta && info.meta.citation_title) || []), ...((info.meta && info.meta["dc.title"]) || [])].map(normTitle).filter((t) => t.length > 15);
   const hit = watch.missing.find((p) => (p.doi && dois.includes(p.doi)) || (p.title && titles.includes(p.title)));
-  if (!hit) return;
-  chrome.action.setBadgeBackgroundColor({ color: "#b26b00", tabId }).catch(() => {});
-  chrome.action.setBadgeText({ text: "+", tabId }).catch(() => {});
-  chrome.action.setTitle({ title: "This paper is in your Citrello library without its full text: click to add it", tabId }).catch(() => {});
-  chrome.scripting.executeScript({ target: { tabId }, func: showNotice, args: [hit.key] }).catch(() => {});
+  if (!hit || saving.has(tabId + " " + hit.key)) return;
+  saving.add(tabId + " " + hit.key);
+  try {
+    chrome.action.setBadgeBackgroundColor({ color: "#b26b00", tabId }).catch(() => {});
+    chrome.action.setBadgeText({ text: "…", tabId }).catch(() => {});
+    chrome.action.setTitle({ title: "Citrello is saving this paper's full text", tabId }).catch(() => {});
+    await chrome.scripting.executeScript({ target: { tabId }, func: showNotice, args: [hit.key] }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 2000));  // pages that draw the article with scripts: let them finish
+    const r = await addTextHere(tabId, hit.key).catch((e) => ({ error: String(e && e.message || e) }));
+    if (!r.ok) {
+      chrome.action.setBadgeText({ text: "+", tabId }).catch(() => {});
+      chrome.action.setTitle({ title: "This paper is in your Citrello library without its full text", tabId }).catch(() => {});
+    }
+    await chrome.scripting.executeScript({ target: { tabId }, func: noticeResult, args: [!!r.ok, r.error || ""] }).catch(() => {});
+  } finally {
+    saving.delete(tabId + " " + hit.key);
+  }
 }
+const saving = new Set();  // tab + paper being saved now (a page can report "complete" more than once)
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.status === "complete") checkPage(tabId, tab.url).catch(() => {});
 });
@@ -158,20 +173,34 @@ function showNotice(key) {
     button.go{background:#1d3f8f;border-color:#1d3f8f;color:#fff} .x{border:0;background:none;padding:2px 6px;font-size:16px;margin-left:auto}
     .ok{color:#2f6b40} .err{color:#b3261e}</style>
     <div class="box" role="status"><div class="row" style="margin:0"><b>Citrello</b><button class="x" title="Close">✕</button></div>
-    <div id="msg">This paper is in your library, but Citrello doesn't have its full text yet. Add it, and Citrello can check every sentence where you cite it.</div>
-    <div class="row"><button class="go" id="add">Add its text</button></div></div>`;
+    <div id="msg">This paper is in your library without its full text: saving it to Citrello…</div>
+    <div class="row"><button class="go" id="add" hidden>Try again</button></div></div>`;
   root.querySelector(".x").onclick = () => host.remove();
   root.getElementById("add").onclick = async () => {
     const b = root.getElementById("add"), msg = root.getElementById("msg");
     b.disabled = true; b.textContent = "Reading the paper…";
     const r = await chrome.runtime.sendMessage({ action: "add-text-here", key }).catch((e) => ({ error: String(e) }));
-    if (r && r.ok) { msg.className = "ok"; msg.textContent = "Full text added ✓ Citrello can now check your citations of this paper."; b.remove(); }
+    if (r && r.ok) { msg.className = "ok"; msg.textContent = "Full text saved to Citrello ✓ Citrello can now check your citations of this paper."; b.remove(); }
     else { msg.className = "err"; msg.textContent = (r && r.error) || "It couldn't be added."; b.disabled = false; b.textContent = "Try again"; }
   };
   document.documentElement.appendChild(host);
 }
 
-// "Add its text" on the notice: the paper's text from this page (or a PDF it links to, with the person's access)
+// the box after saving: done (it goes away by itself), or why not, with "Try again"
+function noticeResult(ok, error) {
+  const host = document.getElementById("citrello-notice"), root = host && host.shadowRoot;
+  if (!root) return;
+  const msg = root.getElementById("msg"), b = root.getElementById("add");
+  if (ok) {
+    msg.className = "ok"; msg.textContent = "Full text saved to Citrello ✓ Citrello can now check your citations of this paper."; b.remove();
+    setTimeout(() => host.remove(), 8000);
+  } else {
+    msg.className = "err"; msg.textContent = "This paper is in your library without its full text. " + (error || "It couldn't be saved from this page.");
+    b.hidden = false; b.disabled = false; b.textContent = "Try again";
+  }
+}
+
+// Saving the text (by itself on opening the page, or "Try again" on the box): the paper's text from this page (or a PDF it links to, with the person's access)
 async function addTextHere(tabId, key) {
   let g = {};
   try { [{ result: g }] = await chrome.scripting.executeScript({ target: { tabId }, func: grabPaper, args: [""] }); } catch (e) { g = {}; }
