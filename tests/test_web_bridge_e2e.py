@@ -749,10 +749,18 @@ def test_paper_cards(browser_name, tmp_path):
             expect(card).to_contain_text("No exact quote found in the text")
             assert "removed at the end of their life" in card.inner_text()
             page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"paper-card-{browser_name}.png"))
-            # the rest: one click for every paper with full text and no card
+            # the rest of a project: inside a project, the button covers that project; it says how many and the cost first
+            page.evaluate("post('/api/library/projects-bulk', {keys: ['lee2021', 'nofull2020'], add: ['Thesis']}).then(() => loadLibrary())")
+            page.click('#projNav [data-proj-nav="Thesis"]')
             page.click('#libRows .ref[data-sel="lee2021"]')
+            expect(page.locator("[data-card-all]")).to_have_text('Cards for all of "Thesis"')
             page.click("[data-card-all]")
+            expect(page.locator("#cardMsg")).to_contain_text('1 paper in "Thesis" has full text and no card yet: 1 credit')
+            page.click("#cardGo")
             expect(page.locator("#cardBox .pcard")).to_contain_text("Question:", timeout=60000)
+            page.click('#projNav [data-proj-nav="*"]')
+            page.click('#libRows .ref[data-sel="nofull2020"]')
+            expect(page.locator("#cardBox")).to_contain_text("Add its full text first")
             assert page.evaluate("fetch('/api/supervisor/cards-needed', {method: 'POST', body: '{}'}).then((r) => r.json())")["n"] == 0
             quota = page.evaluate("aiFetch('GET', '/api/ai/quota')")
             assert quota["credits"] == 98  # 1 credit per card

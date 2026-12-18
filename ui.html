@@ -1779,7 +1779,24 @@ function cardBox(it) {
   if (!it.fulltext_info) return `<p class="small muted" style="margin:0">Add its full text first: then Claude can note its question, method and findings, each with the exact quote.</p>`;
   return `<p class="small muted" style="margin:0 0 6px">Claude reads the paper once and notes its question, method and main findings, each with the exact quote from the paper. 1 credit.</p>
     <div class="row"><button class="primary" data-card-make="${esc(it.key)}">Make its card</button>
-      <button data-card-all="1">Cards for all papers with full text</button></div><div id="cardMsg" class="small" role="status"></div>`;
+      <button data-card-all="1">${esc(cardScope().label)}</button></div><div id="cardMsg" class="small" role="status"></div>`;
+}
+// "Cards for…": the project shown in the Library (or the whole library), its papers with text and no card yet
+function cardScope() {
+  const p = $("projectFilter") ? $("projectFilter").value : "*";
+  if (p && p !== "*" && p !== "-") return {label: `Cards for all of "${p}"`, keys: lib.items.filter((i) => (i.projects || []).includes(p)).map((i) => i.key), name: `"${p}"`};
+  return {label: "Cards for the whole library", keys: null, name: "your library"};
+}
+let cardPending = null;
+async function prepareCards() {  // say how many and what it costs before anything is spent
+  const sc = cardScope(), {n} = await post("/api/supervisor/cards-needed", {keys: sc.keys || []});
+  const box = $("cardMsg");
+  if (!box) return;
+  if (sc.keys && !sc.keys.length || !n) { box.innerHTML = `<div class="notice" style="margin-top:6px">Every paper with full text in ${esc(sc.name)} has its card already.</div>`; return; }
+  cardPending = sc.keys;
+  box.innerHTML = `<div class="notice" style="margin-top:6px">${n} paper${n === 1 ? "" : "s"} in ${esc(sc.name)} ha${n === 1 ? "s" : "ve"} full text and no card yet:
+    ${n} credit${n === 1 ? "" : "s"}. <button class="primary" id="cardGo">Make ${n} card${n === 1 ? "" : "s"}</button></div>`;
+  $("cardGo").onclick = () => makeCards(cardPending, $("cardGo"));
 }
 // Make paper cards: the text is picked here, Claude (through Citrello's server, credits) writes the cards, and each
 // card's quotes are checked against the paper before it's kept. keys: these papers; null: every paper with text.
@@ -1802,7 +1819,7 @@ async function makeCards(keys, btn) {
   if (btn) btn.disabled = true;
   let made = 0;
   try {
-    const total = keys ? keys.length : (await post("/api/supervisor/cards-needed", {})).n;
+    const total = (await post("/api/supervisor/cards-needed", {keys: keys || []})).n;
     for (let round = 0; round < 500; round++) {
       const {papers} = await post("/api/supervisor/card-input", {keys: keys || [], limit: 4});
       if (!papers.length) break;
@@ -1871,7 +1888,7 @@ $("detail").onclick = async (ev) => {
   if (t.dataset.copy) { await navigator.clipboard.writeText(t.dataset.copy).catch(() => {}); toast("Copied " + t.dataset.copy); }
   if (t.dataset.ftGet) getOneFullText(t.dataset.ftGet, t);
   if (t.dataset.cardMake) makeCards([t.dataset.cardMake], t);
-  if (t.dataset.cardAll) makeCards(null, t);
+  if (t.dataset.cardAll) prepareCards();
   if (t.dataset.del && confirm(`Delete ${t.dataset.del} from your library?`)) { await post("/api/library/delete", {keys: [t.dataset.del]}); selKey = null; loadLibrary(); }
   if (t.dataset.proj) {
     const it = lib.items.find((i) => i.key === t.dataset.proj);
