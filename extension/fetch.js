@@ -16,24 +16,24 @@ const sleep = (ms) => new Promise((r) => {
   if (!ticker) return setTimeout(r, ms);
   const id = ++tickN; waiting.set(id, r); ticker.postMessage({ id, ms });
 });
-const paperLimit = () => (job && job.testFast ? 50000 : 5 * 60 * 1000);  // one paper never holds its window longer
+const paperLimit = () => (job && job.testFast ? 50000 : 5 * 60 * 1000);  // one paper never holds its tab longer
 const PARALLEL = 3;
-// The papers are read in windows of their own: one small window per paper being read at once, opened unfocused at the
-// start, each with a single tab that goes from paper to paper (holder.html between them). A tab that is the only one
-// in its window is never put to sleep (Edge's "sleeping tabs" freeze background tabs, and a frozen tab never answers),
-// and as no tab is ever created or switched to there, the windows don't jump in front of the person's work.
-const slots = [];                  // per worker: {win, tab}
+// The papers are read in background tabs of the person's own browser window, next to this page: one tab per paper
+// being read at once, each going from paper to paper (holder.html between them), never switched to, so nothing jumps
+// in front of the person's work. The browser may not unload them (autoDiscardable off); a tab that still stops
+// answering (Edge's "sleeping tabs") is given up on after a time limit and replaced, so the fetch never stops.
+const slots = [];                  // per worker: {tab}
 const HOLDER = chrome.runtime.getURL("holder.html");
 async function slotTab(n) {
   const s = slots[n];
   if (s && await chrome.tabs.get(s.tab).catch(() => null)) return s.tab;
-  const w = await chrome.windows.create({ url: HOLDER, focused: false, type: "normal", width: 560, height: 640,
-                                          left: 40 + 60 * n, top: 40 + 60 * n }).catch(() => null);
-  if (!w) return null;
-  const tab = w.tabs && w.tabs[0] ? w.tabs[0].id : (await chrome.tabs.query({ windowId: w.id }))[0].id;
-  chrome.tabs.update(tab, { autoDiscardable: false }).catch(() => {});
-  slots[n] = { win: w.id, tab };
-  return tab;
+  const me = await chrome.tabs.getCurrent().catch(() => null);
+  const t = await chrome.tabs.create({ url: HOLDER, active: false, ...(me ? { windowId: me.windowId, index: me.index + 1 } : {}) })
+    .catch(() => null);
+  if (!t) return null;
+  chrome.tabs.update(t.id, { autoDiscardable: false }).catch(() => {});
+  slots[n] = { tab: t.id };
+  return t.id;
 }
 // the slot's tab goes to a paper: wait until it has really left the page before (so settle() sees the new one)
 async function goTo(tabId, url) {
@@ -44,8 +44,8 @@ async function goTo(tabId, url) {
     await sleep(100);
   }
 }
-function closePaperWindow() {
-  for (const s of slots.splice(0)) if (s) chrome.windows.remove(s.win).catch(() => {});
+function closePaperTabs() {
+  for (const s of slots.splice(0)) if (s) chrome.tabs.remove(s.tab).catch(() => {});
 }
 // run a script in a paper's tab; a tab that doesn't answer (asleep, stuck) is given up on instead of waiting forever
 async function exec(details, ms = 30000) {
@@ -218,7 +218,7 @@ async function fetchOne(p, existingTab = null, slot = 0) {
     const url = p.doi ? doiUrl(p.doi) : p.url;
     tabId = await slotTab(slot);
     if (tabId) await goTo(tabId, url);
-    else tabId = (await chrome.tabs.create({ url, active: false })).id;  // windows not allowed: a background tab
+    else tabId = (await chrome.tabs.create({ url, active: false })).id;  // (no tab of its own: a plain background tab)
   }
   const own = !existingTab && slots.some((x) => x && x.tab === tabId);
   try {
@@ -343,14 +343,14 @@ async function worker(noAccess, slot) {
     const p = job.papers[i], pub = pubOf(p);
     busy.add(pub);
     results[i] = "work"; render();
-    // a paper that takes too long (a page or a download that never finishes) is given up on, and its window is
-    // replaced, so this worker goes on with the next papers instead of stopping
+    // a paper that takes too long (a page or a download that never finishes, a tab put to sleep) is given up on, and
+    // its tab is replaced, so this worker goes on with the next papers instead of stopping
     let over = false;
     const g = await Promise.race([fetchOne(p, checkTabs[i] || null, slot).finally(() => { over = true; }),
       sleep(paperLimit()).then(() => {
         if (over) return null;  // (finished in time: this timer has nothing to do)
         const s = slots[slot]; slots[slot] = null;
-        if (s) chrome.windows.remove(s.win).catch(() => {});
+        if (s) chrome.tabs.remove(s.tab).catch(() => {});
         return { status: "error", error: "The page took too long." };
       })]);
     over = true;
@@ -429,7 +429,7 @@ async function run() {
     document.title = you ? `${you} papers need you · Citrello` : "Done · Citrello";
     showWaiting();
     if (!you) chrome.storage.local.remove("job");
-    closePaperWindow();
+    closePaperTabs();
     finished(!!you);
   } else if (state === "paused") {
     $("start").textContent = "Resume";
@@ -460,7 +460,7 @@ $("report").onclick = async () => {
 $("start").onclick = () => run();
 $("pause").onclick = () => { if (state !== "running") return; state = "paused"; $("start").textContent = "Resume"; $("start").classList.remove("hidden");
                               $("pause").classList.add("hidden"); $("msg").innerHTML = `<div class="notice">Pausing after the papers being read now.</div>`; };
-$("stop").onclick = () => { state = "stopped"; closePaperWindow(); Object.values(checkTabs).forEach((t) => chrome.tabs.remove(t).catch(() => {})); $("you").innerHTML = "";
+$("stop").onclick = () => { state = "stopped"; closePaperTabs(); Object.values(checkTabs).forEach((t) => chrome.tabs.remove(t).catch(() => {})); $("you").innerHTML = "";
                              chrome.storage.local.remove("job"); $("pause").classList.add("hidden"); $("stop").classList.add("hidden");
                              if (job) finished();
                              $("msg").innerHTML = `<div class="notice">Stopped. What was fetched is in Citrello.</div>`;

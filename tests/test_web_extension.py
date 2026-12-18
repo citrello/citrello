@@ -262,7 +262,8 @@ def test_extension_finds_the_pdf_and_sets_checks_aside_for_you(tmp_path):
             fp = fetch_page.value
             fp.on("pageerror", lambda e: errors.append("fetch page: " + str(e)))
             fp.click("#start")
-            # the papers open in a window of their own (shown while read, so the browser doesn't put them to sleep)
+            # the papers open in background tabs of the person's own window, next to the fetch page: no new window,
+            # and the fetch page stays in front
             ext_id = (ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")).url.split("/")[2]
             wins = lambda: ctx.service_workers[0].evaluate("async () => (await chrome.windows.getAll({populate: true})).map((w) => w.tabs.map((t) => t.url))")  # noqa: E731
             fp.wait_for_function("true")
@@ -271,6 +272,9 @@ def test_extension_finds_the_pdf_and_sets_checks_aside_for_you(tmp_path):
                     break
                 fp.wait_for_timeout(500)
             assert any(any(u.endswith("/holder.html") for u in w) for w in wins()), wins()
+            assert len(wins()) == 1 and any(u.endswith("/fetch.html") for u in wins()[0]), wins()
+            active = ctx.service_workers[0].evaluate("async () => (await chrome.tabs.query({active: true})).map((t) => t.url)")
+            assert all(u.endswith("/fetch.html") for u in active), active
             assert ext_id
             # nobody answers: the run still finishes, the check's site waits in a list, nothing was brought to the front
             expect(fp.locator("#msg")).to_contain_text("Finished:", timeout=180000)
