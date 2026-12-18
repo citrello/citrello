@@ -172,7 +172,7 @@ const EMPTY_TIP =
 const NO_TEXT = (ref) => `Citrello doesn't have the full text of ${ref} yet. The user can add it: open the paper in their browser ` +
   `and click the Citrello browser button, or drop the PDF on the reference in Citrello (${WEB_APP}; only the text is kept).`;
 
-const READ_TOOLS = new Set(["search_references", "get_reference", "list_projects", "read_paper", "find_in_papers"]);
+const READ_TOOLS = new Set(["search_references", "get_reference", "list_projects", "read_paper", "find_in_papers", "research_map"]);
 const WRITE_TOOLS = new Set(["add_reference", "add_references", "add_to_project", "update_reference", "delete_references"]);
 
 // library.edit_item (fixing a reference by hand): same fields and rules
@@ -266,6 +266,12 @@ function tGet(bundle, a) {
   if (it.card) out.paper_card = it.card;  // its question, method and findings with exact quotes (supervisor.py)
   if (a.style) out.note = `Formatting in a citation style needs Citrello open (${WEB_APP}); here are the reference's details.`;
   return out;
+}
+
+function tMap(bundle) {  // the research map made in Citrello (research_map.py), kept in the library
+  const m = bundle.library.research_map;
+  if (!m) return { map: null, message: `The user hasn't made their research map yet. Ask them to open Citrello (${WEB_APP}) → Research map → Make my map (free).` };
+  return { map: m, note: `From the DOIs in the user's library and OpenAlex (public data), made ${String(m.made || "").slice(0, 10)}. People and papers come with the reason they're suggested; check before acting on them.` };
 }
 
 function tProjects(bundle) {
@@ -382,7 +388,8 @@ export async function offlineCall(env, userId, email, params, { lock, hasDesktop
   try {
     if (READ_TOOLS.has(name)) {
       const bundle = loaded.state === "ok" ? loaded.bundle : emptyBundle();
-      const fn = { search_references: tSearch, get_reference: tGet, list_projects: tProjects, read_paper: tRead, find_in_papers: tFind }[name];
+      const fn = { search_references: tSearch, get_reference: tGet, list_projects: tProjects, read_paper: tRead, find_in_papers: tFind,
+                   research_map: tMap }[name];
       const out = fn(bundle, a);
       if (name === "search_references" || name === "list_projects") out.answered_from = "the cloud copy of the library (Citrello isn't open right now)";
       return ok(out);

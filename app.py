@@ -47,6 +47,7 @@ import fulltext
 import arxiv
 import latex
 import supervisor
+import research_map
 import updater
 import usage
 import zotero_local
@@ -929,6 +930,8 @@ class Handler(BaseHTTPRequestHandler):
                 items = [it for it in items if not it.get("projects")]
             return self.send(200, {"total": len(data["items"]), "projects": data["projects"],
                                    "path": library.library_path(), "items": [item_public(it) for it in items]})
+        if path == "/api/research-map":  # the last research map made (or none)
+            return self.send(200, {"map": research_map.saved()})
         if path == "/api/library/item":  # the Library's detail panel
             data = library.load()
             it = library.get(data, qs.get("key", [""])[0])
@@ -1079,6 +1082,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"missing": [{"key": it["key"], "doi": core.norm_doi(it["csl"].get("DOI") or ""),
                                                     "title": core.norm(it["csl"].get("title") or "")[:120]}
                                                    for it in library.load()["items"] if not it.get("fulltext")][:20000]})
+            if path == "/api/research-map/build":  # "Your research map": from the library's DOIs and OpenAlex
+                try:
+                    return self.send(200, {"map": research_map.build_and_save()})
+                except research_map.MapError as e:
+                    return self.send(400, {"error": str(e)})
             if path == "/api/supervisor/card-input":  # paper cards: the text Claude reads (the page sends it to the bridge)
                 b = self.json_body()
                 keys = [str(k) for k in (b.get("keys") or [])][:200] or supervisor.needing()

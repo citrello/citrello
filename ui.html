@@ -145,6 +145,9 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; align-items: center; }
   .chip, .tag { font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 99px; background: var(--sky); color: var(--cobalt); border: 0; white-space: nowrap; display: inline-block; }
   .tag { margin: 1px 4px 1px 0; }
+  .mapl { margin: 4px 0 0; padding-left: 20px; } .mapl li { margin: 8px 0; }
+  .mapbars div { display: grid; grid-template-columns: minmax(180px, 2fr) 3fr 44px; gap: 10px; align-items: center; margin: 5px 0; font-size: 14px; }
+  .mapbars i { display: block; height: 10px; border-radius: 99px; background: var(--cobalt, #1d3f8f); }
   .pcard p { margin: 4px 0; font-size: 14px; } .pcard ul { margin: 4px 0; padding-left: 18px; } .pcard li { margin: 6px 0; font-size: 14px; }
   .pcard blockquote { margin: 3px 0 0; padding: 4px 10px; border-left: 3px solid var(--lemon, #f6d646); color: var(--muted); font-size: 13px; }
   .chip.ok, .tag.ok { background: var(--ok-soft); color: var(--ok); }
@@ -431,6 +434,7 @@
     <button class="navb active" data-tab="library">Library <small id="navCount"></small></button>
     <button class="navb" data-tab="papers">Full texts <small id="navFt"></small></button>
     <button class="navb" data-tab="documents">Documents</button>
+    <button class="navb" data-tab="map">Research map</button>
     <button class="navb hidden" data-tab="settings" tabindex="-1" aria-hidden="true">Settings</button>
   </nav>
   <h4>Projects</h4>
@@ -596,6 +600,19 @@
   </section>
 
   <!-- ================= DOCUMENTS ================= -->
+  <section id="tab-map" class="hidden">
+    <div class="card">
+      <h2>Your research map</h2>
+      <p class="muted" style="margin:0">Where your work sits in your field, from the papers in your library: your topics and niche, the
+        people and labs your work stands on, possible collaborators, supervisors and reviewers, important papers you're missing,
+        and what's new. Built from the DOIs in your library and <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a>,
+        the open database of research papers. Only the DOIs go to OpenAlex; nobody else's library is used. Free.</p>
+      <div class="row" style="margin-top:10px"><button class="primary" id="mapMake">Make my map</button><span class="small muted" id="mapWhen"></span></div>
+      <div id="mapMsg"></div>
+    </div>
+    <div id="mapOut"></div>
+  </section>
+
   <section id="tab-documents" class="hidden">
     <div class="card" id="chkCard">
       <h2>Check and fix a document</h2>
@@ -923,7 +940,8 @@ document.querySelectorAll(".side button.navb").forEach((b) => b.onclick = () => 
   tabChosen = true;
   document.querySelectorAll(".side button.navb").forEach((x) => x.classList.toggle("active", x === b));
   window.scrollTo(0, 0);
-  ["home", "library", "papers", "documents", "settings"].forEach((t) => show("tab-" + t, t === b.dataset.tab));
+  ["home", "library", "papers", "documents", "map", "settings"].forEach((t) => show("tab-" + t, t === b.dataset.tab));
+  if (b.dataset.tab === "map") loadMap();
   if (b.dataset.tab === "home") { renderResume(); renderTiles(); }
   if (b.dataset.tab === "papers") { $("papersMsg").innerHTML = ""; loadPapers(); }
   if (b.dataset.tab === "library") loadLibrary();
@@ -1781,6 +1799,55 @@ function cardBox(it) {
     <div class="row"><button class="primary" data-card-make="${esc(it.key)}">Make its card</button>
       <button data-card-all="1">${esc(cardScope().label)}</button></div><div id="cardMsg" class="small" role="status"></div>`;
 }
+// ---------- Your research map (research_map.py: the library's DOIs + OpenAlex) ----------
+async function loadMap() {
+  try { const {map} = await api("/api/research-map"); renderMap(map); } catch (e) { $("mapMsg").innerHTML = `<div class="notice err">${esc(e.message)}</div>`; }
+}
+async function makeMap() {
+  const b = $("mapMake"); b.disabled = true;
+  $("mapMsg").innerHTML = `<div class="notice" style="margin-top:8px">Looking up your papers and your field on OpenAlex… This takes 10–30 seconds.</div>`;
+  try { const {map} = await post("/api/research-map/build", {}); $("mapMsg").innerHTML = ""; renderMap(map); }
+  catch (e) { $("mapMsg").innerHTML = `<div class="notice err" style="margin-top:8px">${esc(e.message)}</div>`; }
+  finally { b.disabled = false; }
+}
+function renderMap(m) {
+  $("mapMake").textContent = m ? "Update my map" : "Make my map";
+  $("mapWhen").textContent = m ? `Made ${new Date(m.made).toLocaleDateString()} from ${m.papers_mapped} of your ${m.papers_with_doi} papers with a DOI.` : "";
+  if (!m) { $("mapOut").innerHTML = ""; return; }
+  const link = (url, text) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+  const people = (list, note) => list.length ? `<ol class="mapl">${list.map((p) => `<li><b>${link(p.openalex, p.name)}</b>
+      <span class="muted">· ${esc(p.institution || "institution unknown")}${p.country ? ` (${esc(p.country)})` : ""}${p.h_index ? ` · h-index ${p.h_index}` : ""}</span>
+      <div class="small">${esc(p.reason)}</div>${p.example ? `<div class="small muted">e.g. “${esc(p.example)}”</div>` : ""}</li>`).join("")}</ol>${note ? `<p class="small muted" style="margin:6px 0 0">${note}</p>` : ""}`
+    : `<p class="small muted">None found yet: the map needs more papers in these topics.</p>`;
+  const papers = (list, add = true) => list.length ? `<ol class="mapl">${list.map((p) => `<li><b>${link(p.doi ? "https://doi.org/" + p.doi : p.openalex, p.title)}</b>
+      <span class="muted">· ${esc(p.first_author || "")}${p.year ? ", " + p.year : ""}${p.venue ? " · " + esc(p.venue) : ""}</span>
+      <div class="small">${esc(p.reason)}</div>${p.doi && add ? `<button class="link" data-map-add="${esc(p.doi)}">Add to my library</button>` : ""}</li>`).join("")}</ol>`
+    : `<p class="small muted">None.</p>`;
+  const card = (title, body) => `<div class="card"><h2>${title}</h2>${body}</div>`;
+  $("mapOut").innerHTML =
+    card("Your field", `${m.niche ? `<p style="margin:0 0 8px"><b>Your niche:</b> where ${m.niche.topics.map(esc).join(" and ")} meet${m.niche.papers ? ` (${m.niche.papers} of your papers are on both)` : ""}.</p>` : ""}
+      <div class="mapbars">${m.topics.map((t) => `<div><span>${esc(t.name)} <small class="muted">${esc(t.subfield)}</small></span><i style="width:${Math.max(3, t.share)}%"></i><b>${t.share}%</b></div>`).join("")}</div>`) +
+    card("The people and labs your work stands on", `<p class="small muted" style="margin:0 0 6px">The authors and institutions that appear most in your library.</p>
+      <div>${m.key_authors.map((a) => `<span class="tag">${link("https://openalex.org/" + a.id, a.name)} · ${a.in_library}</span>`).join("") || '<span class="small muted">No author appears more than once yet.</span>'}</div>
+      ${m.labs.length ? `<h4>Labs and institutions</h4><div>${m.labs.map((l) => `<span class="tag">${esc(l.name)} · ${l.papers}</span>`).join("")}</div>` : ""}`) +
+    card("Possible collaborators", people(m.collaborators, "Active researchers whose recent papers are closest to yours, from the last three years. Worth a message or a conference chat.")) +
+    card("Possible supervisors or postdoc hosts", people(m.supervisors, "Group leaders (last author on recent papers) in your topics. From published papers only: check they're taking people.")) +
+    card("Suggested reviewers for your next paper", people(m.reviewers, "Experts in your topics, one per institution. Before suggesting them to a journal, leave out your co-authors and colleagues (conflicts of interest).")) +
+    card("Important papers you're missing", `<p class="small muted" style="margin:0 0 6px">Much-cited papers of the last ten years in your topics that aren't in your library, closest to your subject first.</p>${papers(m.missing)}`) +
+    card(`New in your field since ${new Date(m.news_since).toLocaleDateString()}`, papers(m.new_papers)) +
+    (m.retracted.length ? card("Retracted papers in your library", papers(m.retracted, false)) : "") +
+    card("Where your field publishes", `<div>${m.venues.map((v) => `<span class="tag">${esc(v.name)} · ${v.papers}</span>`).join("")}</div>
+      <p class="small muted" style="margin:6px 0 0">Journals of your papers and of the most cited recent papers in your topics.</p>`);
+}
+$("mapMake").onclick = makeMap;
+$("mapOut").onclick = async (ev) => {
+  const doi = ev.target.dataset && ev.target.dataset.mapAdd;
+  if (!doi) return;
+  ev.target.disabled = true; ev.target.textContent = "Adding…";
+  try { await post("/api/library/add", {text: doi}); ev.target.textContent = "Added ✓"; loadLibrary(); }
+  catch (e) { ev.target.textContent = e.message; }
+};
+
 // "Cards for…": the project shown in the Library (or the whole library), its papers with text and no card yet
 function cardScope() {
   const p = $("projectFilter") ? $("projectFilter").value : "*";

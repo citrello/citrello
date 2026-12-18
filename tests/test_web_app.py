@@ -953,3 +953,60 @@ def test_web_app_extension_card_in_edge(tmp_path):
         page.locator("#connCard").screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), "web-app-connections.png"))
         assert not errors, errors
         b.close()
+
+
+@pytest.mark.parametrize("browser_name", ["chromium"])
+def test_research_map_page(browser_name, tmp_path):
+    """Research map: Make my map → topics, niche, people with reasons, missing papers with "Add to my library"
+    (OpenAlex answered by tests/openalex_mock.py through the browser's own requests)."""
+    import json as _json
+    from playwright.sync_api import expect, sync_playwright
+    sys.path.insert(0, os.path.dirname(__file__))
+    import openalex_mock as OA
+    bib = tmp_path / "six.bib"
+    bib.write_text("".join(f"@article{{lib{i}, title={{Paper {i}}}, author={{Lens, Ana}}, year={{202{i}}}, doi={{10.1/lib{i}}}}}\n"
+                           for i in range(1, 7)), encoding="utf-8")
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    with sync_playwright() as pw:
+        b = getattr(pw, browser_name).launch()
+        ctx = b.new_context(viewport={"width": 1280, "height": 1000})
+        asked = []
+
+        def openalex(route):
+            asked.append(route.request.url)
+            route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"},
+                          body=_json.dumps(OA.answer(route.request.url)))
+        ctx.route("https://api.openalex.org/**", openalex)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(BASE + "/app/")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        page.click("#wWebStart")
+        page.click('.side button.navb[data-tab="library"]')
+        page.click("#openImport")
+        page.click('[data-guide="imp-file"]')
+        page.set_input_files("#importFile", str(bib))
+        expect(page.locator("#gResult")).to_contain_text("6 added", timeout=60000)
+        page.keyboard.press("Escape")
+        page.click('.side button.navb[data-tab="map"]')
+        expect(page.locator("#mapMake")).to_have_text("Make my map")
+        page.click("#mapMake")
+        out = page.locator("#mapOut")
+        expect(out).to_contain_text("Your niche: where Metalenses and Solar concentrators meet", timeout=120000)
+        expect(out).to_contain_text("Possible collaborators")
+        expect(out).to_contain_text("Eve Close")
+        expect(out).to_contain_text("Prof Big")
+        expect(out).to_contain_text("Retracted papers in your library")
+        expect(page.locator("#mapWhen")).to_contain_text("from 6 of your 6 papers")
+        assert asked and all("mailto=hello%40citrello.app" in u or "mailto=hello@citrello.app" in u for u in asked)
+        page.screenshot(path=os.path.join(shots, "research-map.png"), full_page=True)
+        # a missing paper: added to the library in one click
+        add = out.locator("[data-map-add]").first
+        add.click()
+        expect(add).to_have_text("Added ✓", timeout=60000)
+        page.click('.side button.navb[data-tab="map"]')  # it stays: the map was kept in the library
+        expect(out).to_contain_text("Eve Close")
+        expect(page.locator("#mapMake")).to_have_text("Update my map")
+        assert not errors, errors
+        b.close()

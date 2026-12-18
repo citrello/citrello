@@ -115,7 +115,7 @@ FEATURES = (
     "latex_check", "arxiv_zip", "bib_autoexport", "style_install",
     "connect_claude_desktop", "connect_codex", "word_tab_install", "word_tab_cite", "word_doc_update",
     "word_open", "word_cite", "word_bibliography", "word_convert", "word_suggest", "word_claim_check",
-    "overleaf_cite", "overleaf_add", "paper_card",
+    "overleaf_cite", "overleaf_add", "paper_card", "research_map",
 )
 
 # requests of the app's own screens -> the feature they are (desktop, web app and Word panel alike)
@@ -124,6 +124,7 @@ REQUESTS = [(re.compile(rx), name) for rx, name in (
     (r"POST /api/clip/add$", "browser_button_add"),
     (r"POST /api/clip/cited$", "overleaf_cite"),
     (r"POST /api/supervisor/card-save$", "paper_card"),
+    (r"POST /api/research-map/build$", "research_map"),
     (r"POST /api/clip/cite-add$", "overleaf_add"),
     (r"POST /api/clip/(fulltext|pdf)$", "browser_button_fulltext"),
     (r"POST /api/library/import$", "import_file"),

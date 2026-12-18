@@ -17,6 +17,7 @@ export const FEATURE_GROUPS = [
     doc_check: "Checked a document", sample_paper: "Tried the sample paper", doc_fix: "Made a fixed copy",
     doc_fixed_download: "Downloaded the fixed copy", sources_view: "Opened “What your sources say”",
     claim_check: "Checked a claim with Claude (app)", paper_card: "Made a paper card",
+    research_map: "Made their research map",
   }],
   ["LaTeX and styles", {
     latex_check: "Checked a LaTeX project", arxiv_zip: "Made an arXiv .zip", bib_autoexport: "Set up an automatic .bib",

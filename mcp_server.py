@@ -29,6 +29,7 @@ import citeformat  # noqa: E402
 import fulltext  # noqa: E402
 import latex  # noqa: E402
 import library  # noqa: E402
+import research_map  # noqa: E402
 import citrello_core as core  # noqa: E402
 
 VERSION = core.VERSION
@@ -200,6 +201,15 @@ def t_find_in_papers(query, project=None, keys=None, limit=8):
     without = sum(1 for it in data["items"] if not it.get("fulltext"))
     return {"searched": len(items), "without_full_text": without,
             "results": [h for _, h in hits[:max(1, min(int(limit or 8), 25))]]}
+
+
+def t_research_map():
+    m = research_map.saved()
+    if not m:
+        return {"map": None, "message": "The user hasn't made their research map yet. Ask them to open Citrello "
+                                        "(citrello.app/app) → Research map → Make my map (free)."}
+    return {"map": m, "note": "From the DOIs in the user's library and OpenAlex (public data), made " + m.get("made", "")[:10]
+            + ". People and papers come with the reason they're suggested; check before acting on them."}
 
 
 def t_get(key, style=None):
@@ -490,6 +500,10 @@ TOOLS = {
                           "asks for it. Documents that cite them keep their citations' text.",
                           S({"keys": {"type": "array", "items": STR}}, ["keys"])),
     "list_projects": (t_projects, "List the user's projects (groups of references, e.g. one per paper).", S({})),
+    "research_map": (t_research_map, "The user's research map, made in Citrello from their library and OpenAlex: their "
+                     "topics and niche, the authors and labs their work stands on, possible collaborators, supervisors "
+                     "and reviewers (each with the reason), important papers they don't have, new papers in their field, "
+                     "retracted papers they cite, and where their field publishes.", S({})),
     "add_to_project": (t_add_to_project, "Put references into a project.",
                        S({"keys": {"type": "array", "items": STR}, "project": STR}, ["keys", "project"])),
     "format_references": (t_format, "Format references (by keys or a whole project) in a citation style: "
@@ -567,6 +581,7 @@ ANNOTATIONS = {
     "update_reference": ("Correct a reference", False, True, False),       # overwrites the fields it's given
     "delete_references": ("Delete references", False, True, False),
     "list_projects": ("List projects", True, False, False),
+    "research_map": ("Research map", True, False, False),
     "add_to_project": ("Put references into a project", False, False, False),
     "format_references": ("Format references", True, False, True),
     "check_citations": ("Check citation markers", True, False, False),

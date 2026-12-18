@@ -186,6 +186,23 @@
    }
   },
   {
+   "name": "research_map",
+   "title": "Research map",
+   "description": "The user's research map, made in Citrello from their library and OpenAlex: their topics and niche, the authors and labs their work stands on, possible collaborators, supervisors and reviewers (each with the reason), important papers they don't have, new papers in their field, retracted papers they cite, and where their field publishes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   },
+   "annotations": {
+    "title": "Research map",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
    "name": "add_to_project",
    "title": "Put references into a project",
    "description": "Put references into a project.",
