@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Referencing Glossary: Citation, DOI, BibTeX, Retraction and More · Citrello</title>
+<meta name="description" content="Plain-English referencing glossary: citation vs reference, DOI, CSL, BibTeX, et al., retraction, hallucinated references and more, for students and researchers.">
+<meta property="og:title" content="Referencing glossary">
+<meta property="og:description" content="Plain-English referencing glossary: citation vs reference, DOI, CSL, BibTeX, et al., retraction, hallucinated references and more, for students and researchers.">
+<meta property="og:url" content="https://citrello.app/glossary">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://citrello.app/glossary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.art{padding:40px 24px 24px}
+.art .crumb{font-size:14px;color:var(--muted);margin:0 0 10px}.art .crumb a{color:var(--muted)}
+.art h1{font-size:clamp(38px,5vw,58px);margin-bottom:14px}
+.art .lead{font-size:20px;max-width:36em;margin:0 0 22px}
+.art section{max-width:46em;padding:28px 0 4px}
+.art h2{font-size:clamp(28px,3.4vw,38px);margin:0 0 12px}
+.art h3{font:700 19px Figtree,sans-serif;color:var(--ink);margin:18px 0 6px}
+.art p,.art li{font-size:17px}
+.art .box{background:var(--sky);border-radius:18px;padding:16px 20px;margin:14px 0}
+.art .ex{font-size:16px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--lemon);border-radius:10px;padding:10px 14px;margin:8px 0}
+.art table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}
+.art th,.art td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+.art th{color:var(--cobalt)}
+.art .tablewrap{overflow-x:auto;max-width:100%}
+.art .wide{max-width:none}
+.art .tool{background:var(--sky);border:3px solid var(--cobalt);border-radius:24px;padding:22px 24px;box-shadow:10px 10px 0 var(--lemon);margin:8px 0 18px;max-width:52em}
+.art .tool label{font-weight:700;display:block;margin-bottom:6px}
+.art textarea,.art input[type=text],.art select{font:inherit;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.art textarea{min-height:130px}
+.art .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.art .row select{width:auto}
+.art button.btn{border:0;cursor:pointer;font:700 16px Figtree,sans-serif}
+.art .btn.ghost{background:#fff;color:var(--cobalt);border:2px solid var(--cobalt)}
+.art .muted{color:var(--muted)}.art .small{font-size:14px}
+.art .notice{padding:12px 16px;border-radius:12px;margin-top:12px;font-size:15px}
+.art .notice.err{background:var(--bad-soft);color:var(--bad)}.art .notice.warn{background:var(--warn-soft);color:var(--warn)}
+.art .ref{background:#fff;border-radius:12px;padding:14px 16px;margin-top:12px;font-size:16px}
+.art ul.picks{list-style:none;padding:0;margin:8px 0}.art ul.picks li{margin:8px 0}
+.art ul.picks button{display:block;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px;font:600 16px Figtree,sans-serif;color:var(--cobalt);cursor:pointer;width:100%}
+.art ul.picks span{display:block;font-size:14px;color:var(--muted);padding:2px 14px}
+.art ul.res{list-style:none;padding:0;margin:14px 0 0}
+.art ul.res li{background:#fff;border-radius:12px;padding:12px 14px;margin:8px 0;border-left:5px solid var(--line)}
+.art ul.res li.problem{border-left-color:var(--bad)}.art ul.res li.check{border-left-color:var(--warn)}.art ul.res li.ok{border-left-color:var(--leaf)}
+.art ul.res .src{font-size:14px;color:var(--muted)}.art ul.res .rec{font-size:15px;margin:4px 0}
+.art .flag{font-size:15px;font-weight:700}.art .flag.problem{color:var(--bad)}.art .flag.check{color:var(--warn)}.art .flag.ok{color:var(--leaf)}.art .flag.info{color:var(--muted)}
+.art .cards{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;max-width:none}
+.art .cards li{background:var(--sky);border-radius:16px;padding:14px 18px}.art .cards a{font-weight:700}
+.art dl dt{font:700 19px Figtree,sans-serif;color:var(--cobalt);margin-top:22px}.art dl dd{margin:4px 0 0;font-size:17px}
+.art .cta{background:var(--sky);border-radius:22px;padding:24px 28px;margin:36px 0 64px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;max-width:none}
+.art .cta h2{font-size:28px;margin:0 0 4px}.art .cta p{margin:0}.art .cta .grow{flex:1;min-width:260px}
+.art .faq{padding:28px 0 8px}
+</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "DefinedTermSet",
+ "name": "Referencing and citation glossary",
+ "url": "https://citrello.app/glossary",
+ "hasDefinedTerm": [
+  {
+   "@type": "DefinedTerm",
+   "name": "Citation",
+   "description": "The short pointer in your text to a source, such as (Smith, 2020), Smith (2020) or [1]. It leads the reader to the full reference."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Reference",
+   "description": "The full details of a source in your list at the end: authors, year, title, journal, volume, pages and DOI."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Reference list vs bibliography",
+   "description": "A reference list holds only what you cited. A bibliography can also include sources you read but didn't cite. Your style guide says which to use."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Works Cited",
+   "description": "MLA's name for the reference list."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "In-text citation",
+   "description": "A citation inside your sentences. Author–date styles (APA, Harvard) give author and year; numbered styles (IEEE, Vancouver) give a number."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Citation style",
+   "description": "The rules for how citations and references look: APA, MLA, Harvard, Chicago, IEEE, Vancouver and thousands of journal styles. See the citation generator."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "CSL (Citation Style Language)",
+   "description": "An open format for describing citation styles. Zotero, Mendeley and Citrello use the same library of more than 10,000 CSL styles."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Author–date style",
+   "description": "A style that cites author and year in the text, such as APA, Harvard and Chicago author-date. The list is alphabetical."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Numbered style",
+   "description": "A style that cites a number in the text, such as IEEE and Vancouver. The list follows the order of first citation."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "et al.",
+   "description": "Latin for \"and others\". Used for works with many authors: in APA from three authors in the text; in Vancouver after the first six in the list."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "DOI (Digital Object Identifier)",
+   "description": "A permanent ID for a paper, chapter or dataset, such as 10.1038/nature12373. Put https://doi.org/ in front to open it. Check that it opens the right paper with the DOI checker."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Crossref",
+   "description": "The organisation where most publishers register their papers' DOIs and details. Reference checkers and generators look papers up there."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "OpenAlex",
+   "description": "A free, open index of scholarly works, authors and institutions, including many books and reports missing from Crossref."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "DataCite",
+   "description": "Registers DOIs for datasets, software and many preprints and theses."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "PubMed and PMID",
+   "description": "PubMed is the US National Library of Medicine's database of biomedical literature; a PMID is a paper's PubMed ID."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "ORCID",
+   "description": "A free ID for researchers, so your work is linked to you even if your name is shared or changes."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Reference manager",
+   "description": "Software that keeps your sources and puts citations and reference lists into your writing, such as Zotero, Mendeley, EndNote and Citrello. See the best free ones."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Cite While You Write",
+   "description": "EndNote's Word plugin. Most reference managers have one: Zotero's Word plugin, Mendeley Cite, Citrello for Word."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "RIS",
+   "description": "A plain-text file format for moving references between reference managers."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "BibTeX and .bib",
+   "description": "The reference format and file used by LaTeX. A .bib file holds entries such as @article{key, …}, cited with \\cite{key}. See Overleaf."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "biblatex",
+   "description": "A newer LaTeX package for bibliographies, used with the biber program, with styles set in the preamble."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Citation key",
+   "description": "The short name of a reference in LaTeX, such as kucsko2013nanometre, used in \\cite{…}."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Hallucinated reference",
+   "description": "A reference made up by an AI: often real authors and a likely journal, but a title that doesn't exist and a DOI that opens another paper. Find them with the fake reference checker."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Retraction",
+   "description": "The withdrawal of a published paper because of serious errors or misconduct. Check with the retracted paper checker."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Retraction notice",
+   "description": "The publisher's statement that a paper is retracted. It has its own DOI, which is sometimes cited by mistake instead of the paper."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Correction (erratum, corrigendum)",
+   "description": "A published fix to part of a paper. The paper stands, but check the part you cite."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Expression of concern",
+   "description": "A publisher's warning that a paper may be unreliable while questions are investigated."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Retraction Watch",
+   "description": "A blog and database that tracks retracted papers. Its database is now open and included in Crossref's data."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "PubPeer",
+   "description": "A website where researchers discuss and report problems with published papers."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Preprint",
+   "description": "A paper shared before peer review, for example on arXiv, bioRxiv or SSRN. Say so when you cite one."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Peer review",
+   "description": "Experts checking a paper before a journal publishes it. It doesn't guarantee every reference is correct."
+  },
+  {
+   "@type": "DefinedTerm",
+   "name": "Claim check",
+   "description": "Checking that a cited paper actually says what your sentence says it does. Citrello shows the passage and a verdict."
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="tiles" aria-hidden="true"></div>
+<header class="wrap nav"><a class="logo" href="/">citr<span>ello</span></a>
+  <nav aria-label="Main">
+    <a href="/check">Check a paper</a>
+    <a href="/research-map">Research map</a>
+    <a href="/word/">Word</a>
+    <a href="/connect">ChatGPT &amp; Claude</a>
+    <a href="/extension">Extension</a>
+    <a class="nav-cta" href="/app/">Open app</a>
+  </nav></header>
+<main class="wrap art" id="main">
+<p class="crumb"><a href="/guides/">Guides and tools</a> › Glossary</p>
+<h1>Referencing glossary</h1>
+<p class="lead">The words you meet when citing sources, in plain English. From "et al." to "retraction notice".</p>
+<section class="wide"><dl><dt id="citation">Citation</dt><dd>The short pointer in your text to a source, such as (Smith, 2020), Smith (2020) or [1]. It leads the reader to the full reference.</dd><dt id="reference">Reference</dt><dd>The full details of a source in your list at the end: authors, year, title, journal, volume, pages and DOI.</dd><dt id="reference-list-vs-bibliography">Reference list vs bibliography</dt><dd>A reference list holds only what you cited. A bibliography can also include sources you read but didn't cite. Your style guide says which to use.</dd><dt id="works-cited">Works Cited</dt><dd>MLA's name for the reference list.</dd><dt id="in-text-citation">In-text citation</dt><dd>A citation inside your sentences. Author–date styles (APA, Harvard) give author and year; numbered styles (IEEE, Vancouver) give a number.</dd><dt id="citation-style">Citation style</dt><dd>The rules for how citations and references look: APA, MLA, Harvard, Chicago, IEEE, Vancouver and thousands of journal styles. See the <a href="/citation-generator">citation generator</a>.</dd><dt id="csl-citation-style-language">CSL (Citation Style Language)</dt><dd>An open format for describing citation styles. Zotero, Mendeley and Citrello use the same library of more than 10,000 CSL styles.</dd><dt id="author-date-style">Author–date style</dt><dd>A style that cites author and year in the text, such as APA, Harvard and Chicago author-date. The list is alphabetical.</dd><dt id="numbered-style">Numbered style</dt><dd>A style that cites a number in the text, such as IEEE and Vancouver. The list follows the order of first citation.</dd><dt id="et-al">et al.</dt><dd>Latin for "and others". Used for works with many authors: in APA from three authors in the text; in Vancouver after the first six in the list.</dd><dt id="doi-digital-object-identifier">DOI (Digital Object Identifier)</dt><dd>A permanent ID for a paper, chapter or dataset, such as 10.1038/nature12373. Put https://doi.org/ in front to open it. Check that it opens the right paper with the <a href="/doi-checker">DOI checker</a>.</dd><dt id="crossref">Crossref</dt><dd>The organisation where most publishers register their papers' DOIs and details. Reference checkers and generators look papers up there.</dd><dt id="openalex">OpenAlex</dt><dd>A free, open index of scholarly works, authors and institutions, including many books and reports missing from Crossref.</dd><dt id="datacite">DataCite</dt><dd>Registers DOIs for datasets, software and many preprints and theses.</dd><dt id="pubmed-and-pmid">PubMed and PMID</dt><dd>PubMed is the US National Library of Medicine's database of biomedical literature; a PMID is a paper's PubMed ID.</dd><dt id="orcid">ORCID</dt><dd>A free ID for researchers, so your work is linked to you even if your name is shared or changes.</dd><dt id="reference-manager">Reference manager</dt><dd>Software that keeps your sources and puts citations and reference lists into your writing, such as Zotero, Mendeley, EndNote and Citrello. See <a href="/guides/best-free-reference-manager">the best free ones</a>.</dd><dt id="cite-while-you-write">Cite While You Write</dt><dd>EndNote's Word plugin. Most reference managers have one: Zotero's Word plugin, Mendeley Cite, Citrello for Word.</dd><dt id="ris">RIS</dt><dd>A plain-text file format for moving references between reference managers.</dd><dt id="bibtex-and-bib">BibTeX and .bib</dt><dd>The reference format and file used by LaTeX. A .bib file holds entries such as @article{key, …}, cited with \cite{key}. See <a href="/overleaf">Overleaf</a>.</dd><dt id="biblatex">biblatex</dt><dd>A newer LaTeX package for bibliographies, used with the biber program, with styles set in the preamble.</dd><dt id="citation-key">Citation key</dt><dd>The short name of a reference in LaTeX, such as kucsko2013nanometre, used in \cite{…}.</dd><dt id="hallucinated-reference">Hallucinated reference</dt><dd>A reference made up by an AI: often real authors and a likely journal, but a title that doesn't exist and a DOI that opens another paper. Find them with the <a href="/fake-reference-checker">fake reference checker</a>.</dd><dt id="retraction">Retraction</dt><dd>The withdrawal of a published paper because of serious errors or misconduct. Check with the <a href="/retraction-checker">retracted paper checker</a>.</dd><dt id="retraction-notice">Retraction notice</dt><dd>The publisher's statement that a paper is retracted. It has its own DOI, which is sometimes cited by mistake instead of the paper.</dd><dt id="correction-erratum-corrigendum">Correction (erratum, corrigendum)</dt><dd>A published fix to part of a paper. The paper stands, but check the part you cite.</dd><dt id="expression-of-concern">Expression of concern</dt><dd>A publisher's warning that a paper may be unreliable while questions are investigated.</dd><dt id="retraction-watch">Retraction Watch</dt><dd>A blog and database that tracks retracted papers. Its database is now open and included in Crossref's data.</dd><dt id="pubpeer">PubPeer</dt><dd>A website where researchers discuss and report problems with published papers.</dd><dt id="preprint">Preprint</dt><dd>A paper shared before peer review, for example on arXiv, bioRxiv or SSRN. Say so when you cite one.</dd><dt id="peer-review">Peer review</dt><dd>Experts checking a paper before a journal publishes it. It doesn't guarantee every reference is correct.</dd><dt id="claim-check">Claim check</dt><dd>Checking that a cited paper actually says what your sentence says it does. Citrello shows the passage and a verdict.</dd></dl></section>
+
+<section class="cta"><div class="grow"><h2>Write with AI, without fake references</h2><p>Citrello is a free, open-source reference manager. It checks your references, puts live citations in Word and Overleaf, switches between 10,000+ citation styles in one click, and lets Claude or ChatGPT cite only papers in your library.</p></div><a class="btn" href="/app/">Open Citrello free</a></section>
+</main>
+<footer>
+  <div class="tiles" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <a class="logo" href="/">citr<span>ello</span></a>
+    <p>References, the sweet part.</p>
+    <nav aria-label="Footer">
+      <a href="/check">Check a paper</a>
+      <a href="/research-map">Research map</a>
+      <a href="/word/">Word</a>
+      <a href="/connect">ChatGPT and Claude</a>
+      <a href="/extension">Extension</a>
+      <a href="/download">Desktop app</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/guides/">Free tools and guides</a>
+      <a href="https://github.com/citrello/citrello">GitHub</a>
+      <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+      <a href="https://github.com/citrello/citrello/blob/main/LICENSE">Licence (AGPL)</a>
+    </nav>
+    <p class="small">© 2026 Armin Hosseinghorbani. Citrello™ is a trademark of Armin Hosseinghorbani.</p>
+  </div>
+</footer>
+
+</body>
+</html>
