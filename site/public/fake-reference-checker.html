@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fake Reference Checker: Find AI-Made-Up References in Your Paper · Citrello</title>
+<meta name="description" content="Free fake reference checker for papers, theses and essays. Finds references ChatGPT or other AI made up, DOIs that open the wrong paper and retracted papers. Nothing to install.">
+<meta property="og:title" content="Fake reference checker for papers">
+<meta property="og:description" content="Free fake reference checker for papers, theses and essays. Finds references ChatGPT or other AI made up, DOIs that open the wrong paper and retracted papers. Nothing to install.">
+<meta property="og:url" content="https://citrello.app/fake-reference-checker">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://citrello.app/fake-reference-checker">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.art{padding:40px 24px 24px}
+.art .crumb{font-size:14px;color:var(--muted);margin:0 0 10px}.art .crumb a{color:var(--muted)}
+.art h1{font-size:clamp(38px,5vw,58px);margin-bottom:14px}
+.art .lead{font-size:20px;max-width:36em;margin:0 0 22px}
+.art section{max-width:46em;padding:28px 0 4px}
+.art h2{font-size:clamp(28px,3.4vw,38px);margin:0 0 12px}
+.art h3{font:700 19px Figtree,sans-serif;color:var(--ink);margin:18px 0 6px}
+.art p,.art li{font-size:17px}
+.art .box{background:var(--sky);border-radius:18px;padding:16px 20px;margin:14px 0}
+.art .ex{font-size:16px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--lemon);border-radius:10px;padding:10px 14px;margin:8px 0}
+.art table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}
+.art th,.art td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+.art th{color:var(--cobalt)}
+.art .tablewrap{overflow-x:auto;max-width:100%}
+.art .wide{max-width:none}
+.art .tool{background:var(--sky);border:3px solid var(--cobalt);border-radius:24px;padding:22px 24px;box-shadow:10px 10px 0 var(--lemon);margin:8px 0 18px;max-width:52em}
+.art .tool label{font-weight:700;display:block;margin-bottom:6px}
+.art textarea,.art input[type=text],.art select{font:inherit;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.art textarea{min-height:130px}
+.art .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.art .row select{width:auto}
+.art button.btn{border:0;cursor:pointer;font:700 16px Figtree,sans-serif}
+.art .btn.ghost{background:#fff;color:var(--cobalt);border:2px solid var(--cobalt)}
+.art .muted{color:var(--muted)}.art .small{font-size:14px}
+.art .notice{padding:12px 16px;border-radius:12px;margin-top:12px;font-size:15px}
+.art .notice.err{background:var(--bad-soft);color:var(--bad)}.art .notice.warn{background:var(--warn-soft);color:var(--warn)}
+.art .ref{background:#fff;border-radius:12px;padding:14px 16px;margin-top:12px;font-size:16px}
+.art ul.picks{list-style:none;padding:0;margin:8px 0}.art ul.picks li{margin:8px 0}
+.art ul.picks button{display:block;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px;font:600 16px Figtree,sans-serif;color:var(--cobalt);cursor:pointer;width:100%}
+.art ul.picks span{display:block;font-size:14px;color:var(--muted);padding:2px 14px}
+.art ul.res{list-style:none;padding:0;margin:14px 0 0}
+.art ul.res li{background:#fff;border-radius:12px;padding:12px 14px;margin:8px 0;border-left:5px solid var(--line)}
+.art ul.res li.problem{border-left-color:var(--bad)}.art ul.res li.check{border-left-color:var(--warn)}.art ul.res li.ok{border-left-color:var(--leaf)}
+.art ul.res .src{font-size:14px;color:var(--muted)}.art ul.res .rec{font-size:15px;margin:4px 0}
+.art .flag{font-size:15px;font-weight:700}.art .flag.problem{color:var(--bad)}.art .flag.check{color:var(--warn)}.art .flag.ok{color:var(--leaf)}.art .flag.info{color:var(--muted)}
+.art .cards{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;max-width:none}
+.art .cards li{background:var(--sky);border-radius:16px;padding:14px 18px}.art .cards a{font-weight:700}
+.art dl dt{font:700 19px Figtree,sans-serif;color:var(--cobalt);margin-top:22px}.art dl dd{margin:4px 0 0;font-size:17px}
+.art .cta{background:var(--sky);border-radius:22px;padding:24px 28px;margin:36px 0 64px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;max-width:none}
+.art .cta h2{font-size:28px;margin:0 0 4px}.art .cta p{margin:0}.art .cta .grow{flex:1;min-width:260px}
+.art .faq{padding:28px 0 8px}
+</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "Is this fake reference checker free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. It's free, you don't need an account, and your paper never leaves your computer."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can ChatGPT check if its own references are fake?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Not reliably. ChatGPT can make up references, and it can also tell you a made-up reference is real. A checker looks each reference up in scholarly databases instead."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Why does ChatGPT make up references?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "It writes text that looks like what usually comes next. A reference is a pattern of authors, title, journal and DOI, so it can write one that fits the pattern without the paper existing."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "What files can I check?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Word documents (.docx) and PDFs. It works with citations from Zotero, Mendeley, EndNote or Word, and with reference lists typed by hand."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does a flagged reference mean I cheated?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. Many flags are copying mistakes, a wrong DOI or a source that isn't in the databases. Check each flagged reference by hand and fix what's wrong."
+   }
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="tiles" aria-hidden="true"></div>
+<header class="wrap nav"><a class="logo" href="/">citr<span>ello</span></a>
+  <nav aria-label="Main">
+    <a href="/check">Check a paper</a>
+    <a href="/research-map">Research map</a>
+    <a href="/word/">Word</a>
+    <a href="/connect">ChatGPT &amp; Claude</a>
+    <a href="/extension">Extension</a>
+    <a class="nav-cta" href="/app/">Open app</a>
+  </nav></header>
+<main class="wrap art" id="main">
+<p class="crumb"><a href="/check">Reference checker</a> › Fake references</p>
+<h1>Fake reference checker for papers</h1>
+<p class="lead">Find the references in your paper that don't exist. Drop in a Word file or PDF, and Citrello looks up every reference. Free, no account, and your paper never leaves your computer.</p>
+<p><a class="btn" href="/check">Check my paper's references</a></p>
+<section aria-labelledby="what"><h2 id="what">What a fake reference looks like</h2>
+<p>A made-up reference rarely looks fake. AI tools such as ChatGPT write references that follow the pattern of real ones:</p>
+<ul><li><b>Real authors</b> who work in the field, so the names look right.</li>
+<li><b>A likely journal</b> and a believable year, volume and pages.</li>
+<li><b>A title that doesn't exist.</b> Search for it and nothing comes up.</li>
+<li><b>A DOI that opens something else</b>, or nothing at all.</li></ul>
+<p>That last point catches many people out. A DOI that works isn't proof. It has to open the paper in your reference.</p></section>
+<section aria-labelledby="example"><h2 id="example">A real example</h2>
+<p>In December 2026 we ran Citrello on about 1,500 papers published that year. 7 peer-reviewed papers in Q1–Q3 journals had references that can't be found anywhere, up to 10 of 62 in one paper. In one of them, a reference about a school sun-safety programme has a DOI that opens a study on online cannabis consultations. Both look like ordinary references. Only checking shows they're different papers. All the cases were reported on PubPeer.</p>
+<p>If this happens in peer-reviewed journals, it can happen in a thesis, an essay or a grant application. Supervisors, examiners and reviewers now click DOIs.</p></section>
+<section aria-labelledby="how"><h2 id="how">How the checker finds them</h2>
+<ol><li>It reads the reference list in your Word file or PDF, and your in-text citations.</li>
+<li>It looks up each reference on Crossref and doi.org, and gives the ones it can't find a second look on OpenAlex, which also lists many books and reports.</li>
+<li>It compares the paper each DOI opens with the title and authors in your reference.</li>
+<li>It flags references that can't be found, DOIs that open a different paper, retracted papers, duplicates, and citations with no entry in your list.</li></ol>
+<p>It runs in your browser, so your paper isn't uploaded. To check single DOIs, use the <a href="/doi-checker">DOI checker</a>. For retractions only, use the <a href="/retraction-checker">retracted paper checker</a>.</p></section>
+<section aria-labelledby="notfake"><h2 id="notfake">"Can't be found" doesn't always mean fake</h2>
+<p>Some real sources are missing from scholarly databases: older books, book chapters, reports, theses, conference talks and some very new papers. If the checker can't find one of these, look for it in your library catalogue or Google Scholar before you change anything. Treat a flag as "check this by hand", not as a verdict.</p>
+<p>And if you find a fake reference in someone else's published paper, say "can't be found" rather than accusing the authors. PubPeer is the usual place to report it.</p></section>
+<section aria-labelledby="stop"><h2 id="stop">Stop fake references at the source</h2>
+<p>Checking finds the problem after it happens. You can also stop AI from making references up: connect Claude or ChatGPT to your Citrello library, and they cite only papers in it, each checked on Crossref. Then Citrello's claim check shows whether the cited paper actually says what your sentence says. <a href="/connect">Connect Claude or ChatGPT</a>.</p>
+<p>Want the full method by hand? Read <a href="/guides/check-chatgpt-references">how to check if ChatGPT made up your references</a>.</p></section>
+<section class="faq" aria-labelledby="faq"><h2 id="faq">Questions</h2>
+<details><summary>Is this fake reference checker free?</summary><p>Yes. It's free, you don't need an account, and your paper never leaves your computer.</p></details>
+<details><summary>Can ChatGPT check if its own references are fake?</summary><p>Not reliably. ChatGPT can make up references, and it can also tell you a made-up reference is real. A checker looks each reference up in scholarly databases instead.</p></details>
+<details><summary>Why does ChatGPT make up references?</summary><p>It writes text that looks like what usually comes next. A reference is a pattern of authors, title, journal and DOI, so it can write one that fits the pattern without the paper existing.</p></details>
+<details><summary>What files can I check?</summary><p>Word documents (.docx) and PDFs. It works with citations from Zotero, Mendeley, EndNote or Word, and with reference lists typed by hand.</p></details>
+<details><summary>Does a flagged reference mean I cheated?</summary><p>No. Many flags are copying mistakes, a wrong DOI or a source that isn't in the databases. Check each flagged reference by hand and fix what's wrong.</p></details>
+</section>
+<section class="cta"><div class="grow"><h2>Write with AI, without fake references</h2><p>Citrello is a free, open-source reference manager. It checks your references, puts live citations in Word and Overleaf, switches between 10,000+ citation styles in one click, and lets Claude or ChatGPT cite only papers in your library.</p></div><a class="btn" href="/app/">Open Citrello free</a></section>
+</main>
+<footer>
+  <div class="tiles" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <a class="logo" href="/">citr<span>ello</span></a>
+    <p>References, the sweet part.</p>
+    <nav aria-label="Footer">
+      <a href="/check">Check a paper</a>
+      <a href="/research-map">Research map</a>
+      <a href="/word/">Word</a>
+      <a href="/connect">ChatGPT and Claude</a>
+      <a href="/extension">Extension</a>
+      <a href="/download">Desktop app</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/guides/">Free tools and guides</a>
+      <a href="https://github.com/citrello/citrello">GitHub</a>
+      <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+      <a href="https://github.com/citrello/citrello/blob/main/LICENSE">Licence (AGPL)</a>
+    </nav>
+    <p class="small">© 2026 Armin Hosseinghorbani. Citrello™ is a trademark of Armin Hosseinghorbani.</p>
+  </div>
+</footer>
+
+</body>
+</html>
