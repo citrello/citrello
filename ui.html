@@ -903,6 +903,21 @@
   <datalist id="projectList"></datalist>
 </main>
 </div>
+<div class="overlay hidden" id="ftAccess" role="dialog" aria-modal="true" aria-labelledby="ftAccessTitle">
+  <div class="welcome"><div class="wtiles" aria-hidden="true"></div><div class="wbody">
+    <h1 id="ftAccessTitle" style="font-size:28px">Before you start: your access</h1>
+    <p style="margin:0 0 10px">The extension opens each paper with <b>your own access</b>, as you would. It can only get the papers you can open yourself.</p>
+    <ul class="perks" style="margin:8px 0 12px">
+      <li><b>On campus or your university's Wi-Fi?</b> You're ready.</li>
+      <li><b>At home or travelling?</b> Turn on your <b>university VPN</b>, or sign in to your <b>library account</b> in this browser
+        (on a publisher's site: "Access through your institution"). Do it before you start.</li>
+      <li><b>Papers it can't open</b> don't stop it: they wait at the end, by site, so you can sign in and get them later.</li>
+    </ul>
+    <p class="small muted" style="margin:0 0 14px">It goes slowly (publishers don't allow fast downloading), so you can start it and leave it running.</p>
+    <label class="small" style="display:block;margin:0 0 16px"><input type="checkbox" id="ftAccessHide"> Don't show this again</label>
+    <div class="row"><button class="primary" id="ftAccessGo">I have access: get the full texts</button><button id="ftAccessNo">Cancel</button></div>
+  </div></div>
+</div>
 <div class="overlay hidden" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
   <div class="welcome"><div class="wtiles" aria-hidden="true"></div><div class="wbody">
     <div id="wStart">
@@ -2940,7 +2955,23 @@ async function findFree() {
   } catch (e) { $("ftGet").disabled = false; hide("ftFreeBarWrap"); impNote("err", esc(e.message)); }
 }
 const hide = (id) => show(id, false);
-IMPORT_ACTIONS.ftGet = () => (extVersion ? fetchWithExtension() : findFree());  // with the extension it reads open-access papers too
+// with the extension it reads open-access papers too; first a word about access (university network, VPN or library login)
+IMPORT_ACTIONS.ftGet = () => (extVersion ? accessFirst() : findFree());
+function accessFirst() {
+  let skip = false;
+  try { skip = localStorage.getItem("citrelloAccessOk") === "1"; } catch (e) { /* private window */ }
+  if (skip) return fetchWithExtension();
+  $("ftAccessHide").checked = false;
+  $("ftAccess").classList.remove("hidden");
+  $("ftAccessGo").focus();
+}
+$("ftAccessGo").onclick = () => {
+  if ($("ftAccessHide").checked) { try { localStorage.setItem("citrelloAccessOk", "1"); } catch (e) { /* private window */ } }
+  $("ftAccess").classList.add("hidden");
+  fetchWithExtension();
+};
+$("ftAccessNo").onclick = () => $("ftAccess").classList.add("hidden");
+$("ftAccess").addEventListener("keydown", (e) => { if (e.key === "Escape") $("ftAccess").classList.add("hidden"); });
 $("guide").addEventListener("change", (e) => {
   if (e.target.id !== "ftFiles" && e.target.id !== "ftFolder") return;
   const files = [...e.target.files]; e.target.value = ""; attachPdfs(files);

@@ -75,8 +75,19 @@ def test_extension_fetches_full_texts_and_adds_from_the_toolbar(tmp_path):
             page.click('.side button.navb[data-tab="papers"]')
             expect(page.locator("#ftWays")).to_contain_text("Every paper you can open")
             page.uncheck("#ftVerify")  # these references point at pretend pages on purpose: no online check
+            # first a word about access: university network, VPN or library login; nothing starts before the click
+            page.click("#ftGet")
+            box = page.locator("#ftAccess")
+            expect(box).to_be_visible()
+            expect(box).to_contain_text("university VPN")
+            expect(box).to_contain_text("library account")
+            page.screenshot(path=os.path.join(shots, "fulltext-access.png"))
+            assert not any(p.url.endswith("/fetch.html") for p in ctx.pages)
+            page.click("#ftAccessNo")
+            expect(box).to_be_hidden()
+            page.click("#ftGet")
             with ctx.expect_page() as fetch_page:
-                page.click("#ftGet")
+                page.click("#ftAccessGo")
             fp = fetch_page.value
             expect(fp.locator("#list li")).to_have_count(3, timeout=15000)
             fp.click("#start")
@@ -262,6 +273,7 @@ def test_extension_finds_the_pdf_and_sets_checks_aside_for_you(tmp_path):
             page.uncheck("#ftVerify")  # these references point at pretend pages on purpose: no online check
             with ctx.expect_page() as fetch_page:
                 page.click("#ftGet")
+                page.click("#ftAccessGo")
             fp = fetch_page.value
             fp.on("pageerror", lambda e: errors.append("fetch page: " + str(e)))
             fp.click("#start")
@@ -457,6 +469,7 @@ def test_extension_waits_for_pages_knows_platforms_and_runs_in_parallel(tmp_path
             page.uncheck("#ftVerify")  # these references point at pretend pages on purpose: no online check
             with ctx.expect_page() as fetch_page:
                 page.click("#ftGet")
+                page.click("#ftAccessGo")
             fp = fetch_page.value
             fp.click("#start")
             fp.wait_for_function("document.querySelectorAll('#list li.work').length >= 2", timeout=60000)  # two at once
@@ -978,6 +991,8 @@ def test_first_click_after_installing_and_no_second_scan(tmp_path):
             scans = lambda: sum(1 for n in page.evaluate("window.notes") if "Step 1 of 2" in n)  # noqa: E731
             with ctx.expect_page(timeout=90000) as fetch_page:  # the first click: the scan, then the fetch page opens
                 page.click("#ftGet")
+                page.check("#ftAccessHide")  # "Don't show this again"
+                page.click("#ftAccessGo")
             assert fetch_page.value.url.endswith("/fetch.html")
             # the import already checked both online (neither could be confirmed): no second scan before fetching
             assert page.evaluate("papersLib.items.every((i) => i.checked_online && i.reliability !== 'verified')")
@@ -990,8 +1005,9 @@ def test_first_click_after_installing_and_no_second_scan(tmp_path):
             cdp.send("Extensions.loadUnpacked", {"path": ext})
             page.wait_for_timeout(3000)
             with ctx.expect_page(timeout=30000) as fetch_page:
-                page.click("#ftGet")
+                page.click("#ftGet")  # (no access window this time: "Don't show this again")
             assert fetch_page.value.url.endswith("/fetch.html")
+            assert page.locator("#ftAccess").is_hidden()
             assert scans() == 0, page.evaluate("window.notes")
             assert not errors, errors
             b.close()
