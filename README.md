@@ -174,5 +174,10 @@ contributor licence agreement.
 Copyright © 2026 Armin Hosseinghorbani. Citrello™ is a trademark of Armin Hosseinghorbani; the AGPL covers
 the code, not the name or logo (see [TRADEMARKS.md](TRADEMARKS.md): forks are welcome under their own name).
 Citrello is licensed under the
-[GNU Affero General Public License v3.0 or later](LICENSE). Citation styles are from the
+[GNU Affero General Public License v3.0 or later](LICENSE).
+
+**What is not in this repository:** the Citrello browser extension and the server's paid parts (Claude's checks,
+payments and the admin dashboard) are developed privately. The extension is free to use from the browsers' stores;
+the server here runs without the paid parts (`bridge/src/ai.js`, `billing.js` and `admin.js` are stand-ins). Versions
+of them published here before 19 December 2026 remain available under the AGPL. Citation styles are from the
 [CSL project](https://citationstyles.org/) (CC BY-SA 3.0).

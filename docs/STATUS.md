@@ -87,7 +87,7 @@ bridge's `/api/oa-pdf`, DOI only, nothing stored); (4) the **browser extension**
 button replacing the bookmarklet, and "Fetch the missing ones with my access" (bulk, one paper every 10–20 s, in
 background tabs with the person's login; asks for site access on first use). Built by `packaging/build_extension.py`
 (Chrome/Edge zip, Firefox zip; artifacts of the "Build the browser extension" workflow); tested in Chromium with
-the web app (`tests/test_web_extension.py`). **Not yet in the stores** (Armin: store accounts and submissions).
+the web app (`tests/test_web_extension.py`). **Since 19 Dec 2026 the extension (and the server's paid parts) live in the private repository `citrello/citrello-private`**; see CLAUDE.md. **Not yet in the stores** (Armin: store accounts and submissions).
 The toolbar button opens a **panel** under the icon (like Mendeley/Zotero; Alt+Shift+C), not a window: the web app
 answers through its open tab (the extension opens one in the background if needed and leaves it), the desktop app
 directly (it accepts extension origins for /api/clip/ only).

@@ -1,5 +1,5 @@
 """Cite in Overleaf (extension/overleaf.js): the Cite panel's requests to Citrello (/api/clip/search, cite-add, cited,
-biblink) and the counts they add to. The panel itself is tested in a real browser in test_web_extension.py."""
+biblink) and the counts they add to. The panel itself (the extension, in the private repository) is tested in a real browser there."""
 import json
 import os
 import sys
@@ -89,18 +89,6 @@ def test_counted_as_features():
     assert not {name for rx, name in usage.REQUESTS if rx.search("POST /api/clip/search")}  # searching isn't counted
     js = open(os.path.join(ROOT, "bridge", "src", "features.js"), encoding="utf-8").read()
     assert "overleaf_cite:" in js and "overleaf_add:" in js
-
-
-def test_overleaf_script_is_packaged_and_off_by_default():
-    sys.path.insert(0, os.path.join(ROOT, "packaging"))
-    import build_extension as B
-    assert "overleaf.js" in B.FILES
-    man = json.load(open(os.path.join(ROOT, "extension", "manifest.json"), encoding="utf-8"))
-    # never at install: no Overleaf content script or host access in the manifest (registered when turned on)
-    assert not any("overleaf" in m for cs in man["content_scripts"] for m in cs["matches"])
-    assert not any("overleaf" in h for h in man["host_permissions"])
-    bg = open(os.path.join(ROOT, "extension", "background.js"), encoding="utf-8").read()
-    assert 'world: "MAIN"' in bg and "registerContentScripts" in bg
 
 
 def test_titles_without_html(lib):

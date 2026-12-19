@@ -18,6 +18,7 @@ import * as ai from "./ai.js";
 import * as billing from "./billing.js";
 import * as credits from "./credits.js";
 import * as cloud from "./cloud.js";
+import { admin } from "./admin.js";
 import * as biblink from "./biblink.js";
 
 export { Relay };
@@ -1091,7 +1092,7 @@ async function route(request, env, ctx) {
     } catch (e) { if (e instanceof cloud.CloudError) throw new HttpError(e.status, e.code, e.message); throw e; }
   }
 
-  if (path === "/admin" || path === "/admin/") return pages.admin();  // the dashboard; its numbers need the admin key
+  if (path === "/admin" || path === "/admin/") return admin();  // the dashboard; its numbers need the admin key
   if (path === "/admin/stats") return adminStats(request, env);
   if (path === "/admin/users") return adminUsers(request, env);
   if (path === "/admin/broadcast" && m === "POST") return adminBroadcast(request, env);

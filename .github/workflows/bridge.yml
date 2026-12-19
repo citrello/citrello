@@ -9,6 +9,9 @@ name: Deploy bridge (mcp.citrello.app)
 #   STRIPE_SECRET_KEY (optional)                   plans and payments (a restricted key; test key in the sandbox)
 #   RELEASES_TOKEN (optional)                      a GitHub token (fine-grained, public repositories read-only) so /api/latest
 #                                                  isn't refused by GitHub's limit for unsigned requests from shared addresses
+#   PRIVATE_REPO_TOKEN                             required: reads the private parts (citrello/citrello-private: Claude checks,
+#                                                  payments, the dashboard page), copied into bridge/src at test and deploy
+#                                                  (a fine-grained token: that repository only, Contents read-only)
 #   REVIEWER_CODE (optional)                       fixed sign-in code, exactly 8 digits (the code boxes take 8), for reviewer@citrello.app, the
 #                                                  account Claude's, ChatGPT's and Microsoft's reviewers test with
 on:
@@ -40,6 +43,17 @@ jobs:
         working-directory: bridge
     steps:
       - uses: actions/checkout@v4
+      - name: The private parts (Claude checks, payments, the dashboard page)
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          if [ -z "$PRIVATE_REPO_TOKEN" ]; then
+            echo "::error::Add the PRIVATE_REPO_TOKEN secret (read access to citrello/citrello-private). Without it the bridge would lose Claude checks and payments, so nothing is deployed."
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/citrello/citrello-private.git" "$RUNNER_TEMP/private"
+          cp "$RUNNER_TEMP/private/server/ai.js" "$RUNNER_TEMP/private/server/billing.js" "$RUNNER_TEMP/private/server/admin.js" src/
+          mkdir -p scripts && cp "$RUNNER_TEMP/private/server/stripe-setup.mjs" scripts/
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -102,6 +116,18 @@ jobs:
         working-directory: .
       - uses: actions/checkout@v4
         if: steps.ready.outputs.go == 'true'
+      - name: The private parts (Claude checks, payments, the dashboard page)
+        if: steps.ready.outputs.go == 'true'
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          if [ -z "$PRIVATE_REPO_TOKEN" ]; then
+            echo "::error::Add the PRIVATE_REPO_TOKEN secret (read access to citrello/citrello-private). Without it the bridge would lose Claude checks and payments, so nothing is deployed."
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/citrello/citrello-private.git" "$RUNNER_TEMP/private"
+          cp "$RUNNER_TEMP/private/server/ai.js" "$RUNNER_TEMP/private/server/billing.js" "$RUNNER_TEMP/private/server/admin.js" src/
+          mkdir -p scripts && cp "$RUNNER_TEMP/private/server/stripe-setup.mjs" scripts/
       - uses: actions/setup-node@v4
         if: steps.ready.outputs.go == 'true'
         with:
