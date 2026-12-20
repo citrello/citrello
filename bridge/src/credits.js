@@ -104,3 +104,22 @@ export async function give(env, email, amount, what = "given by admin") {
   ]);
   return balance(env, u.id);
 }
+
+// Claude's list prices (US dollars per million tokens, in / out) for the money view; a web search is $10 per 1,000.
+// A model not listed is priced like the Sonnet line.
+export const CLAUDE_PRICES = [
+  [/haiku-5/, 0.10, 0.50], [/haiku-4/, 1, 5], [/sonnet/, 2, 10], [/opus-5-5/, 4, 20], [/opus/, 5, 25],
+  [/fable-5-2|mythos-5-2/, 8, 40], [/fable|mythos/, 10, 50],
+];
+export function claudeCostMicro(model, tin, tout, searches = 0) {
+  const [, pin, pout] = CLAUDE_PRICES.find(([rx]) => rx.test(String(model || ""))) || [null, 2, 10];
+  return Math.round((tin || 0) * pin + (tout || 0) * pout + (searches || 0) * 10000);
+}
+// One Claude call, written down for the account that asked (src/ai.js calls it after each call)
+export async function logClaude(env, userId, what, model, tin, tout, searches = 0) {
+  try {
+    await env.DB.prepare(`INSERT INTO claude_costs (user_id, at, what, model, in_tokens, out_tokens, searches, cost_micro)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(userId, now(), what, String(model || ""), tin || 0, tout || 0, searches || 0,
+        claudeCostMicro(model, tin, tout, searches)).run();
+  } catch (e) { console.error("claude_costs", e.message); }  // never stops a check
+}

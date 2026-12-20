@@ -102,3 +102,29 @@ def test_plans_and_credits(mocks):
     # events Citrello doesn't use are acknowledged and ignored
     st, _, raw = call("POST", "/api/stripe/webhook", {"type": "charge.refunded", "data": {"object": {"id": "ch_1"}}})
     assert st == 200 and json.loads(raw)["ignored"] == "charge.refunded"
+
+
+def test_money_view(mocks):
+    """/admin/money (read key): each person's credits and the exact Claude cost of their checks, what their plan costs,
+    and Stripe's money by month (paid, fees, net)."""
+    assert call("GET", "/admin/money")[0] == 401
+    email = f"money{int(time.time())}@example.com"
+    me = sign_in(email)
+    sid = json.loads(call("POST", "/api/billing/checkout", {"plan": "student", "interval": "year"}, headers=me)[2])["url"].rsplit("/", 1)[1]
+    assert webhook("checkout.session.completed", sid)[0] == 200
+    assert call("POST", "/api/ai/judge", {"items": [ITEM]}, headers=me)[0] == 200
+    mocks["txs"][:] = [{"id": "txn_1", "type": "charge", "amount": 5000, "fee": 410, "net": 4590, "currency": "gbp",
+                        "created": int(time.time()) - 60},
+                       {"id": "txn_2", "type": "payout", "amount": -4590, "fee": 0, "net": -4590, "currency": "gbp",
+                        "created": int(time.time()) - 30}]
+    st, _, raw = call("GET", "/admin/money", headers={"Authorization": "Bearer testreader"})
+    assert st == 200, raw
+    m = json.loads(raw)
+    me_row = next(p for p in m["people"] if p["email"] == email)
+    assert me_row["plan"] == "student" and me_row["interval"] == "year"
+    assert me_row["price"] == {"amount": 50, "currency": "gbp", "interval": "year"} and me_row["per_month"] == 4.17
+    assert me_row["credits_30d"] == 3 and me_row["checks_30d"] == 1
+    assert me_row["claude_usd_30d"] > 0 and me_row["estimated"] is False  # written down per call
+    month = m["months"][-1]
+    assert month["gross"] == 50 and month["fees"] == 4.1 and month["net"] == 45.9 and month["payments"] == 1  # payouts aren't income
+    assert m["claude"]["logged_calls"] >= 1 and m["stripe_error"] is None

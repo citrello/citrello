@@ -9,6 +9,7 @@
 //   /api/me ...                account settings for the app
 //   /device/connect            the app's WebSocket
 //   /admin/stats|broadcast     user counts and feature emails (ADMIN_TOKEN)
+//   /admin/money               credits and Claude's cost per person, Stripe's money by month (read key)
 import { Relay } from "./relay.js";
 import { noteActive, placeOf, countUsage, aiOf, AI_SQL } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
@@ -926,8 +927,8 @@ async function adminCapacity(env, t) {
              limit_day: lim("LIMIT_EMAIL_DAY", 100), limit_month: lim("LIMIT_EMAIL_MONTH", 3000) },
     requests: { connector_today: sum("mcp_request", today), connector_peak_day_30d: peak("mcp_request"), limit_day: lim("LIMIT_REQUESTS_DAY", 100000) },
     claude: { calls_30d: sum("claude_calls", d30), in_tokens_30d: sum("claude_in_tokens", d30), out_tokens_30d: sum("claude_out_tokens", d30),
-              // Sonnet's list price (dollars per million tokens), for an estimate
-              est_cost_30d_usd: Math.round((sum("claude_in_tokens", d30) * 3 + sum("claude_out_tokens", d30) * 15) / 1e4) / 100 },
+              // the Sonnet line's list price ($2 / $10 per million tokens), for an estimate (exact per call: /admin/money)
+              est_cost_30d_usd: Math.round((sum("claude_in_tokens", d30) * 2 + sum("claude_out_tokens", d30) * 10) / 1e4) / 100 },
     unpaywall: { today: sum("unpaywall", today), peak_day_30d: peak("unpaywall"), limit_day: lim("LIMIT_UNPAYWALL_DAY", 100000) },
     doi_org: { today: sum("doi_org", today), peak_day_30d: peak("doi_org") },
     storage: { ...(r2 || {}), r2_on: !!r2, limit_bytes: lim("LIMIT_R2_BYTES", 10 * 1024 ** 3),
@@ -1045,6 +1046,114 @@ async function adminUsers(request, env) {
          FROM devices d WHERE d.user_id = u.id) AS places
       FROM users u ORDER BY u.created_at DESC, u.rowid DESC LIMIT ?2`).bind(t, limit).all();
   return json({ users: results.map((r) => ({ ...r, reviewer: isReviewer(env, r.email) })) });
+}
+
+// The money view (/admin/money): who uses credits and what their Claude checks cost, what each pays, and Stripe's
+// money in by month (gross, fees, net). Claude's cost is exact per call from claude_costs (since it started); credits
+// spent before that are priced at the average cost of a credit. Read-only (the read key works).
+async function stripeGet(env, path, params = {}) {
+  const q = new URLSearchParams(params).toString();
+  const r = await fetch(`${env.STRIPE_API_BASE || "https://api.stripe.com"}/v1${path}${q ? "?" + q : ""}`,
+    { headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Stripe-Version": "2025-03-31.basil" } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || `Stripe answered ${r.status}`);
+  return j;
+}
+
+async function adminMoney(request, env) {
+  requireReader(request, env);
+  const t = now(), d30 = t - 30 * 86400, day30 = new Date(d30 * 1000).toISOString().slice(0, 10);
+  const usd = (micro) => Math.round(micro / 100) / 1e4;  // dollars, to a hundredth of a cent
+  // the average cost of a credit: from the exact log once it has enough calls, else from the day counts of tokens
+  const log = await env.DB.prepare(`SELECT MIN(at) AS since, COUNT(*) AS calls, COALESCE(SUM(cost_micro), 0) AS micro FROM claude_costs`).first();
+  const since = log.since || t + 1;
+  const loggedCredits = (await env.DB.prepare("SELECT COALESCE(-SUM(delta), 0) AS n FROM credit_log WHERE delta < 0 AND at >= ?").bind(since).first()).n;
+  const tok = (await env.DB.prepare(`SELECT what, SUM(n) AS n FROM usage_counts WHERE day >= ? AND what IN ('claude_in_tokens', 'claude_out_tokens') GROUP BY what`)
+    .bind(day30).all()).results || [];
+  const tokN = (w) => (tok.find((x) => x.what === w) || {}).n || 0;
+  const credits30 = (await env.DB.prepare("SELECT COALESCE(-SUM(delta), 0) AS n FROM credit_log WHERE delta < 0 AND at >= ?").bind(d30).first()).n;
+  const perCredit = log.calls >= 20 && loggedCredits ? log.micro / loggedCredits
+    : credits30 ? credits.claudeCostMicro("sonnet", tokN("claude_in_tokens"), tokN("claude_out_tokens")) / credits30 : 0;
+  const { results } = await env.DB.prepare(`SELECT u.id, u.email, u.plan, u.plan_interval, u.plan_status, u.plan_until, u.plan_cancel,
+      u.stripe_subscription, u.created_at,
+      (SELECT COALESCE(-SUM(c.delta), 0) FROM credit_log c WHERE c.user_id = u.id AND c.delta < 0 AND c.at >= ?1) AS credits_30d,
+      (SELECT COALESCE(-SUM(c.delta), 0) FROM credit_log c WHERE c.user_id = u.id AND c.delta < 0 AND c.at >= ?1 AND c.at < ?3) AS unlogged_30d,
+      (SELECT COALESCE(-SUM(c.delta), 0) FROM credit_log c WHERE c.user_id = u.id AND c.delta < 0) AS credits_all,
+      (SELECT COALESCE(-SUM(c.delta), 0) FROM credit_log c WHERE c.user_id = u.id AND c.delta < 0 AND c.at < ?3) AS unlogged_all,
+      (SELECT COUNT(*) FROM credit_log c WHERE c.user_id = u.id AND c.delta < 0 AND c.at >= ?1) AS checks_30d,
+      (SELECT COALESCE(SUM(k.cost_micro), 0) FROM claude_costs k WHERE k.user_id = u.id AND k.at >= ?1) AS micro_30d,
+      (SELECT COALESCE(SUM(k.cost_micro), 0) FROM claude_costs k WHERE k.user_id = u.id) AS micro_all
+      FROM users u
+      WHERE EXISTS (SELECT 1 FROM credit_log c WHERE c.user_id = u.id AND c.delta < 0) OR (u.plan IS NOT NULL AND u.plan_until > ?2)
+      ORDER BY credits_30d DESC, credits_all DESC LIMIT 200`).bind(d30, t, since).all();
+  const stripeOn = !!env.STRIPE_SECRET_KEY;
+  let stripeError = null;
+  const people = [];
+  for (const r of results) {
+    const paying = r.plan && r.plan_until > t;
+    let price = null;
+    if (paying && stripeOn && r.stripe_subscription && people.filter((p) => p.price).length < 50) {
+      try {
+        const sub = await stripeGet(env, `/subscriptions/${encodeURIComponent(r.stripe_subscription)}`);
+        const p = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price;
+        if (p) price = { amount: p.unit_amount / 100, currency: p.currency, interval: (p.recurring || {}).interval || r.plan_interval };
+      } catch (e) { stripeError = e.message; }
+    }
+    const cost30 = r.micro_30d + r.unlogged_30d * perCredit;
+    people.push({
+      email: r.email, reviewer: isReviewer(env, r.email), joined: r.created_at,
+      plan: paying ? r.plan : null, interval: paying ? r.plan_interval : null, status: paying ? r.plan_status : null,
+      cancels: paying ? !!r.plan_cancel : false, renews_or_ends: paying ? r.plan_until : null,
+      price, per_month: price ? Math.round((price.interval === "year" ? price.amount / 12 : price.amount) * 100) / 100 : 0,
+      credits_30d: r.credits_30d, credits_all: r.credits_all, checks_30d: r.checks_30d,
+      claude_usd_30d: usd(cost30), claude_usd_all: usd(r.micro_all + r.unlogged_all * perCredit),
+      estimated: r.unlogged_all > 0,
+    });
+  }
+  // Stripe: money in by calendar month (last 6 months), from the balance transactions (what actually reached the account)
+  let months = null;
+  if (stripeOn) {
+    try {
+      const from = new Date(); from.setUTCMonth(from.getUTCMonth() - 5, 1); from.setUTCHours(0, 0, 0, 0);
+      const txs = [];
+      let after = null;
+      for (let page = 0; page < 10; page++) {
+        const j = await stripeGet(env, "/balance_transactions", { limit: "100", "created[gte]": String(Math.floor(from / 1000)),
+                                                                  ...(after ? { starting_after: after } : {}) });
+        txs.push(...(j.data || []));
+        if (!j.has_more || !j.data.length) break;
+        after = j.data[j.data.length - 1].id;
+      }
+      const by = {};
+      for (const x of txs) {
+        if (x.type === "payout" || x.type === "transfer") continue;  // money moving to the bank isn't income
+        const m = new Date(x.created * 1000).toISOString().slice(0, 7);
+        const b = by[m] = by[m] || { month: m, currency: x.currency, gross: 0, refunds: 0, fees: 0, net: 0, payments: 0, types: {} };
+        const refund = /refund|dispute/.test(x.type);
+        if (refund) b.refunds += x.amount; else { b.gross += x.amount; if (x.amount > 0) b.payments++; }
+        b.fees += x.fee; b.net += x.net; b.types[x.type] = (b.types[x.type] || 0) + 1;
+      }
+      months = Object.values(by).sort((a, b) => a.month.localeCompare(b.month))
+        .map((b) => ({ ...b, gross: b.gross / 100, refunds: b.refunds / 100, fees: b.fees / 100, net: b.net / 100 }));
+    } catch (e) { stripeError = e.message; }
+  }
+  // Claude's cost by calendar month (exact from the log; tokens at list price for days before it)
+  const claudeMonths = (await env.DB.prepare(`SELECT substr(day, 1, 7) AS month, what, SUM(n) AS n FROM usage_counts
+      WHERE what IN ('claude_in_tokens', 'claude_out_tokens') GROUP BY month, what`).all()).results || [];
+  const loggedMonths = (await env.DB.prepare(`SELECT strftime('%Y-%m', at, 'unixepoch') AS month, SUM(cost_micro) AS micro FROM claude_costs GROUP BY month`).all()).results || [];
+  const cm = {};
+  for (const r of claudeMonths) { const x = cm[r.month] = cm[r.month] || { month: r.month, tin: 0, tout: 0 }; if (r.what === "claude_in_tokens") x.tin = r.n; else x.tout = r.n; }
+  const claude_by_month = Object.values(cm).sort((a, b) => a.month.localeCompare(b.month)).map((x) => {
+    const lm = loggedMonths.find((l) => l.month === x.month);
+    return { month: x.month, usd_list_price_estimate: usd(credits.claudeCostMicro("sonnet", x.tin, x.tout)), usd_logged: lm ? usd(lm.micro) : null,
+             in_tokens: x.tin, out_tokens: x.tout };
+  });
+  return json({
+    people, months, claude_by_month, stripe_error: stripeError, stripe_on: stripeOn,
+    claude: { logged_since: log.since || null, logged_calls: log.calls, logged_usd: usd(log.micro), usd_per_credit: usd(perCredit),
+              credits_30d: credits30, usd_30d_estimate: usd(credits30 * perCredit) },
+    prices_note: "Claude at list prices (US dollars); Stripe amounts in the account's currency, after Stripe's fees in 'net'.",
+  });
 }
 
 async function adminBroadcast(request, env) {
@@ -1165,6 +1274,7 @@ async function route(request, env, ctx) {
   if (path === "/admin" || path === "/admin/") return admin();  // the dashboard; its numbers need the admin key
   if (path === "/admin/stats") return adminStats(request, env);
   if (path === "/admin/users") return adminUsers(request, env);
+  if (path === "/admin/money") return adminMoney(request, env);
   if (path === "/admin/broadcast" && m === "POST") return adminBroadcast(request, env);
   if (path === "/admin/subscribers.csv") return adminSubscribers(request, env);
 

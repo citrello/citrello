@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PRICES = {"citrello_student_monthly": ("price_sm", 600, "month"), "citrello_student_yearly": ("price_sy", 5000, "year"),
           "citrello_researcher_monthly": ("price_rm", 1800, "month"), "citrello_researcher_yearly": ("price_ry", 15000, "year")}
 BY_ID = {v[0]: k for k, v in PRICES.items()}
-STATE = {"sessions": {}, "subs": {}, "seen": []}
+STATE = {"sessions": {}, "subs": {}, "seen": [], "txs": []}  # txs: balance transactions (money in, fees, net)
 
 
 def price_obj(key):
@@ -54,6 +54,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/v1/subscriptions/"):
             s = STATE["subs"].get(u.path.rsplit("/", 1)[1])
             return self.reply(200, s) if s else self.reply(404, {"error": {"message": "No such subscription"}})
+        if u.path == "/v1/balance_transactions":
+            since = int((q.get("created[gte]") or ["0"])[0])
+            return self.reply(200, {"object": "list", "has_more": False, "data": [t for t in STATE["txs"] if t["created"] >= since]})
         self.reply(404, {"error": {"message": "unknown"}})
 
     def do_POST(self):
