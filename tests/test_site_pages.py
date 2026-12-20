@@ -25,3 +25,15 @@ def test_research_map_page():
         assert os.path.isfile(os.path.join(PUBLIC, src)), src
     assert all(' alt="' in tag for tag in re.findall(r"<img[^>]+>", s))
     assert "Refcite" not in s
+
+
+def test_no_page_sends_people_to_the_download():
+    """People should use the web app: no page links the desktop download (the page stays for the desktop app's own
+    update button, out of search results)."""
+    pages = [p for p in glob.glob(os.path.join(PUBLIC, "**", "*.html"), recursive=True)
+             if not os.path.relpath(p, PUBLIC).startswith(("app" + os.sep, "check-py" + os.sep))]
+    for p in pages:
+        assert 'href="/download' not in open(p, encoding="utf-8").read(), p
+    dl = open(os.path.join(PUBLIC, "download.html"), encoding="utf-8").read()
+    assert 'content="noindex"' in dl and 'href="/app/"' in dl
+    assert "citrello.app/download" not in open(os.path.join(PUBLIC, "sitemap.xml"), encoding="utf-8").read()
