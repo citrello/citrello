@@ -8,6 +8,11 @@ AI assistants (Claude, ChatGPT, Codex) through an MCP connector.
 Read **docs/STATUS.md** for where things stand, decisions already made, and the to-do list. The current project is
 the web app: **docs/WEB_APP_PLAN.md**. **docs/VALUE_PROPOSITION.html** is the value-proposition report.
 
+## Web app only (decided 20 Dec 2026)
+Citrello is a **web app** (citrello.app/app). The desktop app is no longer developed or offered: don't add desktop
+features, don't link to /download (it only tells desktop users how to move their library), and prefer removing
+desktop-only parts when touching them. `app.py` stays: it is the web app's request handler too (`webapp.py`).
+
 ## Two repositories
 - **citrello/citrello** (this one, public, AGPL): the app, connector, web app, Word add-in, website and the server.
 - **citrello/citrello-private** (private): the browser extension, and the server's paid parts (Claude prompts,
