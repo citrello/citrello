@@ -2,9 +2,10 @@
 
 **References, the sweet part.**
 
-Citrello is a free, open-source reference manager built for writing with AI. Your library lives on
-your computer and is shared by the Citrello app, Claude and Word:
-- **Claude:** every reference you or Claude adds is there in every Claude chat.
+Citrello is a free, open-source reference manager built for writing with AI. It runs in your browser at
+**[citrello.app/app](https://citrello.app/app)**: nothing to install. Your library lives in your browser and is shared
+with ChatGPT, Claude, Word and Overleaf:
+- **ChatGPT and Claude:** every reference you or your AI adds is there in every chat.
 - **Word:** documents get live citations in any of ~10,000 journal styles. Search them by journal name in Settings.
 - **Mendeley and Zotero:** import from and export to both, so nobody is locked in.
 
@@ -25,23 +26,16 @@ your computer and is shared by the Citrello app, Claude and Word:
   - **Projects:** group the references of each paper.
   - **Verify online:** checks a whole imported library and corrects its details from the
     publisher record.
-- **Claude connector:** Claude Desktop (and Claude Code) can search, add, organise, verify and
-  format your references, check the citations in a text, and write or restyle Word documents with
-  live citations. Install it from Settings → Claude (Citrello makes the `Citrello.mcpb` extension file for you).
-- **ChatGPT, Claude on the web and phone:** in ChatGPT, open Plugins and search for Citrello; in Claude, it's in
-  the connector directory (Settings → Connectors → Browse connectors). Sign in with a free Citrello account. Any
-  other app: add the connector `https://mcp.citrello.app/mcp`. Requests go through Citrello's bridge to your open
-  Citrello (the app or citrello.app/app), or to the cloud copy of your library when it's closed.
-- **Codex:** one click adds Citrello to the Codex app, CLI and IDE extension.
-- **Word tab (Windows)**
-  - **Insert / Edit citation:** a search dialog over your library, with page, prefix ("see") and
-    "year only" for *Smith et al. (2020)*.
-  - **Update citations:** renumbers and reformats everything and rebuilds the bibliography, as one
-    Undo step.
-  - **Citation style:** chooses the style for the document.
-  - **Click a citation** to see its reference in the status bar; **double-click** to edit it.
-- **Browser button:** a bookmark that adds the paper you're looking at, or a reference you've
-  selected on the page, even on sites that block robots.
+- **ChatGPT and Claude (web, desktop and phone):** they can search, add, organise, verify and format your
+  references, read your papers' full text, check the citations in a text, and write Word documents with live
+  citations. In ChatGPT, open Plugins and search for Citrello; in Claude, it's in the connector directory (Settings →
+  Connectors → Browse connectors). Sign in with a free Citrello account. Any other app (Codex, Claude Code...): add the
+  connector `https://mcp.citrello.app/mcp`. Requests go to your open Citrello tab, or to the cloud copy of your
+  library when it's closed.
+- **[Citrello for Word](https://citrello.app/word/)** (Word on Windows, Mac and the web): cite from your library,
+  live citations in any style, the reference list, and converting Zotero / Mendeley / EndNote citations.
+- **[Browser extension](https://citrello.app/extension):** adds the paper you're looking at, with its full text
+  through your own access, and fetches the full texts of your whole library.
 - **Documents: check and fix any paper.** Drop in a Word document, a PDF or a LaTeX project. It can come from
   Zotero, Mendeley (Desktop or Cite), EndNote or Word's own citations, be typed by hand, or be written with Claude
   using `[@Key]` markers. Citrello:
@@ -67,12 +61,9 @@ your computer and is shared by the Citrello app, Claude and Word:
     citation. Citrello makes the `.bbl` in the project's own `\bibliographystyle` (no LaTeX installation needed),
     removes comments and build files, and lists what would make arXiv fail: missing figures, file names that differ
     only in capitals, biblatex, citations missing from the `.bib`, file names arXiv refuses, more than 50 MB.
-  - **Keep a `.bib` file up to date:** Citrello rewrites it whenever a project changes. Use it with local
-    LaTeX, or with Overleaf through Dropbox or Git sync.
-  - **Claude and ChatGPT:** they can write `\cite{Key}`, give you the `.bib` for a project, check a LaTeX
-    project, and (Claude Code / Claude Desktop) make the arXiv `.zip`.
-- **Import from Zotero in one click:** reads the Zotero library on your computer directly (no account or key; Zotero
-  can stay open). Zotero collections become Citrello projects.
+  - **Overleaf:** a `.bib` link that Overleaf keeps up to date, and a Cite button in Overleaf's editor (with the
+    extension).
+  - **Claude and ChatGPT:** they can write `\cite{Key}` and give you the `.bib` for a project.
 - **Import / export:** RIS, BibTeX, biblatex and CSL-JSON (Mendeley, Zotero, EndNote and others), plus a
   Mendeley account (import and export) and a Zotero account (import).
 
@@ -81,81 +72,46 @@ your computer and is shared by the Citrello app, Claude and Word:
 get the report and a fixed copy. Citrello's own code runs inside the browser (Pyodide), so the paper never leaves
 your computer; only the reference lookups go to Crossref.
 
-## Install (Windows)
-1. **Download** `Citrello-windows.zip` from the
-   [latest release](https://github.com/citrello/citrello/releases/latest). Right-click it → **Extract All** into
-   a permanent folder (for example Documents\Citrello). Keep its two files together.
-2. **Start** `Citrello.exe`. Your browser opens Citrello's window.
-   - *Windows may say "Windows protected your PC" for new downloads: click **More info → Run
-     anyway**.*
-3. **Settings → Claude → Connect to Claude Desktop.** Citrello shows `Citrello.mcpb` in File Explorer;
-   drag it onto **Claude Desktop → Settings → Extensions** and click **Install**.
-4. **Settings → Word → Install Word button**, then restart Word.
-5. **Settings → Browser button:** drag **＋ Add to Citrello** onto your bookmarks bar.
-6. *Optional:* **Settings → Account:** sign in with your email to use ChatGPT or Claude on the web, then follow
-   the steps under **ChatGPT and Claude on the web**.
+## Start
+1. Open **[citrello.app/app](https://citrello.app/app)** and import your library (Zotero, Mendeley, EndNote, a .bib
+   or .ris file), or add papers by DOI.
+2. *Optional:* sign in with your email (Settings) to use ChatGPT and Claude: see
+   [citrello.app/connect](https://citrello.app/connect).
+3. *Optional:* [Citrello for Word](https://citrello.app/word/) (live citations in Word), the
+   [browser extension](https://citrello.app/extension) (add papers and their full text with your access), and
+   [Overleaf](https://citrello.app/overleaf).
 
-## Install (Mac, beta)
-For Macs with Apple silicon (M1 or newer). The Word tab is Windows-only for now.
-1. **Download** `Citrello-mac.zip` from the
-   [latest release](https://github.com/citrello/citrello/releases/latest). Unzip `Citrello-mac.zip` and drag
-   **Citrello** into **Applications**.
-2. **Open it the first time.** The app isn't signed with an Apple developer certificate yet, so macOS blocks
-   the first launch:
-   1. Double-click Citrello and click **Done** in the warning.
-   2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to "Citrello
-      was blocked". Confirm with your password.
-   3. Your browser opens Citrello's window. After this, Citrello opens normally.
-3. **Settings → Claude → Connect to Claude Desktop.** Finder shows `Citrello.mcpb`. Drag it onto
-   **Claude Desktop → Settings → Extensions** and click **Install**.
-4. Citrello has no Dock icon: it runs in your browser at `http://localhost:8585`. Close it with **Quit** in the
-   sidebar, and open the page again by starting Citrello.
+**Moving from the desktop app?** The desktop app isn't developed any more. Your library moves over in one file:
+see [citrello.app/download](https://citrello.app/download).
 
-## Using it with Claude
-Once installed, Citrello's tools are available in every Claude Desktop chat. For example:
+## Using it with ChatGPT and Claude
 - "Add 10.1016/j.renene.2016.10.066 to my Citrello library, project *Decommissioning review*."
 - "Write the introduction using my *Decommissioning review* references and give me a Word file in
   Elsevier Harvard style."
-- "Edit this paragraph but keep every [@…] marker." Then use Word's **Update citations**.
-- "Write the related-work section in LaTeX with \citep from my *Thesis* project, and give me the biblatex file."
+- "Edit this paragraph but keep every [@…] marker."
+- "Write the related-work section in LaTeX with \\citep from my *Thesis* project, and give me the biblatex file."
+- "Does the paper I cite in this sentence really say that?" (reads the paper's full text)
 
 ## Where your data is
-- **Library:** `%USERPROFILE%\Citrello\library.json` (or `$CITRELLO_HOME`). Keep the folder in
-  OneDrive or Dropbox to share it between computers. Back it up with Library → Export → CSL-JSON.
-- **Documents Claude creates:** `%USERPROFILE%\Citrello\Documents`.
-- **Extra styles:** `%USERPROFILE%\Citrello\styles`.
-- **Backups made by the Word tab before changes:** `%USERPROFILE%\Citrello\backups`.
+- **Library:** in your browser, on your computer (the browser's own storage for citrello.app). Download a backup
+  file now and then: Settings → Backup file.
+- **Cloud copy (if you sign in):** a copy of the library in the EU, so ChatGPT, Claude and Word can use it while
+  Citrello isn't open. See the [privacy policy](https://citrello.app/privacy).
 
-**Privacy:** your library stays on your computer. Citrello only goes online for these:
-- to look up references (Crossref, doi.org, the page you add);
-- to download citation styles;
-- to reach your Mendeley or Zotero account, if you connect them;
-- once a day, an anonymous usage count: a random install ID, the app version and the operating system
-  (turn it off in Settings → Account);
-- if you sign in, to keep the connection open for ChatGPT and Claude on the web.
+**Privacy:** Citrello only goes online to look up references (Crossref, doi.org, the page you add), download
+citation styles, reach your Mendeley or Zotero account if you connect them, keep the cloud copy if you sign in, and
+count anonymous feature use (turn it off in Settings). There is no other tracking.
 
-The account is optional. It stores your email, your computers and whether you want feature emails. See the
-[privacy policy](https://citrello.app/privacy). There is no other tracking.
-
-## Build from source
-Windows: requires Python 3.10+. Mac: `bash packaging/build_mac.sh` (builds `dist/Citrello.app`).
+## Development
+The web app is Citrello's Python running in the browser (Pyodide). `ui.html` is the interface; `app.py` answers its
+requests (in the browser through `webapp.py`).
 ```
-build_windows.bat
+pip install python-docx citeproc-py pypdf pybtex pytest playwright
+pytest -q                                   # unit tests
+python packaging/build_web_check.py         # build the web app into site/public/app
+(cd site/public && python -m http.server 8099)   # then open http://localhost:8099/app/
 ```
-The script creates `dist\Citrello.exe` and `dist\CitrelloMCP.exe`; the Claude extension (`Citrello.mcpb`) is
-built from the connector the first time you click Connect to Claude Desktop. To run
-without building, use `Start Citrello.bat` (needs `pip install python-docx citeproc-py pypdf`).
-
-Each push to this repository is tested, and each version tag (`v1.0.0`, …) builds the Windows files
-and attaches them to a GitHub release automatically. See `.github/workflows/build.yml`.
-
 The account and connector service is in [`bridge/`](bridge/README.md). It runs on Cloudflare Workers.
-
-Development setup:
-```
-pip install python-docx citeproc-py pypdf pytest
-pytest
-```
 
 ## Limits
 - **Mac:** the Mac version is a beta for Apple silicon, without the Word tab. Use Documents → Update for Word

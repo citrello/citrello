@@ -47,14 +47,14 @@ def test_check_from_the_home_page_to_the_app(tmp_path):
         page.wait_for_url("**/check*", timeout=30000)
         res = page.locator("#result")
         expect(res).to_contain_text("listed more than once", timeout=300000)
-        expect(page.locator("#result li")).not_to_have_count(0)
-        assert page.locator("#result li").count() <= 3  # a preview: the rest is in the app
+        expect(page.locator("#result > ul.iss li")).not_to_have_count(0)
+        assert page.locator("#result > ul.iss li").count() <= 3  # a preview: the rest is in the app (a glimpse, blurred)
         page.screenshot(path=os.path.join(shots, "web-check-preview.png"), full_page=True)
         page.click("#openApp")
         page.wait_for_url("**/app/**", timeout=30000)
         page.wait_for_selector("#webCover", state="detached", timeout=300000)
         expect(page.locator("#chkFix")).to_be_visible(timeout=300000)  # the same paper, all the results
-        expect(page.locator("#tab-documents")).to_contain_text("listed more than once")
+        expect(page.locator("#tab-home")).to_contain_text("listed more than once")
         expect(page.locator("#welcome")).to_be_hidden()
         page.click("#chkFix")  # fixing the paper: sign in first (free)
         expect(page.locator("#signinDlg")).to_be_visible()
@@ -75,5 +75,36 @@ def test_check_a_pdf_on_the_check_page(tmp_path):
         page.set_input_files("#file", pdf)
         expect(page.locator("#result")).to_contain_text("Cited but not in the reference list: [4]", timeout=300000)
         expect(page.locator("#openApp")).to_be_visible()
+        assert not errors, errors
+        b.close()
+
+
+def test_check_my_claims_free_from_the_check_page(tmp_path):
+    """Under the results: 'Then check your claims, free' with an example; its button carries the paper into the app,
+    which checks it, goes to the claims and asks for a free account (100 credits)."""
+    from playwright.sync_api import expect, sync_playwright
+    path, _ = make_papers(tmp_path)
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/check.html")
+        box = page.locator("#claimsBox")
+        expect(box).to_contain_text("100 free credits")  # said before any check too
+        expect(box.locator(".example")).to_contain_text("Partly supported")
+        page.set_input_files("#file", path)
+        expect(page.locator("#result")).to_contain_text("listed more than once", timeout=300000)
+        # right under the results now
+        assert page.evaluate("document.getElementById('result').nextElementSibling.id") == "claimsBox"
+        page.screenshot(path=os.path.join(shots, "web-check-claims.png"), full_page=True)
+        page.click("#claimsGo")
+        page.wait_for_url("**/app/**", timeout=30000)
+        page.wait_for_selector("#webCover", state="detached", timeout=300000)
+        expect(page.locator("#chkSrcPanel")).to_be_visible(timeout=300000)
+        expect(page.locator("#signinDlg")).to_be_visible(timeout=60000)
+        expect(page.locator("#siLead")).to_contain_text("100 free credits")
+        expect(page.locator("#welcome")).to_be_hidden()
         assert not errors, errors
         b.close()

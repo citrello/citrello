@@ -826,7 +826,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": True})
             if action == "verify":
                 bridge_client.finish_sign_in(str(b.get("email", "")).strip(), str(b.get("code", "")),
-                                             bool(b.get("newsletter")))
+                                             bool(b.get("newsletter")), bool(b.get("terms")))
+            elif action == "google":
+                bridge_client.google_sign_in(str(b.get("credential", "")), bool(b.get("newsletter")), bool(b.get("terms")))
+            elif action == "options":
+                return self.send(200, bridge_client.sign_in_options())
             elif action == "newsletter":
                 bridge_client.set_newsletter(bool(b.get("on")))
             elif action == "remove-device":
@@ -1194,6 +1198,13 @@ class Handler(BaseHTTPRequestHandler):
                                                            email=load_config().get("email"))
                     res = dict(fulltext.attach_pdf(data, it["key"]), how="added", created=created)
                 return self.send(200, res)
+            if path == "/api/clip/import-zotero":  # the extension read the open Zotero (its local API): import it
+                b = self.json_body()
+                entries, cols = b.get("items"), b.get("collections")
+                if not isinstance(entries, list) or not isinstance(cols or [], list):
+                    return self.send(400, {"error": "Nothing to import from Zotero."})
+                return self.send(200, library.import_zotero_entries(entries[:100000], cols or [],
+                                                                     str(b.get("project") or "").strip() or None))
             if path == "/api/clip/fulltext":  # browser button: the paper's text from its page, or its PDF
                 key = urllib.parse.unquote(self.headers.get("X-Key", "")).strip()
                 data = self.body()
@@ -1201,6 +1212,8 @@ class Handler(BaseHTTPRequestHandler):
                     check = self.headers.get("X-Check-Title") == "1"  # the bulk fetch: make sure it's this paper
                     return self.send(200, dict(fulltext.attach_pdf(data, key, check_title=check), how="pdf"))
                 b = json.loads(data or b"{}")
+                if b.get("from") == "zotero":  # the text Zotero extracted from the paper's PDF (its local API)
+                    return self.send(200, dict(fulltext.attach(key, fulltext.clean(str(b.get("text", ""))), "pdf"), how="pdf"))
                 return self.send(200, dict(fulltext.attach(key, fulltext.clean_page(str(b.get("text", ""))), "page"), how="page"))
             if path == "/api/library/delete":
                 return self.send(200, {"deleted": library.delete(self.json_body().get("keys", []))})

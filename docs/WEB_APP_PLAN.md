@@ -74,8 +74,8 @@ Today: ChatGPT / claude.ai → `mcp.citrello.app/mcp` → Durable Object → Web
   shared/group libraries and claim checking at scale. **Stored in the EU only** (D1 with EU jurisdiction).
 - **Word add-in (Office.js, AppSource):** yes, **but later**, after the web app has launched. The VBA tab stays in the
   desktop app until then.
-- **Desktop app:** **keep it, the web app leads** on citrello.app; desktop is the secondary download. Keep pursuing
-  SignPath and the Microsoft Store for its warnings.
+- **Desktop app:** ~~keep it, the web app leads~~ **Changed 20 Dec 2026: web app only.** The desktop app is no
+  longer developed or offered; citrello.app/download explains how to move a library to the web app.
 
 ### The questions as they were asked
 1. **Cloud copy (Phase B):** opt-in only, off by default, deletable, EU/UK storage? Free or part of "Plus"?

@@ -9,6 +9,7 @@ test("a failed request gets a fixed reason, never its text", () => {
     ["Error: From a web connector, only .bib, .ris files can be used.", "web_connector_file"],
     ["Error: This needs Citrello for desktop. In the web app, use the connector link in Settings instead.", "needs_desktop"],
     ["This needs Citrello open (it can only search...). Ask the user to open Citrello (citrello.app/app ...)", "needs_citrello_open"],
+    ["Error: While Citrello isn't open, references can only be added by DOI or a doi.org/publisher link with the DOI in it.", "needs_citrello_open"],
     ["Error: Ask the user to import Zotero from the Citrello app (Library → Import).", "needs_the_app"],
     ["Error: Unrecognised file. Use RIS (.ris), BibTeX (.bib), CSL-JSON (.json) or EndNote XML (.xml).", "file_unreadable"],
     ["Error: No reference with key 'Smith2020'. Use search_references.", "not_in_library"],

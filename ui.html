@@ -259,7 +259,42 @@
   label.link { color: var(--accent); text-decoration: underline; cursor: pointer; }
   mark { background: var(--lemon-soft); color: inherit; padding: 0 1px; border-radius: 3px; }
   /* Home: what you can do, each with a guided tour on the real screen */
-  .home { max-width: 1100px; }
+  .home { max-width: 1260px; }
+  /* Home: check and fix a paper (left), your setup and library (right) */
+  .hgrid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; max-width: 1260px; }
+  @media (max-width: 1050px) { .hgrid { grid-template-columns: 1fr; } }
+  .hlead { color: var(--muted); margin: 4px 0 0; font-size: 16px; }
+  .caps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+  @media (max-width: 760px) { .caps { grid-template-columns: 1fr 1fr; } }
+  .cap { all: unset; box-sizing: border-box; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+         padding: 11px 13px; display: flex; gap: 11px; align-items: flex-start; }
+  .cap:hover, .cap:focus-visible { border-color: var(--cobalt); box-shadow: 0 2px 10px rgba(29,63,143,.12); }
+  .cap i { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 16px; }
+  .cap b { display: block; font-size: 14.5px; color: var(--ink); } .cap small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+  .cap .pro { font: 700 10px var(--sans, Figtree, sans-serif); font-style: normal; background: var(--lemon); color: #14213d; border-radius: 99px;
+              padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-transform: uppercase; }
+  .c1 i { background: #fde3e1; } .c2 i { background: var(--sky); } .c3 i { background: var(--ok-soft, #e1f0e5); }
+  .c4 i { background: var(--lemon-soft); } .c5 i { background: #efe4fb; } .c6 i { background: #e0f2f4; }
+  .hmain #chkCard { border: 2px solid var(--cobalt); box-shadow: 8px 8px 0 var(--lemon); }
+  .hmain #chkDrop { padding: 34px 20px; } .hmain #chkDropText strong { font: 400 24px/1.2 var(--serif); color: var(--cobalt); }
+  .hside .card { margin-bottom: 14px; } .hside h3 { font: 400 21px/1.2 var(--serif); color: var(--cobalt); margin: 0; }
+  .setup .prog { display: flex; gap: 14px; align-items: center; margin: 10px 0 8px; }
+  .setup .ring { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .setup .ring b { width: 44px; height: 44px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 15px; }
+  .setup .step { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .setup .step .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; }
+  .setup .step .dot.ok { background: var(--leaf); color: #fff; } .setup .step .dot.no { border: 2px solid var(--line); }
+  .setup .step > div { flex: 1; } .setup .step small { display: block; color: var(--muted); font-size: 12px; }
+  .setup .step button, .setup .step a.btn { font-size: 13px; padding: 5px 12px; }
+  .hlib .n { font: 400 34px/1.1 var(--serif); color: var(--ink); margin: 6px 0 2px; } .hlib .n span { font: 500 14px var(--sans, Figtree, sans-serif); color: var(--muted); }
+  .hlib .srcs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
+  .hlib .srcs span { font-size: 12px; font-weight: 700; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; background: var(--bg); }
+  .gift { background: var(--lemon-soft); color: var(--ink); border-radius: 14px; padding: 12px 14px; font-size: 13.5px; }
+  .gift:empty { display: none; }
+  .howto { margin-top: 14px; } .howto a { display: block; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600;
+                                          color: var(--cobalt); text-decoration: none; }
+  .howto a::after { content: " ↗"; font-weight: 400; color: var(--muted); } .howto a:hover { text-decoration: underline; }
+
   .home h1 { font-size: 36px; }
   .home-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
   .home-guides { color: var(--muted); white-space: nowrap; }
@@ -335,6 +370,22 @@
   dialog.guide.sheet .g-dots, dialog.guide.sheet #gBack { display: none; }
   .g-sec { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
   .g-sec:first-child { border-top: 0; }
+  .g-sec.noart { grid-template-columns: 1fr; }
+  .src-busy { display: inline-flex; gap: 8px; align-items: center; background: var(--sky); color: var(--cobalt); font-weight: 600;
+              font-size: 13.5px; border-radius: 10px; padding: 6px 12px; }
+  .zpanel { border: 2px solid var(--cobalt); border-radius: 14px; padding: 16px 18px; background: var(--card); }
+  .zpanel.warn { border-color: #e0a800; background: var(--lemon-soft); } .zpanel.ok { border-color: var(--leaf); }
+  .zpanel.err { border-color: var(--err, #b3261e); }
+  .zpanel h4 { font: 400 22px/1.25 var(--serif); color: var(--cobalt); margin: 2px 0 8px; }
+  .zpanel .zstep { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .zpanel ol { margin: 6px 0 12px; padding-left: 20px; } .zpanel li { margin: 5px 0; }
+  .zpanel .zart { max-width: 340px; margin: 6px 0 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .zpanel .zart svg { display: block; width: 100%; height: auto; }
+  .zpanel .zbar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 10px 0 6px; }
+  .zpanel .zbar i { display: block; height: 100%; width: 0; background: var(--leaf); transition: width .3s; }
+  .zpanel .zwait::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%;
+    border: 2px solid var(--muted); border-top-color: transparent; animation: zspin 1s linear infinite; vertical-align: -1px; }
+  @keyframes zspin { to { transform: rotate(360deg); } } .g-sec.noart details summary { cursor: pointer; }
   .g-sec-art { border-radius: 10px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
   .g-sec-art svg { display: block; width: 100%; height: auto; }
   .g-sec h3 { margin: 0 0 4px; } .g-sec p { margin: 0 0 10px; } .g-sec .drop { margin-top: 4px; padding: 16px; }
@@ -459,6 +510,17 @@
   .welcome .wrow input { flex: 1; min-width: 200px; }
   .welcome .fine { font-size: 13px; color: var(--muted); margin: 16px 0 0; }
   .welcome .skip { margin-top: 14px; }
+  .welcome .wlead { margin: 0; font-size: 16px; }
+  .welcome .wgift { background: var(--lemon-soft); color: var(--cobalt); font-weight: 700; padding: 1px 8px; border-radius: 8px; white-space: nowrap; }
+  .welcome .wtick, #signinDlg .wtick { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin-top: 10px; line-height: 1.4; }
+  .welcome .wtick input, #signinDlg .wtick input { margin-top: 3px; flex: none; }
+  .welcome .wgoogle, #signinDlg .wgoogle { min-height: 44px; margin: 4px 0 0; cursor: pointer; }
+  .wgoogle.locked > div { opacity: .45; pointer-events: none; }
+  .welcome .wor, #signinDlg .wor { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0 4px; }
+  .wor::before, .wor::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .welcome .wlook { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .welcome .wnext { background: var(--sky, #eef3ff); border-radius: 14px; padding: 14px 16px; margin: 14px 0 4px; }
+  .welcome a.btn { display: inline-block; text-decoration: none; }
   @media (max-width: 1180px) { .lib { grid-template-columns: 1fr; } .detail { position: static; max-height: none; } }
   @media (max-width: 760px) {
     .app { grid-template-columns: 1fr; }
@@ -481,7 +543,6 @@
     <button class="navb" data-tab="home">Home</button>
     <button class="navb active" data-tab="library">Library <small id="navCount"></small></button>
     <button class="navb" data-tab="papers">Full texts <small id="navFt"></small></button>
-    <button class="navb" data-tab="documents">Documents</button>
     <button class="navb" data-tab="map">Research map</button>
     <button class="navb hidden" data-tab="settings" tabindex="-1" aria-hidden="true">Settings</button>
   </nav>
@@ -518,29 +579,70 @@
   </div>
   <!-- ================= HOME ================= -->
   <section id="tab-home" class="home hidden">
-    <div class="page-head home-head"><div><h1>What would you like to do?</h1>
-      <p id="homeLead">Pick one: Citrello shows you each click.</p></div>
-      <label class="small home-guides"><input type="checkbox" id="guidesOn" checked> Show step-by-step guides</label></div>
+   <div class="hgrid">
+    <div class="hmain">
+    <div class="page-head home-head"><div><h1>Check and fix your paper</h1>
+      <p class="hlead">Drop in your manuscript. Citrello reads every citation and reference, then you choose what to fix.</p></div></div>
     <div class="tour-resume hidden" id="tourResume"><span id="tourResumeText"></span>
       <span><button class="primary" id="tourResumeGo">Carry on</button> <button class="link" id="tourResumeDrop">Forget it</button></span></div>
-    <div class="home-sec home-main">
-    <div class="home-tiles big">
-      <button class="home-tile" data-tour="sources"><b>Check my claims</b><span class="ht-text">Claude reads each paper you cite and shows the sentence that backs what you wrote.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="check"><b>Check a paper</b><span class="ht-text">References that don't exist, retracted papers, wrong details: found and fixed.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile g2" data-tour="ai"><b>Write with Claude or ChatGPT</b><span class="ht-text">They cite only papers in your library.</span><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile g3" data-tour="library"><b>Bring my library</b><span class="ht-text">From Zotero, Mendeley or EndNote, checked online.</span><span class="ht-go">Show me how →</span></button>
+    <div class="caps" aria-label="What Citrello does with your paper">
+      <button class="cap c1" data-cap-tour="check"><i aria-hidden="true">⚠️</i><span><b>Find bad references</b><small>Made-up, retracted, wrong DOIs, wrong years</small></span></button>
+      <button class="cap c3" data-cap-tour="check"><i aria-hidden="true">✔️</i><span><b>Correct the details</b><small>From the publisher's own record</small></span></button>
+      <button class="cap c2" data-cap-tour="fix"><i aria-hidden="true">🔗</i><span><b>Make citations live</b><small>Typed, or from Zotero, Mendeley, EndNote: one click</small></span></button>
+      <button class="cap c4" data-cap-tour="fix"><i aria-hidden="true">🎨</i><span><b>Change the style</b><small>APA, IEEE, Nature… 10,000 journal styles</small></span></button>
+      <button class="cap c5" data-cap-tour="sources"><i aria-hidden="true">🔍</i><span><b>Check your claims <em class="pro">Claude</em></b><small>Does the paper really say what you wrote?</small></span></button>
+      <button class="cap c6" data-cap-tour="sources"><i aria-hidden="true">➕</i><span><b>Find a citation <em class="pro">Claude</em></b><small>A paper in your library that backs a sentence</small></span></button>
+    </div>
+    <div class="card" id="chkCard">
+            <label class="drop" id="chkDrop"><input type="file" id="chkFile" accept=".docx,.pdf,.tex,.ltx,.zip,.bib" hidden>
+        <div id="chkDropText"><strong>Drop your paper here</strong> or choose it
+          <div class="small muted" style="margin-top:4px">Word, PDF, LaTeX or Overleaf .zip</div></div></label>
+      <p class="drop-privacy" id="chkPrivacy">🔒 Your paper never leaves your computer. To check a claim, Claude sees only that
+        sentence and short passages of the papers it cites.</p>
+      <div id="chkResult"></div>
+      <div id="texResult"></div>
+    </div>
+
+    <div class="card web-only" id="overleafCard">
+      <h2>Writing in Overleaf?</h2>
+      <p class="muted small" style="margin:0 0 8px">Two steps, free, no Overleaf Premium needed.</p>
+      <p style="margin:0"><b>1. Your references in Overleaf, kept up to date.</b> A private link to your library's .bib that Overleaf reads.</p>
+      <div id="ovlLink" style="margin:6px 0 10px"><button class="primary" id="ovlLinkMake">Get my .bib link</button></div>
+      <p style="margin:0"><b>2. Cite inside Overleaf.</b> With the Citrello browser extension, a <b>Cite</b> button appears in Overleaf's editor:
+        search your library, click, and <code>\cite{key}</code> goes where you're typing. Paste a DOI to add a new paper and cite it in one go.</p>
+      <div class="row" id="ovlExt" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card desktop-only" id="latexCard">
+      <h2>Keep a .bib file up to date</h2>
+      <p class="muted small" style="margin:0">Citrello rewrites the file whenever the project's references change, with the same keys as always. For LaTeX on your computer (VS Code, TeXstudio…) or a folder synced with Overleaf through Dropbox or Git.</p>
+      <div id="bxList"></div>
+      <div class="row">
+        <input type="text" id="bxProject" list="projectList" placeholder="Project (empty = whole library)" style="max-width:220px">
+        <input type="text" id="bxPath" class="grow" placeholder="Folder or .bib file, e.g. C:\Users\you\Thesis\references.bib">
+        <select id="bxFormat"><option value="bibtex">BibTeX</option><option value="biblatex">biblatex</option></select>
+        <button class="primary" id="bxAdd">Keep updated</button>
+      </div>
+      <div id="bxMsg"></div>
     </div>
     </div>
-    <div class="home-sec home-more"><h2 class="home-group">More</h2>
-    <div class="home-tiles mini">
-      <button class="home-tile" data-tour="aicheck"><b>Check references an AI gave me</b><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="cites"><b>Citations match the list</b><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="fix"><b>Typed references → live citations</b><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="cite"><b>Cite in Word</b><span class="ht-go">Show me how →</span></button>
-      <button class="home-tile" data-tour="latex"><b>LaTeX and Overleaf</b><span class="ht-go">Show me how →</span></button>
-    </div>
-    </div>
-    <p class="small muted" style="margin-top:16px">Know your way around? Go straight to your <button class="link" data-go="library">library</button>.</p>
+    <aside class="hside" aria-label="Your setup and library">
+      <div class="card setup" id="setupCard"></div>
+      <div class="card hlib" id="homeLib"></div>
+      <div class="gift" id="homeCredits"></div>
+      <div class="card howto">
+        <h3>How-to guides</h3>
+        <p class="small muted" style="margin:2px 0 8px">Step by step, on citrello.app</p>
+        <a href="https://citrello.app/check" target="_blank" rel="noopener">Check a paper's references</a>
+        <a href="https://citrello.app/guides/check-chatgpt-references" target="_blank" rel="noopener">Check references an AI gave you</a>
+        <a href="https://citrello.app/connect" target="_blank" rel="noopener">Write with ChatGPT or Claude</a>
+        <a href="https://citrello.app/word/" target="_blank" rel="noopener">Cite in Word</a>
+        <a href="https://citrello.app/overleaf" target="_blank" rel="noopener">LaTeX and Overleaf</a>
+        <a href="https://citrello.app/extension" target="_blank" rel="noopener">Full texts with the extension</a>
+        <a href="https://citrello.app/research-map" target="_blank" rel="noopener">Your research map</a>
+      </div>
+    </aside>
+   </div>
   </section>
 
   <!-- ================= LIBRARY ================= -->
@@ -687,41 +789,6 @@
     <div id="mapOut"></div>
   </section>
 
-  <section id="tab-documents" class="hidden">
-    <div class="card" id="chkCard">
-      <h2>Check and fix a document</h2>
-            <label class="drop" id="chkDrop"><input type="file" id="chkFile" accept=".docx,.pdf,.tex,.ltx,.zip,.bib" hidden>
-        <div id="chkDropText"><strong>Drop your paper here</strong> or choose it
-          <div class="small muted" style="margin-top:4px">Word, PDF, LaTeX or Overleaf .zip</div></div></label>
-      <p class="drop-privacy" id="chkPrivacy">🔒 Your paper never leaves your computer. To check a claim, Claude sees only that
-        sentence and short passages of the papers it cites.</p>
-      <div id="chkResult"></div>
-      <div id="texResult"></div>
-    </div>
-
-    <div class="card web-only" id="overleafCard">
-      <h2>Writing in Overleaf?</h2>
-      <p class="muted small" style="margin:0 0 8px">Two steps, free, no Overleaf Premium needed.</p>
-      <p style="margin:0"><b>1. Your references in Overleaf, kept up to date.</b> A private link to your library's .bib that Overleaf reads.</p>
-      <div id="ovlLink" style="margin:6px 0 10px"><button class="primary" id="ovlLinkMake">Get my .bib link</button></div>
-      <p style="margin:0"><b>2. Cite inside Overleaf.</b> With the Citrello browser extension, a <b>Cite</b> button appears in Overleaf's editor:
-        search your library, click, and <code>\cite{key}</code> goes where you're typing. Paste a DOI to add a new paper and cite it in one go.</p>
-      <div class="row" id="ovlExt" style="margin-top:6px"></div>
-    </div>
-
-    <div class="card desktop-only" id="latexCard">
-      <h2>Keep a .bib file up to date</h2>
-      <p class="muted small" style="margin:0">Citrello rewrites the file whenever the project's references change, with the same keys as always. For LaTeX on your computer (VS Code, TeXstudio…) or a folder synced with Overleaf through Dropbox or Git.</p>
-      <div id="bxList"></div>
-      <div class="row">
-        <input type="text" id="bxProject" list="projectList" placeholder="Project (empty = whole library)" style="max-width:220px">
-        <input type="text" id="bxPath" class="grow" placeholder="Folder or .bib file, e.g. C:\Users\you\Thesis\references.bib">
-        <select id="bxFormat"><option value="bibtex">BibTeX</option><option value="biblatex">biblatex</option></select>
-        <button class="primary" id="bxAdd">Keep updated</button>
-      </div>
-      <div id="bxMsg"></div>
-    </div>
-  </section>
 
   <!-- ================= SETTINGS ================= -->
   <section id="tab-settings" class="hidden settings">
@@ -921,42 +988,40 @@
 <div class="overlay hidden" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
   <div class="welcome"><div class="wtiles" aria-hidden="true"></div><div class="wbody">
     <div id="wStart">
-      <h1 id="wTitle">Welcome to Citrello</h1>
-      <div class="web-only">
-        <p class="muted" style="margin:0">Your references, checked: here in the browser, in Word, and in ChatGPT and Claude. Nothing to install.</p>
-        <ul class="perks">
-          <li><b>Bring your library</b> from Zotero, Mendeley or EndNote, or paste a DOI, a link or a reference.</li>
-          <li><b>Check a paper</b> (Word, PDF or LaTeX): references that don't exist, retracted papers and wrong details, found and fixed.</li>
-          <li><b>Cite in Word</b>, and let <b>ChatGPT and Claude</b> cite only papers you really have.</li>
-        </ul>
-        <p class="small" style="margin:0 0 4px">Sign in with your email (free, no password) to keep your library safe in the cloud and use it in Word, ChatGPT and Claude.</p>
-      </div>
-      <div class="desktop-only">
-      <p class="muted" style="margin:0">Your library stays on this computer. A free account adds:</p>
+      <h1 id="wTitle">Create your free account</h1>
+      <p class="wlead" id="wLead"><span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote, with Claude.</p>
       <ul class="perks">
-        <li><b>ChatGPT and Claude on the web and phone</b> can use your library.</li>
-        <li><b>The same account on all your computers.</b></li>
-        <li><b>News about new features</b>, if you'd like it.</li>
+        <li><b>Check and fix a paper</b>: made-up and retracted references, wrong details, any citation style.</li>
+        <li><b>Your library, safe in your account</b>, and in Word, ChatGPT and Claude.</li>
       </ul>
-      </div>
-      <div class="wrow"><input type="email" id="wEmail" placeholder="Your email" autocomplete="email" aria-label="Your email">
+      <div id="wGoogleBox" class="hidden"><div id="wGoogleWrap" class="wgoogle locked" title="Tick “I agree” first"><div id="wGoogle"></div></div>
+        <div class="wor"><span>or with your email</span></div></div>
+      <div class="wrow"><input type="email" id="wEmail" placeholder="you@university.edu" autocomplete="email" aria-label="Your email">
         <button class="primary" id="wSend">Email me a code</button></div>
-      <label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="wNews"> Email me about new features (a few times a year)</label>
-      <div class="web-only" style="margin-top:12px"><button class="link" id="wWebStart">Try it first, without an account</button>
+      <label class="wtick"><input type="checkbox" id="wTerms"><span>I agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a>
+        and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>
+      <label class="wtick"><input type="checkbox" id="wNews"><span>Email me about new features and tips on research with AI (a few times a year). <span class="muted">Optional</span></span></label>
+      <p class="small muted" style="margin:10px 0 0">No password. Already have an account? The same buttons sign you in.</p>
+      <div class="web-only wlook"><button class="link" id="wWebStart">Just looking? Try it without an account</button>
         <span class="small muted">(your library then stays only in this browser)</span></div>
     </div>
     <div id="wCode" class="hidden">
       <h1>Check your email</h1>
       <p class="muted" style="margin:0" id="wSent"></p>
-      <div class="wrow"><input type="text" id="wCodeIn" inputmode="numeric" maxlength="8" placeholder="6-digit code" aria-label="Code">
+      <div class="wrow"><input type="text" id="wCodeIn" inputmode="numeric" maxlength="8" placeholder="6-digit code" aria-label="Code" autocomplete="one-time-code">
         <button class="primary" id="wVerify">Sign in</button></div>
       <button class="link" id="wBack" style="margin-top:10px">Use a different email</button>
     </div>
     <div id="wDone" class="hidden">
-      <h1>You're signed in</h1>
-      <p>Next: bring your library (<b>Library → Import</b>: Zotero, Mendeley or EndNote) or paste a DOI or a link into the search box.</p>
-      <p class="small">Citrello for Word: <a href="https://citrello.app/word/" target="_blank" rel="noopener">citrello.app/word</a>. ChatGPT and Claude: <b>Settings → Use Citrello in ChatGPT and Claude</b>.</p>
-      <div class="wrow"><button class="primary" id="wFinish">Start using Citrello</button></div>
+      <h1>You're in</h1>
+      <p style="margin:0 0 6px"><span class="wgift">🎁 100 free credits</span> are in your account.</p>
+      <div class="wnext web-only" id="wExtStep">
+        <b>One more step: add the Citrello browser extension</b>
+        <p class="small" style="margin:4px 0 10px">It gets your papers' full texts with your university access, so Claude can check your claims,
+          and adds papers to Citrello from any journal page. Free, one click.</p>
+        <a class="btn primary" id="wExt" href="https://chromewebstore.google.com/detail/gacnlcefeollfdigegohidlciicghpmf" target="_blank" rel="noopener">Add to Chrome or Edge</a>
+      </div>
+      <div class="wrow"><button id="wFinish">Start using Citrello</button></div>
     </div>
     <div id="wMsg"></div>
     <button class="link skip desktop-only" id="wSkip">Skip for now</button>
@@ -966,13 +1031,19 @@
 <dialog class="guide small-dlg" id="signinDlg" aria-labelledby="siTitle">
   <div class="g-head"><h2 id="siTitle">Sign in to Citrello</h2><button class="link" id="siClose" aria-label="Close">✕</button></div>
   <p class="muted" id="siLead">Claude checks your citations through your free Citrello account: 10 citations a month.</p>
-  <div id="siStep1"><label class="field">Your email<input type="email" id="siEmail" autocomplete="email" placeholder="you@university.edu"></label>
-    <div class="row"><button class="primary" id="siSend">Email me a code</button></div></div>
+  <div id="siStep1">
+    <div id="siGoogleBox" class="hidden"><div id="siGoogleWrap" class="wgoogle locked" title="Tick “I agree” first"><div id="siGoogle"></div></div>
+      <div class="wor"><span>or with your email</span></div></div>
+    <label class="field">Your email<input type="email" id="siEmail" autocomplete="email" placeholder="you@university.edu"></label>
+    <label class="wtick"><input type="checkbox" id="siTerms"><span>I agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a>
+      and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>
+    <label class="wtick"><input type="checkbox" id="siNews"><span>Email me about new features and tips on research with AI. <span class="muted">Optional</span></span></label>
+    <div class="row" style="margin-top:12px"><button class="primary" id="siSend">Email me a code</button></div></div>
   <div id="siStep2" class="hidden"><p id="siSent"></p>
     <label class="field">The 6-digit code<input type="text" id="siCode" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label>
     <div class="row"><button class="primary" id="siVerify">Sign in</button><button class="link" id="siBack">Use a different email</button></div></div>
   <div id="siMsg"></div>
-  <p class="small muted" style="margin-top:12px">No password: we email you a code each time. Your library stays on your computer.</p>
+  <p class="small muted" style="margin-top:12px">No password. New here? The same buttons make your free account, with 100 free credits.</p>
 </dialog>
 <dialog class="guide small-dlg" id="proDlg" aria-labelledby="proTitle">
   <div class="g-head"><h2 id="proTitle">Plans</h2><button class="link" id="proClose" aria-label="Close">✕</button></div>
@@ -1029,12 +1100,11 @@ document.querySelectorAll(".side button.navb").forEach((b) => b.onclick = () => 
   tabChosen = true;
   document.querySelectorAll(".side button.navb").forEach((x) => x.classList.toggle("active", x === b));
   window.scrollTo(0, 0);
-  ["home", "library", "papers", "documents", "map", "settings"].forEach((t) => show("tab-" + t, t === b.dataset.tab));
+  ["home", "library", "papers", "map", "settings"].forEach((t) => show("tab-" + t, t === b.dataset.tab));
   if (b.dataset.tab === "map") loadMap();
-  if (b.dataset.tab === "home") { renderResume(); renderTiles(); }
+  if (b.dataset.tab === "home") { renderResume(); renderTiles(); renderSetup(); if (!IS_WEB) loadBibExports(); }
   if (b.dataset.tab === "papers") { $("papersMsg").innerHTML = ""; loadPapers(); }
   if (b.dataset.tab === "library") loadLibrary();
-  if (b.dataset.tab === "documents") loadBibExports();
   if (b.dataset.tab === "settings") { loadAccount(); refreshAcct(); if (!status.web) { loadClaude(); loadCodex(); loadWord(); } }
 });
 
@@ -1291,6 +1361,16 @@ Object.assign(A, {
         <text class="a-mut" x="${x + 38}" y="190" text-anchor="middle">${name}</text>`;
     }).join(""));
   },
+  // Zotero 7's settings: the one box that lets the extension read the open Zotero (its local API)
+  zoteroAllow() {
+    return A.svg("Zotero settings, Advanced: the box 'Allow other applications on this computer to communicate with Zotero' ticked", A.win("Zotero · Settings · Advanced",
+      `<text class="a-mut" x="50" y="66">General</text><text class="a-txt" x="112" y="66">Advanced</text>
+       <rect class="a-hi" x="44" y="84" width="356" height="30" rx="7"/>
+       <rect class="a-btn" x="54" y="92" width="14" height="14" rx="3"/><text class="a-btnt" x="61" y="104" text-anchor="middle">✓</text>
+       <text class="a-txt" x="76" y="104">Allow other applications on this computer</text>
+       <text class="a-txt" x="76" y="132">to communicate with Zotero</text>
+       ${A.cursor(64, 102)}`));
+  },
   // zotero.org's key page: the user ID and the new key button
   zoteroKeys() {
     return A.svg("zotero.org settings: your user ID and the button for a new key", A.win("zotero.org · Settings · Security",
@@ -1306,14 +1386,19 @@ Object.assign(GUIDES, {
   "imp-file": () => ({title: "Import from a file", sections: [
     {art: A.files(), title: "RIS, BibTeX, CSL-JSON or EndNote XML", html: `<p>Exported from any reference manager: Zotero (right-click a collection → Export), Mendeley, EndNote, Papers, JabRef… Your keys and duplicates are handled for you.</p>${fileDrop("a file")}`},
   ]}),
-  "imp-zotero": () => ({title: "Import from Zotero", sections: [
-    IS_WEB
-      ? {art: A.folder("Zotero", ["storage", "styles", "zotero.sqlite", "zotero.sqlite.bak"], "zotero.sqlite"), title: "Zotero on this computer",
-         html: `<p>Close Zotero first, then choose <b>zotero.sqlite</b> in your Zotero folder: on Windows <code>C:\\Users\\<i>you</i>\\Zotero</code>, on a Mac your home folder → Zotero. (In Zotero: <b>Settings → Advanced → Files and Folders → Show Data Directory</b>.) It's read in this browser, not uploaded.</p>
-           <p class="small muted">Can't close Zotero? Choose <b>zotero.sqlite.bak</b> next to it: Zotero's own backup, usually from today.</p>
-           <label class="btn primary" for="impZoteroFile">Choose zotero.sqlite…</label><input type="file" id="impZoteroFile" accept=".sqlite,.bak" hidden>`}
-      : {art: A.folder("Zotero", ["storage", "styles", "zotero.sqlite"], "zotero.sqlite"), title: "Zotero on this computer",
-         html: `<p>One click: Citrello reads Zotero's own library. No account or key, and Zotero can stay open.</p><button class="primary" id="impZoteroLocal">Import my Zotero library</button>`},
+  "imp-zotero": () => ({title: "Import from Zotero", sections: IS_WEB ? [
+    {art: "", title: "", cls: "zsec", html: `<div id="zPanel" class="zpanel" role="status" aria-live="polite"></div>`},
+    {art: A.fileMenu("Zotero", ["New Collection…", "Import…", "Export Library…", "Settings"], "Export Library…"), title: "Or with a file",
+     html: `<p>In Zotero: <b>File → Export Library…</b>, choose <b>BibTeX</b>, click OK and save. Then drop the file here.</p>${fileDrop("the exported file")}`},
+    {art: "", title: "", cls: "g-fold",
+     html: `<details><summary><b>Your Zotero is only online (zotero.org)?</b></summary>
+       <p>On <a href="https://www.zotero.org/settings/keys" target="_blank" rel="noopener">zotero.org/settings/keys</a>, copy your <b>user ID</b> and create a <b>read-only key</b>.</p>
+       <div class="row"><input type="text" id="zUser" placeholder="User ID" value="${esc(status.zotero_user || "")}" style="max-width:140px">
+       <input type="password" id="zKey" placeholder="${status.has_zotero_key ? "Key (saved)" : "Key"}" style="max-width:200px">
+       <button id="impZotero">Import</button></div></details>`},
+  ] : [
+    {art: A.folder("Zotero", ["storage", "styles", "zotero.sqlite"], "zotero.sqlite"), title: "Zotero on this computer",
+     html: `<p>One click: Citrello reads Zotero's own library. No account or key, and Zotero can stay open.</p><button class="primary" id="impZoteroLocal">Import my Zotero library</button>`},
     {art: A.zoteroKeys(), title: "Or your Zotero online library",
      html: `<p>On <a href="https://www.zotero.org/settings/keys" target="_blank" rel="noopener">zotero.org/settings/keys</a>, copy your <b>user ID</b> and create a <b>read-only key</b>.</p>
        <div class="row"><input type="text" id="zUser" placeholder="User ID" value="${esc(status.zotero_user || "")}" style="max-width:140px">
@@ -1343,8 +1428,8 @@ function renderGuide() {
   $("gTitle").textContent = guide.title;
   if (sheet) {
     $("gArt").innerHTML = ""; $("gCount").textContent = ""; $("gStep").textContent = "";
-    $("gText").innerHTML = guide.sections.map((x) => `<div class="g-sec ${x.cls || ""}"><div class="g-sec-art">${x.art}</div>
-      <div><h3>${esc(x.title)}</h3>${x.html}</div></div>`).join("") + `<div id="gResult"></div>`;
+    $("gText").innerHTML = guide.sections.map((x) => `<div class="g-sec ${x.cls || ""}${x.art ? "" : " noart"}">${x.art ? `<div class="g-sec-art">${x.art}</div>` : ""}
+      <div>${x.title ? `<h3>${esc(x.title)}</h3>` : ""}${x.html}</div></div>`).join("") + `<div id="gResult"></div>`;
     $("gNext").textContent = "Close";
     if (window.citrelloWeb) window.citrelloWeb.config().then((c) => document.querySelectorAll("#guide .mendeley-web")
       .forEach((el) => el.classList.toggle("hidden", !c.mendeley_client_id)));
@@ -1370,6 +1455,7 @@ function renderGuide() {
 function openGuide(name, extra) {
   guide = Object.assign(GUIDES[name](), extra || {}); guideStep = 0; guide.name = name; renderGuide();
   $("guide").showModal();
+  if (name === "imp-zotero" && IS_WEB) zStart();
   (guide.sections ? $("guide").querySelector("#gText button, #gText label.btn, #gText .drop") || $("gNext") : $("gNext")).focus();
 }
 document.addEventListener("click", (e) => {
@@ -1402,9 +1488,17 @@ function openSignIn(then, lead) {
   $("siLead").textContent = lead || "Claude checks your citations through your free Citrello account: 100 free credits to start.";
   show("siStep1"); show("siStep2", false); $("siMsg").innerHTML = "";
   $("signinDlg").showModal(); setTimeout(() => $("siEmail").focus(), 30);
+  mountGoogle("si", siSignedIn);
+}
+async function siSignedIn(a) {
+  renderAccount(a); refreshAcct(); $("signinDlg").close(); toast("Signed in");
+  if (window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");
+  post("/api/config", {welcome_done: "1"}).catch(() => {});
+  const then = siThen; siThen = null; if (then) then();
 }
 $("siSend").onclick = async () => {
   const email = $("siEmail").value.trim(); if (!email) return $("siEmail").focus();
+  if (!termsOk("si")) return;
   $("siSend").disabled = true; $("siMsg").innerHTML = "";
   try {
     await post("/api/account/start", {email});
@@ -1416,15 +1510,57 @@ $("siSend").onclick = async () => {
 $("siVerify").onclick = async () => {
   $("siVerify").disabled = true; $("siMsg").innerHTML = "";
   try {
-    const a = await post("/api/account/verify", {email: $("siEmail").value.trim(), code: $("siCode").value, newsletter: false});
-    renderAccount(a); $("signinDlg").close(); toast("Signed in");
-    const then = siThen; siThen = null; if (then) then();
+    await siSignedIn(await post("/api/account/verify", {email: $("siEmail").value.trim(), code: $("siCode").value,
+      newsletter: $("siNews").checked, terms: true}));
   } catch (e) { notice("siMsg", "err", esc(e.message)); }
   $("siVerify").disabled = false;
 };
 $("siEmail").onkeydown = (e) => { if (e.key === "Enter") $("siSend").click(); };
 $("siCode").onkeydown = (e) => { if (e.key === "Enter") $("siVerify").click(); };
 $("siBack").onclick = () => { show("siStep2", false); show("siStep1"); $("siMsg").innerHTML = ""; };
+// Both sign-up screens ("w": the first one, "si": the sign-in window): Google's button, and the terms tick before either way in
+function termsOk(p) {
+  if ($(p + "Terms").checked) return true;
+  notice(p + "Msg", "err", "Please tick “I agree to the terms and the privacy policy” first.");
+  $(p + "Terms").focus(); return false;
+}
+let signInOpts = null, gsiLoad = null, googleThen = null, googlePrefix = "w";
+function loadGsi() {
+  return gsiLoad = gsiLoad || new Promise((ok, no) => {
+    const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+    sc.onload = ok; sc.onerror = () => { gsiLoad = null; no(new Error("Google sign-in didn't load")); }; document.head.appendChild(sc);
+  });
+}
+async function mountGoogle(p, then) {
+  googlePrefix = p; googleThen = then;
+  try {
+    signInOpts = signInOpts || await post("/api/account/options");
+    if (!signInOpts.google_client_id) return;
+    await loadGsi();
+    if (!loadGsi.ready) {
+      google.accounts.id.initialize({client_id: signInOpts.google_client_id, ux_mode: "popup", auto_select: false,
+        callback: (r) => googleSignedIn(r.credential)});
+      loadGsi.ready = true;
+    }
+    const slot = $(p + "Google"); slot.innerHTML = "";
+    google.accounts.id.renderButton(slot, {theme: "outline", size: "large", text: "continue_with", shape: "pill", width: 300, logo_alignment: "left"});
+    show(p + "GoogleBox");
+  } catch { show(p + "GoogleBox", false); }  // no Google: the email code works as always
+}
+async function googleSignedIn(credential) {
+  const p = googlePrefix;
+  if (!termsOk(p)) return;
+  $(p + "Msg").innerHTML = `<div class="notice">Signing you in…</div>`;
+  try {
+    const a = await post("/api/account/google", {credential, newsletter: $(p + "News").checked, terms: true});
+    $(p + "Msg").innerHTML = ""; track("signin_google");
+    if (googleThen) await googleThen(a);
+  } catch (e) { notice(p + "Msg", "err", esc(e.message)); }
+}
+for (const p of ["w", "si"]) {
+  $(p + "Terms").addEventListener("change", () => { $(p + "GoogleWrap").classList.toggle("locked", !$(p + "Terms").checked); if ($(p + "Terms").checked) $(p + "Msg").innerHTML = ""; });
+  $(p + "GoogleWrap").addEventListener("click", () => { if (!$(p + "Terms").checked) termsOk(p); });
+}
 $("siClose").onclick = () => $("signinDlg").close();
 // Plans: Student and Researcher, monthly or yearly, paid on Stripe's page (Managed Payments); credits arrive by themselves
 let billing = null, planWatch = null;
@@ -1543,7 +1679,7 @@ $("amSign").onclick = async () => {
   acctMenu(false);
   if (!acctEmail) return openSignIn(refreshAcct, "Free, no password: we email you a code.");
   if (!confirm(`Sign out ${acctEmail} from this ${status.web ? "browser" : "computer"}?`)) return;
-  renderAccount(await post("/api/account/signout")); toast("Signed out"); refreshAcct();
+  await signOut();
 };
 window.addEventListener("focus", () => { if (Date.now() - acctLoaded > 60000) refreshAcct(); });
 
@@ -1606,6 +1742,56 @@ function askAI(which, prompt) {
   openGuide(which, {ask: {which, prompt}});
 }
 
+
+// ---------- Home's right side: your setup (extension, ChatGPT or Claude, Word), your library, your credits ----------
+const CHROME_STORE_URL = "https://chromewebstore.google.com/detail/gacnlcefeollfdigegohidlciicghpmf";
+async function renderSetup() {
+  const box = $("setupCard"); if (!box) return;
+  const acc = lastAccount && lastAccount.signed_in ? lastAccount.account : null;
+  const ais = (acc && acc.ais) || [], aiNames = ais.filter((x) => AI_NAMES[x]).map((x) => AI_NAMES[x]);
+  const aiOn = aiNames.length > 0 || aiReady("claude") || aiReady("chatgpt");
+  const steps = [
+    {done: !!extVersion, title: "Browser extension", sub: "Adds papers and their full text with your access",
+     act: `<a class="btn primary" href="${CHROME_STORE_URL}" target="_blank" rel="noopener">Add</a>`},
+    {done: aiOn, title: aiNames.length ? `${aiNames.join(" and ")} connected` : "ChatGPT or Claude",
+     sub: aiOn ? (aiNames.length === 1 ? `${aiNames[0] === "Claude" ? "ChatGPT" : "Claude"} too? <button class="link" data-guide="${aiNames[0] === "Claude" ? "chatgpt" : "claude"}">Connect</button>` : "Cites only papers in your library")
+                : "Cites only papers in your library",
+     act: `<button class="primary" data-go-setup="ai">Connect</button>`},
+    {done: !!(acc && acc.word), title: "Word add-in", sub: "Cite while you write", act: `<a class="btn" href="/word/" target="_blank" rel="noopener">Add</a>`},
+  ];
+  const n = steps.filter((x) => x.done).length, all = n === steps.length, deg = Math.round(360 * n / steps.length);
+  box.innerHTML = `<h3>Your setup</h3>
+    <div class="prog"><div class="ring" style="background:conic-gradient(var(--leaf) 0 ${deg}deg, var(--line) ${deg}deg 360deg)"><b>${all ? "✓" : `${n}/${steps.length}`}</b></div>
+      <div><b>${all ? "You're all set" : n ? "Almost there" : "Let's get you set up"}</b><br><span class="small muted">${
+        all ? "Extension, AI and Word are ready." : `${steps.length - n} more and you're all set.`}</span></div></div>` +
+    steps.map((x) => `<div class="step"><span class="dot ${x.done ? "ok" : "no"}">${x.done ? "✓" : ""}</span>
+      <div><b>${esc(x.title)}</b><small>${x.sub}</small></div>${x.done ? "" : x.act}</div>`).join("");
+  renderHomeLib().catch(() => {});
+  renderHomeCredits().catch(() => {});
+}
+async function renderHomeLib() {
+  const box = $("homeLib"); if (!box) return;
+  const d = await api("/api/library?q=&project=*");
+  const n = d.items.length, ft = d.items.filter((i) => i.fulltext).length;
+  box.innerHTML = `<h3>Your library</h3>
+    <div class="n">${n.toLocaleString()} <span>reference${n === 1 ? "" : "s"}${n ? ` · ${ft.toLocaleString()} with full text` : ""}</span></div>
+    <button class="primary" id="homeImport" style="margin-top:8px">${n ? "Import more" : "Import my library"}</button>
+    <div class="srcs"><span>Zotero</span><span>Mendeley</span><span>EndNote</span><span>.bib / .ris</span></div>`;
+}
+async function renderHomeCredits() {
+  const box = $("homeCredits"); if (!box) return;
+  const signed = lastAccount && lastAccount.signed_in;
+  if (!signed) { box.innerHTML = `🎁 <b>100 free credits</b> to check your claims with Claude. <button class="link" id="homeSignUp">Create a free account</button>`; return; }
+  const st = await aiReadyState().catch(() => ({}));
+  box.innerHTML = st.quota && st.quota.ready ? `🎁 <b>${Number(st.quota.credits || 0).toLocaleString()} credits left</b> for Claude's checks · <button class="link" data-pro="1">Plans</button>` : "";
+}
+document.addEventListener("click", (e) => {
+  const cap = e.target.closest("[data-cap-tour]");
+  if (cap) { startTour(cap.dataset.capTour); return; }
+  if (e.target.id === "homeImport") { goTab("library"); $("openImport").click(); return; }
+  if (e.target.id === "homeSignUp") { openSignIn(() => { refreshAcct(); renderSetup(); }, "Free, no password: we email you a code."); return; }
+  if (e.target.dataset && e.target.dataset.goSetup === "ai") { goTab("settings"); $("connCard").scrollIntoView({block: "start"}); }
+});
 // ---------- account ----------
 const STATE_TEXT = {online: ["ok", "● Connected to ChatGPT and Claude"], connecting: ["warn", "Connecting…"], offline: ["warn", "Not connected. Retrying…"]};
 let acctTimer = null;
@@ -1617,6 +1803,7 @@ function renderSideConn(a) {
 function renderAccount(a) {
   if (!lastAccount || lastAccount.signed_in !== a.signed_in || lastAccount.email !== a.email) acctSoon();
   lastAccount = a;
+  if (!$("tab-home").classList.contains("hidden")) renderSetup();
   renderSideConn(a);
   show("acctOut", !a.signed_in); show("acctIn", a.signed_in); show("acctDelWrap", a.signed_in);
   $("connUrl").textContent = a.connector_url || "https://mcp.citrello.app/mcp";
@@ -1673,7 +1860,18 @@ $("acctNewsIn").onchange = async () => {
   try { await post("/api/account/newsletter", {on: $("acctNewsIn").checked}); toast($("acctNewsIn").checked ? "You'll hear about new features" : "Feature emails turned off"); }
   catch (e) { notice("acctMsg", "err", esc(e.message)); }
 };
-$("acctSignOut").onclick = async () => { renderAccount(await post("/api/account/signout")); toast("Signed out"); refreshAcct(); };
+$("acctSignOut").onclick = () => signOut();
+// Signing out: in the web app the library goes with the account (saved to its cloud copy, then this browser forgets it)
+async function signOut() {
+  const how = window.citrelloWeb && window.citrelloWeb.beforeSignOut ? await window.citrelloWeb.beforeSignOut() : "kept";
+  if (!how) return;  // stayed signed in
+  renderAccount(await post("/api/account/signout"));
+  if (how === "cleared") {  // saved to the browser's storage before reloading (else the reload brings back a half-saved state)
+    await fetch("/api/web/flush", {method: "POST"}).catch(() => {});
+    location.reload(); return;
+  }
+  toast("Signed out"); refreshAcct();
+}
 $("acctDelete").onclick = async () => {
   if (!confirm("Delete your Citrello account? Your library on this computer is kept; connectors and other computers are signed out.")) return;
   try { renderAccount(await post("/api/account/delete")); toast("Account deleted"); } catch (e) { notice("acctMsg", "err", esc(e.message)); }
@@ -2307,6 +2505,112 @@ $("mapOut").onclick = async (ev) => {
   catch (e) { ev.target.textContent = e.message; }
 };
 
+
+// ---------- "From your open Zotero": one panel at the top of the Zotero window, one step at a time ----------
+// 1 the extension (straight to the browser's store; moves on by itself when it arrives), 2 Zotero open, with its
+// "allow other applications" box ticked (checked again every few seconds, and by "Done"), 3 import, with its progress
+// in the panel. Every state says what to do next: nothing waits silently.
+const CHROME_STORE = "https://chromewebstore.google.com/detail/gacnlcefeollfdigegohidlciicghpmf";
+let zState = null, zPoll = null, zCheckT = null;
+const zOpen = () => !!$("zPanel") && $("guide").open;
+function zShow(html, kind = "") {
+  const p = $("zPanel"); if (!p) return;
+  p.className = "zpanel " + kind; p.innerHTML = html;
+  p.scrollIntoView({block: "nearest"});
+}
+const zStep = (n, title, body) => `<div class="zstep">Step ${n} of 3</div><h4>${title}</h4>${body}`;
+function zStop() { clearInterval(zPoll); zPoll = null; clearTimeout(zCheckT); }
+function zStart() { zStop(); zState = null; if (!extVersion) zNoExt(); else zCheck(); }
+function zNoExt() {
+  zState = "noext";
+  const ua = navigator.userAgent, edge = /Edg\//.test(ua), chrome = /Chrome\//.test(ua) && !/OPR\/|Firefox/.test(ua);
+  zShow(zStep(1, "Add the Citrello extension", `<p>Free, one minute. It lets Citrello read your open Zotero.</p>
+    <a class="btn primary" id="zStore" href="${chrome ? CHROME_STORE : "https://citrello.app/extension"}" target="_blank" rel="noopener">${
+      chrome ? (edge ? "Add to Edge" : "Add to Chrome") : "Get the extension"}</a>
+    ${edge ? `<p class="small muted" style="margin:8px 0 0">Edge asks once to "Allow extensions from other stores": click Allow.</p>` : ""}
+    <p class="small muted zwait" style="margin:10px 0 0">Waiting for the extension. When it's added, come back to this tab: this moves on by itself.</p>`));
+}
+function zCheck(quiet) {
+  if (!quiet) { zState = "check"; zShow(zStep(2, "Looking for Zotero on this computer…", `<p class="small muted zwait">One moment.</p>`)); }
+  window.postMessage({citrelloExt: "zotero-check", quiet: !!quiet}, location.origin);
+  clearTimeout(zCheckT);
+  zCheckT = setTimeout(() => { if (zState === "check") zStatus({state: "noanswer"}); }, 10000);
+}
+function zPollOn() { if (!zPoll) zPoll = setInterval(() => { if (zOpen()) zCheck(true); else zStop(); }, 3000); }
+function zStatus(m) {
+  if (!zOpen() || zState === "importing" || zState === "done") return;
+  clearTimeout(zCheckT);
+  if (m.quiet && m.state === zState) return;  // the same as before: keep waiting, without redrawing
+  zState = m.state;
+  if (m.state === "ok") {
+    zStop();
+    const n = Number(m.count || 0);
+    zShow(zStep(3, `Ready: ${n.toLocaleString()} reference${n === 1 ? "" : "s"} in your Zotero`,
+      `<p>Citrello imports them with your collections (as projects) and the text Zotero has of your PDFs.</p>
+       <button class="primary" id="zImport">Import them</button>`), "ok");
+    $("zImport").focus();
+  } else if (m.state === "off") {
+    zShow(zStep(2, "Tick one box in Zotero", `<div class="zart">${A.zoteroAllow()}</div>
+      <ol><li>In Zotero, open <b>Settings</b> (Windows: <b>Edit → Settings</b>; Mac: <b>Zotero → Settings</b>).</li>
+      <li>Click <b>Advanced</b>.</li>
+      <li>Tick <b>"Allow other applications on this computer to communicate with Zotero"</b>.</li></ol>
+      <button class="primary" id="zAgain">Done: I've ticked it</button>
+      <p class="small muted zwait" style="margin:10px 0 0">Checking every few seconds: this moves on by itself once it's ticked.</p>`), "warn");
+    zPollOn();
+  } else if (m.state === "closed") {
+    zShow(zStep(2, "Open Zotero", `<p>Zotero isn't open on this computer. Open Zotero (version 7 or newer).</p>
+      <button class="primary" id="zAgain">It's open now</button>
+      <p class="small muted zwait" style="margin:10px 0 0">Checking every few seconds: this moves on by itself once Zotero is open.</p>`), "warn");
+    zPollOn();
+  } else if (m.state === "old") {
+    zStop();
+    zShow(zStep(2, "Your Zotero is older than Zotero 7", `<p>Update Zotero (<b>Help → Check for Updates</b>), then
+      <button class="link" id="zAgain">check again</button>. Or use the file way below.</p>`), "warn");
+  } else if (m.state === "noperm") {
+    zStop();
+    zShow(zStep(2, "Let the extension talk to Zotero", `<p>The extension needs your OK to reach Zotero on this computer
+      (only Zotero, only here). A tab opens with the button; it closes by itself after.</p>
+      <button class="primary" id="zAllow">Give the OK</button>`), "warn");
+  } else {  // no answer from the extension
+    zStop();
+    zShow(zStep(2, "The extension didn't answer", `<p>It was probably just added or updated: reload this page, then open
+      Import → Zotero again.</p><button class="primary" id="zReload">Reload this page</button>`), "err");
+  }
+}
+$("guide").addEventListener("click", (e) => {
+  const id = e.target.id;
+  if (id === "zAgain") zCheck();
+  if (id === "zReload") location.reload();
+  if (id === "zAllow") { window.postMessage({citrelloExt: "zotero-allow"}, location.origin); zState = "check";
+    zShow(zStep(2, "Waiting for your OK…", `<p class="small muted zwait">Click <b>Allow</b> in the tab that opened.</p>`)); }
+  if (id === "zImport") {
+    zState = "importing";
+    zShow(`<div class="zstep">Importing</div><h4 id="zText">Reading your Zotero…</h4><div class="zbar"><i id="zBar"></i></div>
+      <p class="small muted">Keep this tab open until it's done.</p>`);
+    window.postMessage({citrelloExt: "zotero-import", project: impProject()}, location.origin);
+  }
+  if (id === "zLibrary") { $("guide").close(); document.querySelector('.side button.navb[data-tab="library"]').click(); }
+});
+$("guide").addEventListener("close", zStop);
+function zProgress(m) {
+  if (zState !== "importing" || !$("zText")) return;
+  $("zText").textContent = m.text || "";
+  $("zBar").style.width = Math.round(100 * Math.max(0, Math.min(1, m.frac || 0))) + "%";
+}
+function zDone(m) {
+  if (!$("zPanel")) return;
+  if (m.error) {
+    zState = "error";
+    zShow(`<div class="zstep">Import stopped</div><h4>Zotero couldn't be imported</h4><p>${esc(m.error)}</p>
+      <button class="primary" id="zAgain">Try again</button>`, "err");
+    return;
+  }
+  zState = "done";
+  zShow(`<div class="zstep">Done</div><h4>${m.added} added from Zotero</h4><p>${m.skipped} were already in your library` +
+    (m.collections ? `; ${m.collections} collection${m.collections > 1 ? "s are" : " is"} now in Projects` : "") +
+    (m.texts ? `; ${m.texts} paper${m.texts > 1 ? "s" : ""} got their full text from your PDFs` : "") + `.</p>
+    <button class="primary" id="zLibrary">See my library</button>`, "ok");
+}
 // "Cards for…": the project shown in the Library (or the whole library), its papers with text and no card yet
 function cardScope() {
   const p = $("projectFilter") ? $("projectFilter").value : "*";
@@ -2728,13 +3032,13 @@ function renderPapersWays() {
     card("Every paper you can open", (extVersion
       ? `<p>Citrello opens each paper in a background tab, with your university access, and keeps its text.</p>
          <button class="primary" id="ftGet">Get the full texts</button>`
-      : `<p>Free, legal copies (Unpaywall, Europe PMC, arXiv).</p>
-         <button class="primary" id="ftGet">Get the free ones now</button>
-         <p style="margin:10px 0 0">For papers behind your university's access, add the <b>browser extension</b>.</p>
-         <a class="btn" href="${EXT_URL}" target="_blank" rel="noopener">Get the extension</a>`) +
-      `<p class="small ft-tip"><b>Tip:</b> sign in to your university library (or VPN) first.</p>
-       <div class="bar hidden" id="ftFreeBarWrap"><div id="ftFreeBar"></div></div><div id="ftFreeMsg" class="small"></div>
-       ${extVersion ? "" : `<p class="small muted web-only" style="margin:6px 0 0">Only the DOI goes to Citrello's server; nothing is kept.</p>`}`) +
+      : `<p><b>Add the Citrello browser extension.</b> It opens each paper with your university access and keeps its text,
+           so Claude can check your claims against it. Free, one click.</p>
+         <a class="btn primary" id="ftExt" href="${EXT_URL}" target="_blank" rel="noopener">Add to Chrome or Edge</a>
+         <p class="small muted" style="margin:10px 0 0">Free copies (Unpaywall, Europe PMC, arXiv) are already added by themselves,
+           in the background: only each DOI goes to Citrello's server, and nothing is kept.</p>`) +
+      (extVersion ? `<p class="small ft-tip"><b>Tip:</b> sign in to your university library (or VPN) first.</p>
+       <div id="ftFreeMsg" class="small"></div>` : "")) +
     card("PDFs you already have", `<p>Each is matched to its reference; only the text is kept.</p>
        <label class="drop" for="ftFiles" style="padding:14px"><input type="file" id="ftFiles" accept=".pdf" multiple hidden><strong>Choose PDFs</strong> or drag them here</label>
        <div class="row" style="margin-top:8px"><label class="btn" for="ftFolder">Choose a whole folder…</label><input type="file" id="ftFolder" webkitdirectory multiple hidden></div>
@@ -2855,10 +3159,20 @@ const b64Bytes = (b64) => { const bin = atob(b64), out = new Uint8Array(bin.leng
 window.addEventListener("message", async (e) => {
   if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.citrelloExt !== "string") return;
   const m = e.data;
-  if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); }
+  if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); if (zState === "noext" && zOpen()) zCheck();
+    if (!$("tab-home").classList.contains("hidden")) renderSetup(); }
   if (m.citrelloExt === "fetch-started" || m.citrelloExt === "fetch-failed") extAsked = 0;
   if (m.citrelloExt === "fetch-started" && m.quiet) { if (extStarted) { extStarted(m); extStarted = null; } }
   else if (m.citrelloExt === "fetch-started") impNote("ok", `The extension is fetching ${m.n} paper${m.n === 1 ? "" : "s"} in its own tab. The texts appear here as they come in.`);
+  if (m.citrelloExt === "zotero-status") zStatus(m);
+  if (m.citrelloExt === "zotero-progress") zProgress(m);
+  if (m.citrelloExt === "zotero-done") zDone(m);
+  if (m.citrelloExt === "zotero-done") {  // the open Zotero imported (and its PDFs' text, as far as it went)
+    (zOpen() ? (k, h) => notice("importMsg", k, h) : impNote)(m.error ? "err" : "ok", m.error ? esc(m.error) : `${m.added} added from Zotero, ${m.skipped} already in your library` +
+      (m.collections ? `. Your ${m.collections} Zotero collection${m.collections > 1 ? "s are" : " is"} now in Projects` : "") +
+      (m.texts ? `. ${m.texts} paper${m.texts > 1 ? "s" : ""}' full text added from your PDFs` : "") + "." + (m.added ? IMPORT_NEXT : ""));
+    if (!m.error) { m.added ? autoVerify() : loadLibrary(); loadPapersSoon(); }
+  }
   if (m.citrelloExt === "fetch-done") for (const p of m.papers || []) if (!p.ok) wakeText(p.key, false);  // no access: stop waiting
   if (m.citrelloExt === "fetch-failed" && extStarted) { extStarted(null); extStarted = null; }
   if (m.citrelloExt === "fetch-failed") impNote("err", esc(m.error || "The extension didn't start."));
@@ -2931,32 +3245,9 @@ async function fetchWithExtension() {
   finally { if ($("ftGet")) $("ftGet").disabled = false; }
 }
 
-// free full texts for the references shown (a job: progress, then a summary)
-async function findFree() {
-  $("ftGet").disabled = true; show("ftFreeBarWrap"); $("ftFreeBar").style.width = "3%";
-  try {
-    const first = await verifyFirst();  // wrong DOIs corrected first
-    const {id, n} = await post("/api/fulltext/find-free", {q: "", project: "*"});  // the whole library
-    impNote("warn", first + `Looking for free copies of ${n} paper${n === 1 ? "" : "s"}…`);
-    const tick = async () => {
-      const s = await api(`/api/fulltext/find-free/${id}`);
-      if ($("ftFreeBar")) $("ftFreeBar").style.width = s.n ? `${Math.max(3, 100 * s.i / s.n)}%` : "3%";
-      if (!s.done) { if ($("ftFreeMsg")) $("ftFreeMsg").textContent = s.n ? `Checking ${s.i + 1} of ${s.n}: ${s.key}` : ""; return setTimeout(tick, 700); }
-      if ($("ftGet")) $("ftGet").disabled = false;
-      if (s.error) return impNote("err", esc(s.error));
-      const r = s.result;
-      if ($("ftFreeMsg")) $("ftFreeMsg").textContent = "";
-      impNote(r.found ? "ok" : "warn", first + `Free full text found for ${r.found} of ${r.checked} paper${r.checked === 1 ? "" : "s"}.` +
-        (r.missing ? ` ${r.missing} need your access: add the Citrello browser extension to fetch them, or drop their PDFs above.` : "") +
-        (r.no_doi ? ` ${r.no_doi} without a DOI weren't searched.` : ""));
-      loadLibrary();
-    };
-    tick();
-  } catch (e) { $("ftGet").disabled = false; hide("ftFreeBarWrap"); impNote("err", esc(e.message)); }
-}
 const hide = (id) => show(id, false);
 // with the extension it reads open-access papers too; first a word about access (university network, VPN or library login)
-IMPORT_ACTIONS.ftGet = () => (extVersion ? accessFirst() : findFree());
+IMPORT_ACTIONS.ftGet = () => accessFirst();
 function accessFirst() {
   let skip = false;
   try { skip = localStorage.getItem("citrelloAccessOk") === "1"; } catch (e) { /* private window */ }
@@ -3009,7 +3300,7 @@ function dropZone(zone, input, onFile) {
 let chk = null, chkTimer = null;
 dropZone($("chkDrop"), $("chkFile"), (file) => checkFile(file));
 async function useSample() {  // the sample paper: six typical mistakes planted in it
-  goTab("documents");
+  goTab("home");
   try {
     const r = await fetch("/api/sample-paper");
     if (!r.ok) throw new Error("The sample paper couldn't be made.");
@@ -3216,7 +3507,7 @@ const claimDone = (x) => x.papers.every((p) => DECIDED(p) || (!p.key && !notAdde
 const toCheck = (x) => x.papers.filter((p) => !DECIDED(p) && (p.key || notAdded(p))).length;
 function claimAction(x, i) {  // the claim's one button, or what it is doing
   const busy = srcBusy[i];
-  if (busy) return `<span class="src-busy small muted"><span class="spin"></span>${esc(busy)}</span>`;
+  if (busy) return `<span class="src-busy" role="status"><span class="spin"></span>${esc(busy)}</span>`;
   if (claimDone(x)) return x.papers.some(DECIDED) ? `<span class="small src-done">✓ Checked</span>` : "";
   const n = toCheck(x);
   return `<button class="src-check" data-check="${i}" title="Claude reads the cited papers (${claimCost()} credits each)">Check · ${n * claimCost()} credits</button>`;
@@ -3295,7 +3586,8 @@ async function aiFetch(method, path, body) {
   if (method !== "GET" && path.startsWith("/api/ai/")) acctSoon();  // credits were used: the sidebar shows what's left
   return d;
 }
-const aiConsent = () => { try { return localStorage.getItem("citrelloAiOk") === "1"; } catch { return false; } };
+// no separate "check with Claude?" question: clicking Check is the request (what's sent is in the privacy policy)
+const aiConsent = () => true;
 function aiLine(s) {
   const a = s.ai || {}, q = a.quota;
   const locked = s.sentences.reduce((n, x) => n + x.papers.filter((p) => p.status === "locked").length, 0);
@@ -3369,13 +3661,13 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // The texts one claim needs: free copies first (no tabs), then, with the extension, only these papers with your access
 async function getTexts(papers, say) {
   const has = (k) => !!(papersLib.items.find((i) => i.key === k) || {}).fulltext;
-  say("Looking for a free copy…");
+  say("Step 1 of 2: looking for a free copy of the paper…");
   const r = await post("/api/fulltext/find-free", {keys: papers.map((p) => p.key)}).catch(() => null);
   if (r && r.id) { let st; do { await sleep(900); st = await api(`/api/fulltext/find-free/${r.id}`); } while (!st.done); }
   await loadPapers();
   const go = papers.filter((p) => !has(p.key) && (p.doi || p.url));
   if (!go.length || !extVersion) return;
-  say(`Opening ${go.length === 1 ? "the paper" : go.length + " papers"} with your access…`);
+  say(`Step 1 of 2: getting ${go.length === 1 ? "the paper's text" : go.length + " papers' text"} with your access (in the background)…`);
   // the extension answers "started" (auto: it runs by itself behind this tab; else its page waits for a click on
   // Start, the first time, to ask for access to publishers' sites) and, from version 1.0.3, "done" with each paper
   const started = new Promise((ok) => { extStarted = ok; setTimeout(() => ok(null), 15000); });
@@ -3383,13 +3675,13 @@ async function getTexts(papers, say) {
                       fast: !!window.CITRELLO_TEST_FAST}, location.origin);
   const st = await started;
   if (!st) return;  // the extension didn't answer
-  if (!st.auto) say("Click Start in the Citrello tab that just opened");
+  if (!st.auto) say("Step 1 of 2: a tab opened for a one-time OK. Click Allow there; it comes back here and the check carries on by itself.");
   let got = 0;
   await Promise.all(go.map((p) => new Promise((ok) => {
     const t = setTimeout(ok, st.auto ? 120000 * go.length : 600000);  // no answer for a paper: no access (the others go on)
     (textWaiters[p.key] = textWaiters[p.key] || []).push((arrived) => {
       clearTimeout(t); if (arrived !== false) got++;
-      if (go.length > 1) say(`Getting the texts: ${got} of ${go.length}…`); ok();
+      if (go.length > 1) say(`Step 1 of 2: getting the texts: ${got} of ${go.length}…`); ok();
     });
   })));
 }
@@ -3409,12 +3701,12 @@ async function checkClaim(i) {
   try {
     const need = chk.sources.sentences[i].papers.filter((p) => p.status === "no_text" && p.key && !srcTried.has(p.key));
     if (need.length) {
-      srcBusy[i] = `Getting the text${need.length > 1 ? "s" : ""}…`; renderCheck();
+      srcBusy[i] = `Step 1 of 2: getting the paper${need.length > 1 ? "s'" : "'s"} text with your access…`; renderCheck();
       await getTexts(need, (msg) => { srcBusy[i] = msg; renderCheck(); });
       need.forEach((p) => srcTried.add(p.key));
       await runSources(false, true);  // the new texts' passages
     }
-    srcBusy[i] = "Claude is reading…"; renderCheck();
+    srcBusy[i] = "Step 2 of 2: Claude is checking this claim…"; renderCheck();
     track("claim_check");
     await aiJudge([i]);
   } catch (e) {
@@ -3698,12 +3990,29 @@ $("updCheck").onclick = async () => {
 // ---------- welcome (first launch) ----------
 const FROM_CHECKER = !!new URLSearchParams(location.search).get("check");  // citrello.app's checker sent a paper
 function closeWelcome() { show("welcome", false); post("/api/config", {welcome_done: "1"}).catch(() => {}); $("q").focus(); }
+const FROM_EXT = new URLSearchParams(location.search).get("from") === "extension";  // the extension, just installed from the store
 function maybeWelcome() {
+  if (FROM_EXT && (status.welcome_done || status.signed_in)) {
+    goTab("home"); toast("The Citrello extension is installed. Full texts: it gets your papers with your access.");
+  }
   if (status.welcome_done || status.signed_in || wordFetchKeys.length || FROM_CHECKER) return;  // arriving from Word or the checker: their paper first
+  if (FROM_EXT) {
+    $("wTitle").textContent = "The extension is installed";
+    $("wLead").innerHTML = 'Last step: your free Citrello account, with <span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote.';
+  }
   show("welcome"); setTimeout(() => $("wEmail").focus(), 50);
+  mountGoogle("w", welcomeSignedIn); track("signup_shown");
+}
+async function welcomeSignedIn(a) {
+  renderAccount(a); renderSideConn(a); refreshAcct(); show("wStart", false); show("wCode", false); show("wDone"); show("wSkip", false);
+  show("wExtStep", IS_WEB && !extVersion);  // the extension, first thing: full texts for claim checks
+  if (window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");  // the cloud copy starts
+  post("/api/config", {welcome_done: "1"}).catch(() => {});
+  track("signup_done");
 }
 $("wSend").onclick = async () => {
   const email = $("wEmail").value.trim(); if (!email) return $("wEmail").focus();
+  if (!termsOk("w")) return;
   $("wSend").disabled = true; $("wMsg").innerHTML = "";
   try {
     await post("/api/account/start", {email});
@@ -3715,16 +4024,15 @@ $("wSend").onclick = async () => {
 $("wVerify").onclick = async () => {
   $("wVerify").disabled = true; $("wMsg").innerHTML = "";
   try {
-    const a = await post("/api/account/verify", {email: $("wEmail").value.trim(), code: $("wCodeIn").value, newsletter: $("wNews").checked});
-    renderSideConn(a); show("wCode", false); show("wDone"); show("wSkip", false);
-    if (window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");  // the cloud copy starts
-    post("/api/config", {welcome_done: "1"}).catch(() => {});
+    await welcomeSignedIn(await post("/api/account/verify", {email: $("wEmail").value.trim(), code: $("wCodeIn").value,
+      newsletter: $("wNews").checked, terms: true}));
   } catch (e) { notice("wMsg", "err", esc(e.message)); }
   $("wVerify").disabled = false;
 };
 $("wEmail").onkeydown = (e) => { if (e.key === "Enter") $("wSend").click(); };
 $("wCodeIn").onkeydown = (e) => { if (e.key === "Enter") $("wVerify").click(); };
 $("wBack").onclick = () => { show("wCode", false); show("wStart"); $("wMsg").innerHTML = ""; };
+$("wExt").onclick = () => track("signup_extension");
 $("wSkip").onclick = closeWelcome;
 $("wWebStart").onclick = closeWelcome;
 document.addEventListener("click", async (e) => {  // the empty library: import, or six sample papers to try things with
@@ -3756,11 +4064,11 @@ $("usageStats").onchange = async () => {
 // Each tour is a list of steps on the real screen: a spotlight on what to click, and a bubble that says what to do.
 // A step moves on by itself when its `done` test becomes true (the file was chosen, the check finished...) or when
 // the highlighted button is clicked (`click: true`). Steps without an element show the bubble in the middle.
-const goTab = (t) => document.querySelector(`.side button.navb[data-tab="${t}"]`).click();
+const goTab = (t) => document.querySelector(`.side button.navb[data-tab="${t === "documents" ? "home" : t}"]`).click();  // Documents is in Home now
 const AI_LINKS = (prompt) => [{label: "Ask Claude", run: () => askAI("claude", prompt)}, {label: "Ask ChatGPT", run: () => askAI("chatgpt", prompt)}];
 const tourCopy = (text) => `<div class="g-copy"><code>${esc(text)}</code><button data-copy="${esc(text)}">Copy</button></div>`;
 const checkDone = () => chk && chk.state && chk.state !== "checking";
-const STEP_DOC = (what, sample = true) => ({tab: "documents", el: "#chkDrop", title: "Choose your paper",
+const STEP_DOC = (what, sample = true) => ({tab: "home", el: "#chkDrop", title: "Choose your paper",
   text: `<p>Click here and pick ${what}. It can come from any reference manager, or be typed by hand. Your file stays on your computer.</p>
          ${sample ? "<p>No paper at hand? Try the sample: six typical mistakes are hidden in it.</p>" : ""}`,
   actions: sample ? [{label: "Use the sample paper", run: () => useSample(), primary: true}] : null,
@@ -3784,7 +4092,7 @@ const TOURS = {
     {el: "#chkCites", title: "Citations and the reference list",
      text: "<p>Every citation in the text is matched with the list: citations with no reference behind them, references never cited, gaps in the numbering and duplicates are listed here.</p>"},
     STEP_FIX]},
-  sources: {title: "Check my sources say what I wrote", straight: {tab: "documents", el: "#chkDrop"}, steps: [
+  sources: {title: "Check my sources say what I wrote", straight: {tab: "home", el: "#chkDrop"}, steps: [
     STEP_DOC("your Word document", false), STEP_WAIT,
     {el: "#chkSrcPanel", title: "Your claims", waitFor: () => !!(chk && chk.sources),
      text: "<p>Every sentence that cites a paper is listed here. Free full texts are fetched in the background.</p>"},
@@ -3810,7 +4118,7 @@ const TOURS = {
              <p><a class="btn primary" href="https://citrello.app/word/" target="_blank" rel="noopener">Add Citrello to Word</a></p>`}
       : {tab: "settings", el: "#wordCard", title: "Or cite from inside Word",
       text: "<p>On Windows, the Citrello tab in Word puts citations in directly and keeps the list up to date. On a Mac or in Word on the web, use <b>Citrello for Word</b>: citrello.app/word.</p>"},
-    {tab: "documents", el: "#chkDrop", title: "Turn the markers into citations",
+    {tab: "home", el: "#chkDrop", title: "Turn the markers into citations",
      text: "<p>When you're ready, drop the Word file here and click <b>Fix my document</b>: every marker becomes a live citation and the reference list is built in your style.</p>"}]},
   aicheck: {title: "Check references an AI gave me", steps: [
     {tab: "library", el: "#openAdd", title: "Open “Add several”", click: true,
@@ -3832,7 +4140,7 @@ const TOURS = {
     {el: '.side button.navb[data-tab="papers"]', title: "Add the papers' text", click: true,
      text: "<p>So Claude and ChatGPT can read your papers and check what you cite. Only the text is kept, never the PDF.</p>"}]},
   latex: {title: "Get my LaTeX paper ready", steps: [
-    {tab: "documents", el: "#chkDrop", title: "Choose your LaTeX paper", start: () => { tour.base = texJob && texJob.id; },
+    {tab: "home", el: "#chkDrop", title: "Choose your LaTeX paper", start: () => { tour.base = texJob && texJob.id; },
      done: () => !!(texJob && texJob.report && texJob.id !== tour.base),
      text: "<p>Pick the .tex file, or your Overleaf project as a .zip (in Overleaf: <b>Menu → Download → Source</b>).</p>"},
     {el: "#texResult", title: "What Citrello found",
@@ -3859,6 +4167,7 @@ const store = {
 };
 const guidesOn = () => store.get("citrelloGuides", true);
 function renderTiles() {  // regular users: the tiles go straight to the right screen, no bubbles
+  if (!$("guidesOn")) return;  // (Home has no tour tiles now: its cards start their guide)
   $("guidesOn").checked = guidesOn();
   $("homeLead").textContent = guidesOn() ? "Pick one: Citrello shows you each click." : "Pick one to go straight there.";
   const done = store.get("citrelloToursDone", []);
@@ -3866,7 +4175,7 @@ function renderTiles() {  // regular users: the tiles go straight to the right s
     b.querySelector(".ht-go").textContent = !guidesOn() ? "Go there →" : done.includes(b.dataset.tour) ? "Show me again →" : "Show me how →";
   });
 }
-$("guidesOn").onchange = () => { store.set("citrelloGuides", $("guidesOn").checked); renderTiles(); };
+if ($("guidesOn")) $("guidesOn").onchange = () => { store.set("citrelloGuides", $("guidesOn").checked); renderTiles(); };
 function goStraight(key) {  // the screen where the task starts, with what to click flashing once
   const t = TOURS[key], go = t.straight || t.steps[0];
   if (!go.el) return startTour(key);  // it starts with a question for Claude or ChatGPT: show it
@@ -4097,14 +4406,23 @@ loadLibrary().then(() => {  // a new library starts on Home: what Citrello can d
 });
 if (wordFetchKeys.length) setTimeout(() => wordFetchStart(wordFetchKeys), 0);
 if (params.get("plans")) setTimeout(() => openPro(), 400);
+// "Check my claims free" on citrello.app/check: once the paper is checked here, its claims, and a free account to check them
+const claimsNext = !!params.get("claims");
+async function claimsAfterCheck() {
+  for (let i = 0; i < 240 && !(chk && (chk.sources || (chk.report && chk.report.source === "pdf"))); i++) await sleep(500);
+  const panel = $("chkSrcPanel");
+  if (panel) panel.scrollIntoView({behavior: "smooth", block: "start"});
+  if (!acctEmail) openSignIn(null, "Create your free account to check your claims: 100 free credits, no card needed.");
+}
 if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's checker: the same paper, all the results
   window.citrelloHandoff.get().then((file) => {
     history.replaceState(null, "", location.pathname);
     if (!file) return;
     show("welcome", false);  // the welcome comes another time
-    goTab("documents");
+    goTab("home");
     checkFile(file);
     window.citrelloHandoff.clear();
+    if (claimsNext) claimsAfterCheck();
   }).catch(() => {});
 }
 if (["claude", "chatgpt"].includes(params.get("connect"))) setTimeout(() => {  // from Word's Settings: the connector guide

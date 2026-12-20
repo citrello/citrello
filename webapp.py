@@ -155,6 +155,20 @@ def _fulltext_files():
     return folder, sorted(f for f in (os.listdir(folder) if os.path.isdir(folder) else []) if f.endswith(".txt"))
 
 
+def sign_out_clear():
+    """Signing out: this browser forgets the account's library, papers' text and checked documents (the page saved
+    them to the account's cloud copy just before). The next sign-in brings them back from the cloud copy."""
+    import shutil
+    folder, files = _fulltext_files()
+    for name in files:
+        os.remove(os.path.join(folder, name))
+    shutil.rmtree(os.path.join(library.HOME, "Documents"), ignore_errors=True)
+    with library.editing() as cur:
+        cur.clear()
+        cur.update(items=[], projects=[])
+    _save_web_state(cloud_stamp=None, cloud_at=None, cloud_owner=None)  # a new browser for the next sign-in: it comes back
+
+
 def library_stamp():
     """Changes whenever the library or a paper's text changes (to know when to save the cloud copy again)."""
     folder, files = _fulltext_files()
@@ -339,6 +353,9 @@ class WebHandler(app.Handler):
         if path == "/api/web/cloud-saved":  # the page saved the cloud copy: remember what was saved
             b = self.json_body()
             _save_web_state(cloud_stamp=str(b.get("stamp", ""))[:40], cloud_at=time.time(), cloud_owner=_signed_in_email())
+            return self.send(200, {"ok": True})
+        if path == "/api/web/sign-out-clear":  # signing out (after the page saved the cloud copy)
+            sign_out_clear()
             return self.send(200, {"ok": True})
         if path == "/api/web/cloud-owner":  # in step with this account's cloud copy (an older browser learns whose it is)
             _save_web_state(cloud_owner=_signed_in_email())

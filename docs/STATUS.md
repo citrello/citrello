@@ -1,5 +1,12 @@
 # Citrello status (updated 27 November 2026)
 
+> **Decision, 20 December 2026: Citrello is a web app only.** The desktop app (Windows/Mac downloads, the VBA Word
+> tab, the Claude Desktop .mcpb, Codex config, in-app updates) is no longer developed or offered. citrello.app/download
+> now tells desktop users how to move their library (web app → Settings → Backup file → Restore… with their
+> `library.json`); no page links to it. Supersedes "keep the desktop app" below. `app.py` stays: it is also the web
+> app's request handler (through `webapp.py`).
+
+
 ## Released
 - **Citrello 1.0.1** is the latest GitHub release (Windows `Citrello-windows.zip`, Mac beta `Citrello-mac.zip`,
   Apple silicon). Downloads: citrello.app/download. In-app updates work from 1.0.1 on; 1.0.0 users must download once.

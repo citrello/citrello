@@ -107,7 +107,7 @@ def start(bridge, enabled, signed_in, store):
 # ---------- feature counts ----------
 # The features counted, in plain words (the dashboard's names are in bridge/src/features.js: keep them the same).
 FEATURES = (
-    "app_open", "welcome_finish", "sign_in", "sample_library", "tour_start", "tour_finish",
+    "app_open", "welcome_finish", "sign_in", "signup_shown", "signup_done", "signin_google", "signup_extension", "sample_library", "tour_start", "tour_finish",
     "add_reference", "browser_button_add", "browser_button_fulltext",
     "import_file", "import_zotero", "import_mendeley", "verify_online", "export", "web_backup",
     "free_fulltexts", "extension_fetch", "pdf_attach",
@@ -128,7 +128,7 @@ REQUESTS = [(re.compile(rx), name) for rx, name in (
     (r"POST /api/clip/cite-add$", "overleaf_add"),
     (r"POST /api/clip/(fulltext|pdf)$", "browser_button_fulltext"),
     (r"POST /api/library/import$", "import_file"),
-    (r"POST /api/(library/import-zotero(-local)?|web/import-zotero-file)$", "import_zotero"),
+    (r"POST /api/(library/import-zotero(-local)?|web/import-zotero-file|clip/import-zotero)$", "import_zotero"),
     (r"POST /api/(library|web)/import-mendeley$", "import_mendeley"),
     (r"POST /api/library/verify$", "verify_online"),
     (r"(GET /api/library/export|POST /api/library/export-mendeley)$", "export"),

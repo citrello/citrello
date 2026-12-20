@@ -40,7 +40,7 @@ export async function noteToolCall(env, tool, outcome, ai) {
 // A failed request's reason, from a fixed list. Only the reason is kept, never the message (it can hold file names
 // or reference titles). The rules follow the messages in mcp_server.py, library.py and webapp.py.
 const ERROR_KINDS = [
-  ["needs_citrello_open", /needs Citrello open|while Citrello is closed/i],
+  ["needs_citrello_open", /needs Citrello open|while Citrello is closed|while Citrello isn't open/i],
   ["web_connector_file", /From a web connector/i],
   ["needs_desktop", /needs Citrello for desktop/i],
   ["needs_the_app", /Ask the user to (use|import)/i],

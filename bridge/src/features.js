@@ -2,6 +2,8 @@
 export const FEATURE_GROUPS = [
   ["Getting started", {
     app_open: "Opened Citrello", welcome_finish: "Finished the welcome steps", sign_in: "Signed in",
+    signup_shown: "Saw the sign-up screen", signup_done: "Made an account or signed in on the sign-up screen",
+    signin_google: "Signed in with Google", signup_extension: "Clicked “Add the extension” after signing up",
     sample_library: "Tried the six sample papers", tour_start: "Started a guided tour", tour_finish: "Finished a guided tour",
   }],
   ["Library", {

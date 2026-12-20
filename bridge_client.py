@@ -82,7 +82,12 @@ def api(method, path, body=None, token=None, timeout=25):
         req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read() or b"{}")
+            res = json.loads(r.read() or b"{}")
+        # in the browser (the web app) an error answer (400, 429...) can arrive here instead of as an HTTPError:
+        # say what the server said ("That code isn't right"), never a missing field
+        if isinstance(res, dict) and res.get("error") and res.get("error_description"):
+            raise BridgeError(res["error_description"], getattr(r, "status", None), res["error"])
+        return res
     except urllib.error.HTTPError as e:
         try:
             err = json.loads(e.read() or b"{}")
@@ -101,7 +106,12 @@ def put_text(path, text, token, timeout=60):
     req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read() or b"{}")
+            res = json.loads(r.read() or b"{}")
+        # in the browser (the web app) an error answer (400, 429...) can arrive here instead of as an HTTPError:
+        # say what the server said ("That code isn't right"), never a missing field
+        if isinstance(res, dict) and res.get("error") and res.get("error_description"):
+            raise BridgeError(res["error_description"], getattr(r, "status", None), res["error"])
+        return res
     except urllib.error.HTTPError as e:
         raise BridgeError(f"Citrello server error ({e.code})", e.code) from e
     except (urllib.error.URLError, OSError) as e:
@@ -117,10 +127,31 @@ def device_name():
     return (platform.node() or "Computer")[:80]
 
 
-def finish_sign_in(email, code, newsletter=False):
-    res = api("POST", "/api/auth/verify", {
-        "email": email, "code": code, "newsletter": bool(newsletter), "device_name": device_name(),
-        "platform": f"{platform.system()} {platform.release()}".strip(), "app_version": core.VERSION})
+def _device():
+    return {"device_name": device_name(), "platform": f"{platform.system()} {platform.release()}".strip(),
+            "app_version": core.VERSION}
+
+
+def finish_sign_in(email, code, newsletter=False, terms=False):
+    return _signed_in(api("POST", "/api/auth/verify", {
+        "email": email, "code": code, "newsletter": bool(newsletter), "terms": bool(terms), **_device()}))
+
+
+def google_sign_in(credential, newsletter=False, terms=False):
+    """Signs in with the ID token Google gave the page ("Continue with Google")."""
+    return _signed_in(api("POST", "/api/auth/google", {
+        "credential": credential, "newsletter": bool(newsletter), "terms": bool(terms), **_device()}))
+
+
+def sign_in_options():
+    """What the sign-up screen can offer: the Google client ID when the server has one."""
+    try:
+        return api("GET", "/api/auth/config", timeout=8)
+    except BridgeError:
+        return {"google_client_id": None}
+
+
+def _signed_in(res):
     _save_account({"token": res["token"], "device_id": res["device_id"], "email": res["user"]["email"],
                    "user_id": res["user"]["id"], "bridge": BRIDGE})
     CONNECTION.wake()

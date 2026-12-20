@@ -5,6 +5,7 @@
 //   /.well-known/...           OAuth metadata (RFC 9728, RFC 8414)
 //   /register /authorize /token  OAuth: dynamic client registration, email-code sign-in, PKCE
 //   /api/auth/start|verify     the Citrello app signs in with an emailed code
+//   /api/auth/google|config    ...or with Google (ID token checked here; GOOGLE_CLIENT_ID)
 //   /api/me ...                account settings for the app
 //   /device/connect            the app's WebSocket
 //   /admin/stats|broadcast     user counts and feature emails (ADMIN_TOKEN)
@@ -234,11 +235,56 @@ async function checkLoginCode(env, rawEmail, rawCode) {
     throw new HttpError(400, "wrong_code", "That code isn't right. Check the latest email from Citrello.");
   }
   await env.DB.prepare("UPDATE login_codes SET code_hash = '', expires_at = 0, attempts = 0 WHERE email = ?").bind(email).run();
+  return userFor(env, email);
+}
+
+// The account for an email whose owner has proved it (a code, or Google): made the first time.
+async function userFor(env, email) {
+  const t = now();
   const made = await env.DB.prepare("INSERT INTO users (id, email, created_at, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
     .bind("u_" + randomToken(12), email, t, t).run();
   await env.DB.prepare("UPDATE users SET last_seen = ? WHERE email = ?").bind(t, email).run();
   if (made.meta && made.meta.changes === 1) await sendWelcome(env, email);
   return env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+}
+
+// "Continue with Google": the page gets an ID token from Google (Google Identity Services); we check its signature
+// with Google's public keys, that it was made for our client ID, is fresh, and that Google verified the email.
+let googleKeys = null, googleKeysAt = 0;
+async function googleKey(env, kid) {
+  if (!googleKeys || now() - googleKeysAt > 3600 || !googleKeys.find((k) => k.kid === kid)) {
+    const r = await fetch(env.GOOGLE_CERTS_URL || "https://www.googleapis.com/oauth2/v3/certs");
+    if (!r.ok) throw new HttpError(502, "google_unavailable", "Google sign-in isn't answering. Please try again, or use your email.");
+    googleKeys = (await r.json()).keys || []; googleKeysAt = now();
+  }
+  const jwk = googleKeys.find((k) => k.kid === kid);
+  if (!jwk) throw new HttpError(400, "google_token", "Google sign-in didn't work. Please try again.");
+  return crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+}
+
+const fromB64url = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+async function googleEmail(env, credential) {
+  if (!env.GOOGLE_CLIENT_ID) throw new HttpError(400, "google_off", "Google sign-in isn't set up yet. Please use your email.");
+  const bad = () => new HttpError(400, "google_token", "Google sign-in didn't work. Please try again, or use your email.");
+  const parts = String(credential || "").split(".");
+  if (parts.length !== 3) throw bad();
+  let head, claims, sig;
+  try {
+    head = JSON.parse(new TextDecoder().decode(fromB64url(parts[0])));
+    claims = JSON.parse(new TextDecoder().decode(fromB64url(parts[1])));
+    sig = fromB64url(parts[2]);
+  } catch { throw bad(); }
+  if (!head || head.alg !== "RS256" || !claims) throw bad();
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", await googleKey(env, head.kid), sig,
+    new TextEncoder().encode(parts[0] + "." + parts[1]));
+  if (!ok) throw bad();
+  if (claims.aud !== env.GOOGLE_CLIENT_ID || !["accounts.google.com", "https://accounts.google.com"].includes(claims.iss)) throw bad();
+  if (!(claims.exp > now())) throw new HttpError(400, "google_token", "Google sign-in took too long. Please try again.");
+  if (!(claims.email_verified === true || claims.email_verified === "true") || !claims.email) {
+    throw new HttpError(400, "google_email", "Google didn't confirm this email. Please sign in with your email instead.");
+  }
+  return normEmail(claims.email);
 }
 
 async function setNewsletter(env, userId, on) {
@@ -288,7 +334,23 @@ async function apiAuthStart(request, env) {
 
 async function apiAuthVerify(request, env) {
   const b = await readBody(request);
-  const user = await checkLoginCode(env, b.email, b.code);
+  return newDevice(env, await checkLoginCode(env, b.email, b.code), b);
+}
+
+async function apiAuthGoogle(request, env) {
+  const b = await readBody(request);
+  return newDevice(env, await userFor(env, await googleEmail(env, b.credential)), b);
+}
+
+// What the sign-up screen can offer (the Google client ID is public: it is in every Google button).
+function apiAuthConfig(env) {
+  return json({ google_client_id: env.GOOGLE_CLIENT_ID || null });
+}
+
+async function newDevice(env, user, b) {
+  if (b.terms === true || b.terms === "true" || b.terms === "1") {  // when they ticked "I agree to the terms"
+    await env.DB.prepare("UPDATE users SET terms_at = ? WHERE id = ? AND terms_at IS NULL").bind(now(), user.id).run();
+  }
   if (b.newsletter === true || b.newsletter === "true" || b.newsletter === "1") {
     await setNewsletter(env, user.id, true);
     user.newsletter = 1;
@@ -319,8 +381,14 @@ async function apiMe(request, env) {
   const conn = await env.DB.prepare(
     "SELECT COUNT(DISTINCT client_id) AS n FROM oauth_tokens WHERE user_id = ? AND kind = 'refresh' AND expires_at > ?")
     .bind(d.user_id, now()).first();
+  // for the app's "Your setup": which AIs are connected (Claude, ChatGPT) and whether the Word add-in has been used
+  const aiRows = (await env.DB.prepare(`SELECT DISTINCT ${AI_SQL} AS ai FROM oauth_tokens o JOIN oauth_clients c ON c.id = o.client_id
+      WHERE o.user_id = ? AND o.kind = 'refresh' AND o.expires_at > ?`).bind(d.user_id, now()).all()).results || [];
+  const word = await env.DB.prepare("SELECT 1 AS y FROM activity_days WHERE user_id = ? AND via = 'word' LIMIT 1").bind(d.user_id).first();
   const origin = new URL(request.url).origin;
   return json({
+    ais: aiRows.map((r) => r.ai).filter(Boolean),
+    word: !!word,
     user: userPublic(user),
     device_id: d.device_id,
     devices: results.map((x) => ({ ...x, this_device: x.id === d.device_id, online: online.has(x.id) })),
@@ -1052,6 +1120,8 @@ async function route(request, env, ctx) {
   if (path === "/api/oa-pdf" && m === "GET") return oaPdf(request, env);
   if (path === "/api/auth/start" && m === "POST") return apiAuthStart(request, env);
   if (path === "/api/auth/verify" && m === "POST") return apiAuthVerify(request, env);
+  if (path === "/api/auth/google" && m === "POST") return apiAuthGoogle(request, env);
+  if (path === "/api/auth/config" && m === "GET") return apiAuthConfig(env);
   if (path === "/api/me" && (m === "GET" || m === "POST")) return apiMe(request, env);
   if (path === "/api/signout" && m === "POST") return apiSignOut(request, env);
   if (path === "/api/account/delete" && m === "POST") return apiDeleteAccount(request, env);

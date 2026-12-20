@@ -78,9 +78,12 @@ autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="8" required autofocus>
 <form method="post">${hidden}<input type="hidden" name="step" value="send">
 <label for="email">Email</label><input id="email" name="email" type="email" value="${esc(email)}"
 autocomplete="email" required autofocus>
-<p class="small muted">Use the email you signed in with in the Citrello app.</p>
+<p class="small muted">Already use Citrello? Use the same email. New here? This makes your free account, with 100 free credits.</p>
 <button type="submit">Email me a code</button></form>
-<p class="small muted">New to Citrello? Get the free app at <a href="https://citrello.app">citrello.app</a>.</p></div>`);
+<p class="small muted">By continuing you agree to Citrello's <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a>
+and <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.
+Afterwards, bring your references in at <a href="https://citrello.app/app" target="_blank" rel="noopener">citrello.app/app</a>
+(from Zotero, Mendeley or EndNote) so ${esc(client.name || "your AI")} can cite them.</p></div>`);
 }
 
 export function message(title, text, status = 200) {

@@ -81,7 +81,7 @@ def test_web_app(browser_name, tmp_path):
             expect(page.locator("#tab-settings h2", has_text=re.compile(f"^{h}$"))).to_be_visible()
         expect(page.locator("#webBackup")).to_be_visible()
         expect(page.locator("#webBackupInfo")).to_contain_text("No backup yet")
-        tab(page, "documents")
+        tab(page, "home")
         expect(page.locator("#latexCard")).to_be_hidden()
         tab(page, "library")
 
@@ -144,7 +144,7 @@ def test_web_app(browser_name, tmp_path):
         T.add_field(p, T.csl_field([T.VETTERS, dict(T.TOPHAM, id="t2")], zotero=True))
         paper = str(tmp_path / "paper.docx")
         d.save(paper)
-        tab(page, "documents")
+        tab(page, "home")
         page.set_input_files("#chkFile", paper)
         res = page.locator("#chkResult")
         expect(res).to_contain_text("listed more than once", timeout=LOAD)
@@ -231,7 +231,7 @@ def test_web_app_documents_and_styles(browser_name, tmp_path):
                          ["References", "[1] Topham, E. and McMillan, D. (2017). Sustainable decommissioning of an",
                           "offshore wind farm. Renewable Energy, 102, pp.470-480.",
                           "[2] Burton, T. and Jenkins, N. (2011). Wind Energy Handbook. Wiley, Chichester."]])
-        tab(page, "documents")
+        tab(page, "home")
         page.set_input_files("#chkFile", pdf)
         res = page.locator("#chkResult")
         expect(res).to_contain_text("2 references · PDF", timeout=LOAD)
@@ -395,11 +395,19 @@ def test_web_app_browser_button_and_zotero(browser_name, tmp_path):
         page.click("#gNext")
         page.click('[data-guide="imp-zotero"]')
         expect(page.locator("#impZoteroLocal")).to_have_count(0)  # the desktop's one-click import isn't in the web app
-        page.set_input_files("#impZoteroFile", str(db))
-        expect(page.locator("#gResult")).to_contain_text("now in Projects", timeout=60000)
-        expect(page.locator("#importMsg")).to_contain_text("now in Projects")
+        # no extension here: the one-click way says how to get it; meanwhile Zotero's own export file works
+        guide = page.locator("#guide")
+        expect(guide.locator("#zPanel")).to_contain_text("Add the Citrello extension")
+        assert guide.locator("#zStore").get_attribute("href").startswith(
+            ("https://chromewebstore.google.com/detail/", "https://citrello.app/extension"))  # the store, in Chrome and Edge
+        expect(guide).to_contain_text("File → Export Library…")
+        expect(guide.locator("#zUser")).to_be_hidden()  # the zotero.org way is folded away
+        bib = tmp_path / "Exported Items.bib"
+        bib.write_text("@book{wind2011, title={Wind Energy Handbook}, author={Burton, Tony}, year={2011}, publisher={Wiley}}\n",
+                       encoding="utf-8")
+        page.set_input_files("#importFile", str(bib))
+        expect(page.locator("#gResult")).to_contain_text("1 added", timeout=60000)
         page.click("#gNext")
-        expect(page.locator("#projNav")).to_contain_text("Thesis")
         expect(page.locator("#libRows")).to_contain_text("Wind Energy Handbook")
         page.screenshot(path=os.path.join(shots, f"web-app-{browser_name}-zotero.png"))
         assert not errors, errors
@@ -549,8 +557,9 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         open_app(page)
         page.click("#wWebStart")
         expect(page.locator("#tab-home")).to_be_visible(timeout=30000)
-        expect(page.locator(".home-tile")).to_have_count(9)
-        page.click('.home-tile[data-tour="cites"]')
+        expect(page.locator(".cap")).to_have_count(6)  # what Citrello does; the how-to guides are on citrello.app
+        expect(page.locator(".howto a")).to_have_count(7)
+        page.evaluate("startTour('cites')")
         tip = page.locator("#tourTip")
         expect(tip.locator("h3")).to_have_text("Choose your paper")
         tip.locator("button", has_text="Use the sample paper").click()
@@ -561,7 +570,7 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         page.click("#ttNext")
         expect(tip).to_have_count(0)
         tab(page, "home")
-        page.click('.home-tile[data-tour="ai"]')
+        page.evaluate("startTour('ai')")
         expect(page.locator("#tab-settings")).to_be_visible()
         page.click("#ttNext")
         expect(tip).to_contain_text("Write the introduction of my paper")
@@ -608,7 +617,7 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
                         "Reviews compare the end-of-life options [@vetters2024].")
         doc = tmp_path / "claims.docx"
         d.save(str(doc))
-        tab(page, "documents")
+        tab(page, "home")
         page.set_input_files("#chkFile", str(doc))
         expect(page.locator('[data-check="0"]')).to_contain_text("Check · 3 credits", timeout=120000)  # by themselves
         expect(page.locator("#chkSrc .src").nth(1).locator(".src-papers .nt")).to_have_count(1)
@@ -852,6 +861,7 @@ def test_full_texts_correct_wrong_dois_first(browser_name, tmp_path):
         tab(page, "papers")
         expect(page.locator("#ftVerify")).to_be_checked()
         page.click("#ftGet")
+        page.click("#ftAccessGo")  # "Before you start: your access" (university network, VPN or library login)
         page.wait_for_function("window.sent !== null", timeout=180000)
         sent = page.evaluate("window.sent")
         assert sent[0]["doi"] == "10.1016/j.renene.2016.10.066", sent  # corrected before fetching
@@ -903,20 +913,25 @@ def test_new_user_paths():
         page.goto(BASE.rstrip("/") + "/app/")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         w = page.locator("#welcome")
-        expect(w).to_contain_text("Zotero, Mendeley or EndNote")
+        expect(w).to_contain_text("100 free credits")
         expect(w).to_contain_text("Word")
-        expect(page.locator("#wEmail")).to_be_visible()  # signing in is offered right away
-        expect(page.locator("#wSend")).to_be_visible()
+        expect(page.locator("#wEmail")).to_be_visible()  # signing up is offered right away
+        expect(page.locator("#wNews")).not_to_be_checked()  # feature emails: only if they tick it
+        expect(page.locator("#wGoogleBox")).to_be_hidden()  # no server to offer Google here: the email code only
+        page.fill("#wEmail", "someone@example.org")
+        page.click("#wSend")  # the terms come first
+        expect(page.locator("#wMsg")).to_contain_text("I agree to the terms")
+        expect(page.locator("#wCode")).to_be_hidden()
         page.click("#wWebStart")  # "Try it first"
         expect(w).to_be_hidden()
         tab(page, "home")
-        page.click('.home-tile[data-tour="aicheck"]')
+        page.evaluate("startTour('aicheck')")
         expect(page.locator(".tour-tip, #tourTip").first).to_contain_text("Add several", timeout=10000)
         page.click("#openAdd")
         expect(page.locator("#addPanel")).to_be_visible()
         page.keyboard.press("Escape")
         tab(page, "home")
-        page.click('.home-tile[data-tour="cite"]')
+        page.evaluate("startTour('cite')")
         word = page.locator('#tourTip a[href="https://citrello.app/word/"]')
         for _ in range(6):  # through the steps to the one about Word
             if word.count() and word.first.is_visible():
@@ -1036,5 +1051,28 @@ def test_research_map_page(browser_name, tmp_path):
         page.click('.side button.navb[data-tab="map"]')  # it stays: the map was kept in the library
         expect(out).to_contain_text("Eve Close")
         expect(page.locator("#mapMake")).to_have_text("Update my map")
+        assert not errors, errors
+        b.close()
+
+
+def test_arriving_from_the_extension_store_and_full_texts_without_it():
+    """Installed from the store, the extension opens /app/?from=extension: the sign-up says the extension is in. Without
+    the extension, Full texts offers it (free copies come by themselves: no button for them)."""
+    from playwright.sync_api import expect, sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/app/?from=extension")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        expect(page.locator("#wTitle")).to_have_text("The extension is installed")
+        expect(page.locator("#wLead")).to_contain_text("100 free credits")
+        page.click("#wWebStart")
+        tab(page, "papers")
+        expect(page.locator("#ftExt")).to_be_visible()
+        expect(page.locator("#ftExt")).to_have_attribute("href", re.compile(r"chromewebstore\.google\.com|citrello\.app/extension"))
+        expect(page.locator("#ftGet")).to_have_count(0)
+        expect(page.locator("#tab-papers")).not_to_contain_text("free ones")
         assert not errors, errors
         b.close()

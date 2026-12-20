@@ -144,8 +144,9 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
 def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
-    """"Find free full texts" in the web app, against the real services: a paper free in Europe PMC (read by the
-    browser), one free in a university repository (its PDF through the bridge's /api/oa-pdf), one behind a paywall."""
+    """Free full texts arrive by themselves in the web app, against the real services: a paper free in Europe PMC (read
+    by the browser), one free in a university repository (its PDF through the bridge's /api/oa-pdf), one behind a
+    paywall. Full texts offers the browser extension for the rest (no "get the free ones" button any more)."""
     from playwright.sync_api import expect, sync_playwright
     bib = tmp_path / "three.bib"
     bib.write_text("""@article{plos2007, title={Organismal complexity and the evolution of gene regulation}, year={2007},
@@ -168,12 +169,14 @@ def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
         expect(page.locator("#libRows .ref")).to_have_count(3, timeout=60000)
         page.click("#gNext")
         page.click('.side button.navb[data-tab="papers"]')
-        page.click("#ftGet")
+        expect(page.locator("#ftGet")).to_have_count(0)
+        expect(page.locator("#ftExt")).to_have_attribute("href", re.compile("chromewebstore.google.com"))
+        # the background search (off on localhost unless asked for), while nobody clicks
+        page.evaluate("localStorage.setItem('citrelloAutoFree', '1'); userActiveAt = 0; bgFreeSoon()")
         # the paywalled one may gain a free copy over time (Unpaywall found one for lecun2015 in Dec 2026): 2 or 3 of 3
-        expect(page.locator("#papersMsg")).to_contain_text(re.compile(r"Free full text found for [23] of 3"), timeout=240000)
-        paywalled = "2 of 3" in page.locator("#papersMsg").inner_text()
-        if paywalled:
-            expect(page.locator("#papersMsg")).to_contain_text("1 need your access")
+        expect(page.locator("#ftSumText")).to_contain_text(re.compile(r"\b[23] of 3\b"), timeout=240000)
+        page.wait_for_timeout(8000)  # the third one, if it is free now
+        paywalled = "2 of 3" in page.locator("#ftSumText").inner_text()
         page.click('.side button.navb[data-tab="library"]')
         expect(page.locator('#libRows .ref[data-sel="vetters2024"] .ftmark')).to_be_visible()
         expect(page.locator('#libRows .ref[data-sel="plos2007"] .ftmark')).to_be_visible()
@@ -229,7 +232,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             for key, text in (("topham2017", PAPER), ("lee2021", lee)):
                 assert page.evaluate("""async ([key, text]) => (await fetch('/api/clip/fulltext', {method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-Key': key}, body: JSON.stringify({text})})).status""", [key, text]) == 200
-            page.click('.side button.navb[data-tab="documents"]')
+            page.click('.side button.navb[data-tab="home"]')
             page.set_input_files("#chkFile", str(doc))
             src = page.locator("#chkSrc .src")
             # the claims show by themselves; nothing goes to Claude until a claim's Check is clicked
@@ -238,6 +241,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             src.nth(0).locator("[data-check]").click()  # not signed in: signing in happens in a window, right here
             expect(page.locator("#signinDlg")).to_be_visible()
             page.fill("#siEmail", email)
+            page.check("#siTerms")
             page.click("#siSend")
             expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
             page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
@@ -322,7 +326,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             page.click("#billResume")
             expect(bill).to_contain_text("Renews on", timeout=30000)
             assert stripe_mock.STATE["subs"][stripe_mock.STATE["sessions"][sid]["subscription"]]["cancel_at_period_end"] is False
-            page.click('.side button.navb[data-tab="documents"]')
+            page.click('.side button.navb[data-tab="home"]')
             page.locator("#chkSrcPanel").scroll_into_view_if_needed()
             page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-claude.png"))
             assert not errors, errors
@@ -355,6 +359,7 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
     def sign_in(page):
         expect(page.locator("#signinDlg")).to_be_visible()
         page.fill("#siEmail", email)
+        page.check("#siTerms")
         page.click("#siSend")
         expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
         page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
@@ -419,9 +424,9 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
 def test_other_account_in_the_same_browser(browser_name, tmp_path):
-    """Someone signs out and signs in as someone else in the same browser (Armin, recording the reviewers' demo): the
-    first account's library is never copied into the second account's cloud copy. Citrello asks; Cancel leaves both
-    alone, OK opens the second account's library and the first one's stays in its own cloud copy."""
+    """Signing out takes the library with the account: it's saved to the account's cloud copy, then this browser
+    forgets it (references and their text), so the next person (or account) sees an empty library. Signing in again
+    brings it back. With the cloud copy switched off, Citrello asks before signing out (Cancel: still signed in)."""
     from playwright.sync_api import expect, sync_playwright
     t = int(time.time())
     first, second = f"first-{browser_name}-{t}@example.com", f"second-{browser_name}-{t}@example.com"
@@ -434,14 +439,29 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         dialogs.append(d.message)
         d.accept() if answer["accept"] else d.dismiss()
 
+    def open_app(page):
+        page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        if page.locator("#wWebStart").is_visible():
+            page.click("#wWebStart")
+
     def sign_in(page, email):
         page.click("#acctBtn"); page.click("#acctSettings")
         page.fill("#acctEmail", email)
         page.click("#acctSend")
         expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
+        page.wait_for_timeout(1500)  # the page's own code request first: only the latest code works
         page.fill("#acctCode", B.bc.start_sign_in(email)["dev_code"])
         page.click("#acctVerify")
         expect(page.locator("#acctSignOut")).to_be_visible(timeout=30000)
+
+    def sign_out(page):
+        page.click("#acctBtn"); page.click("#acctSettings")
+        page.click("#acctSignOut")
+
+    def library_count(page):
+        page.click('.side button.navb[data-tab="library"]')
+        return page.locator("#libRows .ref")
 
     def cloud_items(page, email):  # what the account's cloud copy holds, asked with that account's token
         return page.evaluate("""async ([bridge, token]) => (await (await fetch(bridge + '/api/cloud',
@@ -455,9 +475,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", on_dialog)
-        page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
-        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        open_app(page)
         page.click('.side button.navb[data-tab="library"]')
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -466,31 +484,37 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         page.keyboard.press("Escape")
         sign_in(page, first)
         expect(page.locator("#webCloudInfo")).to_contain_text("2 references", timeout=60000)
-        page.click("#acctSignOut")
-        expect(page.locator("#acctSend")).to_be_visible(timeout=30000)
 
-        sign_in(page, second)  # Cancel: nothing moves
-        page.wait_for_function("() => true")
-        for _ in range(60):
+        # signing out: saved to the account, then gone from this browser
+        sign_out(page)
+        page.wait_for_timeout(2500)  # it saves, empties this browser and reloads
+        open_app(page)  # (again with the local server: the page's own reload goes to the real one)
+        expect(library_count(page)).to_have_count(0, timeout=30000)
+        assert cloud_items(page, first)["items"] == 2
+
+        # the next account sees an empty library, not the first one's (and isn't asked about it)
+        sign_in(page, second)
+        page.wait_for_timeout(3000)
+        expect(library_count(page)).to_have_count(0)
+        assert not dialogs, dialogs
+        sign_out(page)
+        page.wait_for_timeout(2500)  # it saves, empties this browser and reloads
+        open_app(page)  # (again with the local server: the page's own reload goes to the real one)
+
+        # the first account again: its library comes back
+        sign_in(page, first)
+        expect(library_count(page)).to_have_count(2, timeout=60000)
+
+        # with the cloud copy switched off: asked first; Cancel keeps you signed in with your library
+        page.evaluate("localStorage.setItem('citrelloCloudOff', '1')")
+        sign_out(page)
+        for _ in range(40):
             if dialogs:
                 break
-            page.wait_for_timeout(500)
-        assert dialogs and first in dialogs[-1] and second in dialogs[-1], dialogs
-        page.wait_for_timeout(3000)
-        assert cloud_items(page, second).get("exists") is False  # the first account's library wasn't saved there
-        page.click('.side button.navb[data-tab="library"]')
-        expect(page.locator("#libRows .ref")).to_have_count(2)
-
-        answer["accept"] = True  # signing in again, OK: the second account's (empty) library opens here
-        dialogs.clear()
-        page.click("#acctBtn"); page.click("#acctSettings")
-        page.click("#acctSignOut")
-        expect(page.locator("#acctSend")).to_be_visible(timeout=30000)
-        sign_in(page, second)
-        page.click('.side button.navb[data-tab="library"]')
-        expect(page.locator("#libRows .ref")).to_have_count(0, timeout=60000)
-        assert dialogs and first in dialogs[-1]
-        assert cloud_items(page, first)["items"] == 2  # the first account's library is safe in its cloud copy
+            page.wait_for_timeout(250)
+        assert dialogs and "Save your library" in dialogs[-1], dialogs
+        expect(page.locator("#acctSignOut")).to_be_visible()
+        expect(library_count(page)).to_have_count(2)
         assert not errors, errors
         b.close()
 
@@ -581,7 +605,7 @@ def test_fix_a_paper_signed_in(browser_name, tmp_path):
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         page.click("#wWebStart")
-        page.click('.side button.navb[data-tab="documents"]')
+        page.click('.side button.navb[data-tab="home"]')
         page.set_input_files("#chkFile", paper)
         res = page.locator("#chkResult")
         expect(res).to_contain_text("listed more than once", timeout=LOAD)
@@ -589,6 +613,7 @@ def test_fix_a_paper_signed_in(browser_name, tmp_path):
         page.click("#chkFix")
         expect(page.locator("#signinDlg")).to_be_visible()
         page.fill("#siEmail", email)
+        page.check("#siTerms")
         page.click("#siSend")
         expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
         page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
@@ -738,10 +763,8 @@ def test_paper_cards(browser_name, tmp_path):
             expect(page.locator("#acctSignOut")).to_be_visible(timeout=30000)
             page.click('.side button.navb[data-tab="library"]')
             page.click('#libRows .ref[data-sel="topham2017"]')
-            # asked once what goes to Claude, then the card
+            # one click: the card (no separate "send it to Claude?" question)
             page.click("[data-card-make]")
-            expect(page.locator("#cardMsg")).to_contain_text("sends the paper's text to Claude", timeout=30000)
-            page.click("#cardYes")
             card = page.locator("#cardBox .pcard")
             expect(card).to_contain_text("Question:", timeout=60000)
             quotes = card.locator("blockquote")
@@ -768,3 +791,37 @@ def test_paper_cards(browser_name, tmp_path):
             b.close()
     finally:
         srv.stop()
+
+
+def test_sign_up_with_google():
+    """The sign-up screen on first opening: with the server offering Google, "Continue with Google" waits for the terms
+    tick, then signs in (Google's own button can't load here, so the test hands the page a token from tests/google_mock.py,
+    as Google's button would), keeps the unticked feature emails off, and suggests the browser extension next."""
+    from playwright.sync_api import expect, sync_playwright
+    google_mock = pytest.importorskip("google_mock")
+    google_mock.start()
+    email = f"google-{int(time.time())}@example.com"
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        page.route("https://accounts.google.com/**", lambda r: r.fulfill(status=200, content_type="text/javascript",
+            body="window.google={accounts:{id:{initialize(o){window.__gsi=o},renderButton(el){el.innerHTML='<button id=gbtn>Continue with Google</button>'}}}}"))
+        page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        expect(page.locator("#welcome")).to_contain_text("100 free credits")
+        expect(page.locator("#wGoogleBox")).to_be_visible(timeout=30000)
+        expect(page.locator("#wGoogleWrap")).to_have_class(re.compile("locked"))
+        page.click("#wGoogleWrap", position={"x": 5, "y": 5})  # before ticking: it asks for the tick
+        expect(page.locator("#wMsg")).to_contain_text("I agree to the terms")
+        page.check("#wTerms")
+        expect(page.locator("#wGoogleWrap")).not_to_have_class(re.compile("locked"))
+        page.evaluate("t => window.__gsi.callback({credential: t})", google_mock.id_token(email))
+        expect(page.locator("#wDone")).to_be_visible(timeout=30000)
+        expect(page.locator("#wExtStep")).to_be_visible()  # no extension yet: it's the next step
+        expect(page.locator("#wExt")).to_have_attribute("href", re.compile("chromewebstore.google.com"))
+        page.click("#wFinish")
+        expect(page.locator("#welcome")).to_be_hidden()
+        expect(page.locator("#acctBtn")).to_contain_text(email.split("@")[0][:6], ignore_case=True, timeout=30000)
+        acc = page.evaluate("fetch('/api/account').then(r => r.json())")
+        assert acc["signed_in"] and acc["email"] == email
+        b.close()
