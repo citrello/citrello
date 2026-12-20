@@ -144,7 +144,7 @@ def write(env, name, data):
 
 def test_00_welcome_on_first_launch(page):
     expect(page.locator("#welcome")).to_be_visible()
-    expect(page.locator("#wTitle")).to_have_text("Welcome to Citrello")
+    expect(page.locator("#wTitle")).to_have_text("Create your free account")
     expect(page.locator("#wNews")).not_to_be_checked()   # feature emails are opt-in
     shot(page, "welcome")
     page.click("#wSkip")

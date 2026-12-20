@@ -510,6 +510,17 @@
   .welcome .wrow input { flex: 1; min-width: 200px; }
   .welcome .fine { font-size: 13px; color: var(--muted); margin: 16px 0 0; }
   .welcome .skip { margin-top: 14px; }
+  .welcome .wlead { margin: 0; font-size: 16px; }
+  .welcome .wgift { background: var(--lemon-soft); color: var(--cobalt); font-weight: 700; padding: 1px 8px; border-radius: 8px; white-space: nowrap; }
+  .welcome .wtick, #signinDlg .wtick { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin-top: 10px; line-height: 1.4; }
+  .welcome .wtick input, #signinDlg .wtick input { margin-top: 3px; flex: none; }
+  .welcome .wgoogle, #signinDlg .wgoogle { min-height: 44px; margin: 4px 0 0; cursor: pointer; }
+  .wgoogle.locked > div { opacity: .45; pointer-events: none; }
+  .welcome .wor, #signinDlg .wor { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0 4px; }
+  .wor::before, .wor::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+  .welcome .wlook { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .welcome .wnext { background: var(--sky, #eef3ff); border-radius: 14px; padding: 14px 16px; margin: 14px 0 4px; }
+  .welcome a.btn { display: inline-block; text-decoration: none; }
   @media (max-width: 1180px) { .lib { grid-template-columns: 1fr; } .detail { position: static; max-height: none; } }
   @media (max-width: 760px) {
     .app { grid-template-columns: 1fr; }
@@ -977,42 +988,40 @@
 <div class="overlay hidden" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
   <div class="welcome"><div class="wtiles" aria-hidden="true"></div><div class="wbody">
     <div id="wStart">
-      <h1 id="wTitle">Welcome to Citrello</h1>
-      <div class="web-only">
-        <p class="muted" style="margin:0">Your references, checked: here in the browser, in Word, and in ChatGPT and Claude. Nothing to install.</p>
-        <ul class="perks">
-          <li><b>Bring your library</b> from Zotero, Mendeley or EndNote, or paste a DOI, a link or a reference.</li>
-          <li><b>Check a paper</b> (Word, PDF or LaTeX): references that don't exist, retracted papers and wrong details, found and fixed.</li>
-          <li><b>Cite in Word</b>, and let <b>ChatGPT and Claude</b> cite only papers you really have.</li>
-        </ul>
-        <p class="small" style="margin:0 0 4px">Sign in with your email (free, no password) to keep your library safe in the cloud and use it in Word, ChatGPT and Claude.</p>
-      </div>
-      <div class="desktop-only">
-      <p class="muted" style="margin:0">Your library stays on this computer. A free account adds:</p>
+      <h1 id="wTitle">Create your free account</h1>
+      <p class="wlead" id="wLead"><span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote, with Claude.</p>
       <ul class="perks">
-        <li><b>ChatGPT and Claude on the web and phone</b> can use your library.</li>
-        <li><b>The same account on all your computers.</b></li>
-        <li><b>News about new features</b>, if you'd like it.</li>
+        <li><b>Check and fix a paper</b>: made-up and retracted references, wrong details, any citation style.</li>
+        <li><b>Your library, safe in your account</b>, and in Word, ChatGPT and Claude.</li>
       </ul>
-      </div>
-      <div class="wrow"><input type="email" id="wEmail" placeholder="Your email" autocomplete="email" aria-label="Your email">
+      <div id="wGoogleBox" class="hidden"><div id="wGoogleWrap" class="wgoogle locked" title="Tick “I agree” first"><div id="wGoogle"></div></div>
+        <div class="wor"><span>or with your email</span></div></div>
+      <div class="wrow"><input type="email" id="wEmail" placeholder="you@university.edu" autocomplete="email" aria-label="Your email">
         <button class="primary" id="wSend">Email me a code</button></div>
-      <label class="small" style="display:block;margin-top:10px"><input type="checkbox" id="wNews"> Email me about new features (a few times a year)</label>
-      <div class="web-only" style="margin-top:12px"><button class="link" id="wWebStart">Try it first, without an account</button>
+      <label class="wtick"><input type="checkbox" id="wTerms"><span>I agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a>
+        and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>
+      <label class="wtick"><input type="checkbox" id="wNews"><span>Email me about new features and tips on research with AI (a few times a year). <span class="muted">Optional</span></span></label>
+      <p class="small muted" style="margin:10px 0 0">No password. Already have an account? The same buttons sign you in.</p>
+      <div class="web-only wlook"><button class="link" id="wWebStart">Just looking? Try it without an account</button>
         <span class="small muted">(your library then stays only in this browser)</span></div>
     </div>
     <div id="wCode" class="hidden">
       <h1>Check your email</h1>
       <p class="muted" style="margin:0" id="wSent"></p>
-      <div class="wrow"><input type="text" id="wCodeIn" inputmode="numeric" maxlength="8" placeholder="6-digit code" aria-label="Code">
+      <div class="wrow"><input type="text" id="wCodeIn" inputmode="numeric" maxlength="8" placeholder="6-digit code" aria-label="Code" autocomplete="one-time-code">
         <button class="primary" id="wVerify">Sign in</button></div>
       <button class="link" id="wBack" style="margin-top:10px">Use a different email</button>
     </div>
     <div id="wDone" class="hidden">
-      <h1>You're signed in</h1>
-      <p>Next: bring your library (<b>Library → Import</b>: Zotero, Mendeley or EndNote) or paste a DOI or a link into the search box.</p>
-      <p class="small">Citrello for Word: <a href="https://citrello.app/word/" target="_blank" rel="noopener">citrello.app/word</a>. ChatGPT and Claude: <b>Settings → Use Citrello in ChatGPT and Claude</b>.</p>
-      <div class="wrow"><button class="primary" id="wFinish">Start using Citrello</button></div>
+      <h1>You're in</h1>
+      <p style="margin:0 0 6px"><span class="wgift">🎁 100 free credits</span> are in your account.</p>
+      <div class="wnext web-only" id="wExtStep">
+        <b>One more step: add the Citrello browser extension</b>
+        <p class="small" style="margin:4px 0 10px">It gets your papers' full texts with your university access, so Claude can check your claims,
+          and adds papers to Citrello from any journal page. Free, one click.</p>
+        <a class="btn primary" id="wExt" href="https://chromewebstore.google.com/detail/gacnlcefeollfdigegohidlciicghpmf" target="_blank" rel="noopener">Add to Chrome or Edge</a>
+      </div>
+      <div class="wrow"><button id="wFinish">Start using Citrello</button></div>
     </div>
     <div id="wMsg"></div>
     <button class="link skip desktop-only" id="wSkip">Skip for now</button>
@@ -1022,13 +1031,19 @@
 <dialog class="guide small-dlg" id="signinDlg" aria-labelledby="siTitle">
   <div class="g-head"><h2 id="siTitle">Sign in to Citrello</h2><button class="link" id="siClose" aria-label="Close">✕</button></div>
   <p class="muted" id="siLead">Claude checks your citations through your free Citrello account: 10 citations a month.</p>
-  <div id="siStep1"><label class="field">Your email<input type="email" id="siEmail" autocomplete="email" placeholder="you@university.edu"></label>
-    <div class="row"><button class="primary" id="siSend">Email me a code</button></div></div>
+  <div id="siStep1">
+    <div id="siGoogleBox" class="hidden"><div id="siGoogleWrap" class="wgoogle locked" title="Tick “I agree” first"><div id="siGoogle"></div></div>
+      <div class="wor"><span>or with your email</span></div></div>
+    <label class="field">Your email<input type="email" id="siEmail" autocomplete="email" placeholder="you@university.edu"></label>
+    <label class="wtick"><input type="checkbox" id="siTerms"><span>I agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a>
+      and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>
+    <label class="wtick"><input type="checkbox" id="siNews"><span>Email me about new features and tips on research with AI. <span class="muted">Optional</span></span></label>
+    <div class="row" style="margin-top:12px"><button class="primary" id="siSend">Email me a code</button></div></div>
   <div id="siStep2" class="hidden"><p id="siSent"></p>
     <label class="field">The 6-digit code<input type="text" id="siCode" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label>
     <div class="row"><button class="primary" id="siVerify">Sign in</button><button class="link" id="siBack">Use a different email</button></div></div>
   <div id="siMsg"></div>
-  <p class="small muted" style="margin-top:12px">No password: we email you a code each time. Your library stays on your computer.</p>
+  <p class="small muted" style="margin-top:12px">No password. New here? The same buttons make your free account, with 100 free credits.</p>
 </dialog>
 <dialog class="guide small-dlg" id="proDlg" aria-labelledby="proTitle">
   <div class="g-head"><h2 id="proTitle">Plans</h2><button class="link" id="proClose" aria-label="Close">✕</button></div>
@@ -1473,9 +1488,17 @@ function openSignIn(then, lead) {
   $("siLead").textContent = lead || "Claude checks your citations through your free Citrello account: 100 free credits to start.";
   show("siStep1"); show("siStep2", false); $("siMsg").innerHTML = "";
   $("signinDlg").showModal(); setTimeout(() => $("siEmail").focus(), 30);
+  mountGoogle("si", siSignedIn);
+}
+async function siSignedIn(a) {
+  renderAccount(a); refreshAcct(); $("signinDlg").close(); toast("Signed in");
+  if (window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");
+  post("/api/config", {welcome_done: "1"}).catch(() => {});
+  const then = siThen; siThen = null; if (then) then();
 }
 $("siSend").onclick = async () => {
   const email = $("siEmail").value.trim(); if (!email) return $("siEmail").focus();
+  if (!termsOk("si")) return;
   $("siSend").disabled = true; $("siMsg").innerHTML = "";
   try {
     await post("/api/account/start", {email});
@@ -1487,15 +1510,57 @@ $("siSend").onclick = async () => {
 $("siVerify").onclick = async () => {
   $("siVerify").disabled = true; $("siMsg").innerHTML = "";
   try {
-    const a = await post("/api/account/verify", {email: $("siEmail").value.trim(), code: $("siCode").value, newsletter: false});
-    renderAccount(a); $("signinDlg").close(); toast("Signed in");
-    const then = siThen; siThen = null; if (then) then();
+    await siSignedIn(await post("/api/account/verify", {email: $("siEmail").value.trim(), code: $("siCode").value,
+      newsletter: $("siNews").checked, terms: true}));
   } catch (e) { notice("siMsg", "err", esc(e.message)); }
   $("siVerify").disabled = false;
 };
 $("siEmail").onkeydown = (e) => { if (e.key === "Enter") $("siSend").click(); };
 $("siCode").onkeydown = (e) => { if (e.key === "Enter") $("siVerify").click(); };
 $("siBack").onclick = () => { show("siStep2", false); show("siStep1"); $("siMsg").innerHTML = ""; };
+// Both sign-up screens ("w": the first one, "si": the sign-in window): Google's button, and the terms tick before either way in
+function termsOk(p) {
+  if ($(p + "Terms").checked) return true;
+  notice(p + "Msg", "err", "Please tick “I agree to the terms and the privacy policy” first.");
+  $(p + "Terms").focus(); return false;
+}
+let signInOpts = null, gsiLoad = null, googleThen = null, googlePrefix = "w";
+function loadGsi() {
+  return gsiLoad = gsiLoad || new Promise((ok, no) => {
+    const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+    sc.onload = ok; sc.onerror = () => { gsiLoad = null; no(new Error("Google sign-in didn't load")); }; document.head.appendChild(sc);
+  });
+}
+async function mountGoogle(p, then) {
+  googlePrefix = p; googleThen = then;
+  try {
+    signInOpts = signInOpts || await post("/api/account/options");
+    if (!signInOpts.google_client_id) return;
+    await loadGsi();
+    if (!loadGsi.ready) {
+      google.accounts.id.initialize({client_id: signInOpts.google_client_id, ux_mode: "popup", auto_select: false,
+        callback: (r) => googleSignedIn(r.credential)});
+      loadGsi.ready = true;
+    }
+    const slot = $(p + "Google"); slot.innerHTML = "";
+    google.accounts.id.renderButton(slot, {theme: "outline", size: "large", text: "continue_with", shape: "pill", width: 300, logo_alignment: "left"});
+    show(p + "GoogleBox");
+  } catch { show(p + "GoogleBox", false); }  // no Google: the email code works as always
+}
+async function googleSignedIn(credential) {
+  const p = googlePrefix;
+  if (!termsOk(p)) return;
+  $(p + "Msg").innerHTML = `<div class="notice">Signing you in…</div>`;
+  try {
+    const a = await post("/api/account/google", {credential, newsletter: $(p + "News").checked, terms: true});
+    $(p + "Msg").innerHTML = ""; track("signin_google");
+    if (googleThen) await googleThen(a);
+  } catch (e) { notice(p + "Msg", "err", esc(e.message)); }
+}
+for (const p of ["w", "si"]) {
+  $(p + "Terms").addEventListener("change", () => { $(p + "GoogleWrap").classList.toggle("locked", !$(p + "Terms").checked); if ($(p + "Terms").checked) $(p + "Msg").innerHTML = ""; });
+  $(p + "GoogleWrap").addEventListener("click", () => { if (!$(p + "Terms").checked) termsOk(p); });
+}
 $("siClose").onclick = () => $("signinDlg").close();
 // Plans: Student and Researcher, monthly or yearly, paid on Stripe's page (Managed Payments); credits arrive by themselves
 let billing = null, planWatch = null;
@@ -3951,9 +4016,18 @@ function closeWelcome() { show("welcome", false); post("/api/config", {welcome_d
 function maybeWelcome() {
   if (status.welcome_done || status.signed_in || wordFetchKeys.length || FROM_CHECKER) return;  // arriving from Word or the checker: their paper first
   show("welcome"); setTimeout(() => $("wEmail").focus(), 50);
+  mountGoogle("w", welcomeSignedIn); track("signup_shown");
+}
+async function welcomeSignedIn(a) {
+  renderAccount(a); renderSideConn(a); refreshAcct(); show("wStart", false); show("wCode", false); show("wDone"); show("wSkip", false);
+  show("wExtStep", IS_WEB && !extVersion);  // the extension, first thing: full texts for claim checks
+  if (window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");  // the cloud copy starts
+  post("/api/config", {welcome_done: "1"}).catch(() => {});
+  track("signup_done");
 }
 $("wSend").onclick = async () => {
   const email = $("wEmail").value.trim(); if (!email) return $("wEmail").focus();
+  if (!termsOk("w")) return;
   $("wSend").disabled = true; $("wMsg").innerHTML = "";
   try {
     await post("/api/account/start", {email});
@@ -3965,16 +4039,15 @@ $("wSend").onclick = async () => {
 $("wVerify").onclick = async () => {
   $("wVerify").disabled = true; $("wMsg").innerHTML = "";
   try {
-    const a = await post("/api/account/verify", {email: $("wEmail").value.trim(), code: $("wCodeIn").value, newsletter: $("wNews").checked});
-    renderSideConn(a); show("wCode", false); show("wDone"); show("wSkip", false);
-    if (window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("signin");  // the cloud copy starts
-    post("/api/config", {welcome_done: "1"}).catch(() => {});
+    await welcomeSignedIn(await post("/api/account/verify", {email: $("wEmail").value.trim(), code: $("wCodeIn").value,
+      newsletter: $("wNews").checked, terms: true}));
   } catch (e) { notice("wMsg", "err", esc(e.message)); }
   $("wVerify").disabled = false;
 };
 $("wEmail").onkeydown = (e) => { if (e.key === "Enter") $("wSend").click(); };
 $("wCodeIn").onkeydown = (e) => { if (e.key === "Enter") $("wVerify").click(); };
 $("wBack").onclick = () => { show("wCode", false); show("wStart"); $("wMsg").innerHTML = ""; };
+$("wExt").onclick = () => track("signup_extension");
 $("wSkip").onclick = closeWelcome;
 $("wWebStart").onclick = closeWelcome;
 document.addEventListener("click", async (e) => {  // the empty library: import, or six sample papers to try things with

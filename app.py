@@ -826,7 +826,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": True})
             if action == "verify":
                 bridge_client.finish_sign_in(str(b.get("email", "")).strip(), str(b.get("code", "")),
-                                             bool(b.get("newsletter")))
+                                             bool(b.get("newsletter")), bool(b.get("terms")))
+            elif action == "google":
+                bridge_client.google_sign_in(str(b.get("credential", "")), bool(b.get("newsletter")), bool(b.get("terms")))
+            elif action == "options":
+                return self.send(200, bridge_client.sign_in_options())
             elif action == "newsletter":
                 bridge_client.set_newsletter(bool(b.get("on")))
             elif action == "remove-device":

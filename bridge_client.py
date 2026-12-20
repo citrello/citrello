@@ -127,10 +127,31 @@ def device_name():
     return (platform.node() or "Computer")[:80]
 
 
-def finish_sign_in(email, code, newsletter=False):
-    res = api("POST", "/api/auth/verify", {
-        "email": email, "code": code, "newsletter": bool(newsletter), "device_name": device_name(),
-        "platform": f"{platform.system()} {platform.release()}".strip(), "app_version": core.VERSION})
+def _device():
+    return {"device_name": device_name(), "platform": f"{platform.system()} {platform.release()}".strip(),
+            "app_version": core.VERSION}
+
+
+def finish_sign_in(email, code, newsletter=False, terms=False):
+    return _signed_in(api("POST", "/api/auth/verify", {
+        "email": email, "code": code, "newsletter": bool(newsletter), "terms": bool(terms), **_device()}))
+
+
+def google_sign_in(credential, newsletter=False, terms=False):
+    """Signs in with the ID token Google gave the page ("Continue with Google")."""
+    return _signed_in(api("POST", "/api/auth/google", {
+        "credential": credential, "newsletter": bool(newsletter), "terms": bool(terms), **_device()}))
+
+
+def sign_in_options():
+    """What the sign-up screen can offer: the Google client ID when the server has one."""
+    try:
+        return api("GET", "/api/auth/config", timeout=8)
+    except BridgeError:
+        return {"google_client_id": None}
+
+
+def _signed_in(res):
     _save_account({"token": res["token"], "device_id": res["device_id"], "email": res["user"]["email"],
                    "user_id": res["user"]["id"], "bridge": BRIDGE})
     CONNECTION.wake()
