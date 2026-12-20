@@ -80,3 +80,13 @@ def test_the_pdf_text_zotero_extracted(lib):
     assert st == 200 and json.loads(out)["how"] == "pdf"
     it = lib.load()["items"][0]
     assert it["fulltext"]["source"] == "pdf" and it["fulltext"]["words"] > 500
+
+
+def test_csljson_as_zotero_7_sends_it(lib):
+    """The open Zotero's local API sends csljson as text (its export: a JSON list of one item), not an object."""
+    e = entry("TXT1", "Planar optics for solar energy", "10.1/t")
+    e["csljson"] = json.dumps([e["csljson"]])
+    bad = entry("BAD1", "broken", "10.1/x")
+    bad["csljson"] = "not json"
+    r = lib.import_zotero_entries([e, bad], [])
+    assert r["added"] == 1 and lib.load()["items"][0]["csl"]["title"] == "Planar optics for solar energy"

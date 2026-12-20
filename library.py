@@ -835,7 +835,15 @@ def _zotero_csl(batch, paths=None):
         data = entry.get("data") or {}
         if data.get("itemType") in ("attachment", "note", "annotation"):
             continue  # a PDF or note on its own, not a reference
-        c = dict(entry.get("csljson") or {})
+        c = entry.get("csljson") or {}
+        if isinstance(c, str):  # the local API (Zotero's export) sends it as text: a JSON list of one item
+            try:
+                c = json.loads(c)
+            except ValueError:
+                c = {}
+        if isinstance(c, list):
+            c = c[0] if c and isinstance(c[0], dict) else {}
+        c = dict(c) if isinstance(c, dict) else {}
         if not c:
             continue
         c["_id"] = entry.get("key") or (c.get("id") or "").split("/")[-1]

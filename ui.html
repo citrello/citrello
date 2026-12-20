@@ -335,7 +335,20 @@
   dialog.guide.sheet .g-dots, dialog.guide.sheet #gBack { display: none; }
   .g-sec { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
   .g-sec:first-child { border-top: 0; }
-  .g-sec.noart { grid-template-columns: 1fr; } .g-sec.noart details summary { cursor: pointer; }
+  .g-sec.noart { grid-template-columns: 1fr; }
+  .zpanel { border: 2px solid var(--cobalt); border-radius: 14px; padding: 16px 18px; background: var(--card); }
+  .zpanel.warn { border-color: #e0a800; background: var(--lemon-soft); } .zpanel.ok { border-color: var(--leaf); }
+  .zpanel.err { border-color: var(--err, #b3261e); }
+  .zpanel h4 { font: 400 22px/1.25 var(--serif); color: var(--cobalt); margin: 2px 0 8px; }
+  .zpanel .zstep { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .zpanel ol { margin: 6px 0 12px; padding-left: 20px; } .zpanel li { margin: 5px 0; }
+  .zpanel .zart { max-width: 340px; margin: 6px 0 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .zpanel .zart svg { display: block; width: 100%; height: auto; }
+  .zpanel .zbar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 10px 0 6px; }
+  .zpanel .zbar i { display: block; height: 100%; width: 0; background: var(--leaf); transition: width .3s; }
+  .zpanel .zwait::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%;
+    border: 2px solid var(--muted); border-top-color: transparent; animation: zspin 1s linear infinite; vertical-align: -1px; }
+  @keyframes zspin { to { transform: rotate(360deg); } } .g-sec.noart details summary { cursor: pointer; }
   .g-sec-art { border-radius: 10px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
   .g-sec-art svg { display: block; width: 100%; height: auto; }
   .g-sec h3 { margin: 0 0 4px; } .g-sec p { margin: 0 0 10px; } .g-sec .drop { margin-top: 4px; padding: 16px; }
@@ -1318,18 +1331,7 @@ Object.assign(GUIDES, {
     {art: A.files(), title: "RIS, BibTeX, CSL-JSON or EndNote XML", html: `<p>Exported from any reference manager: Zotero (right-click a collection → Export), Mendeley, EndNote, Papers, JabRef… Your keys and duplicates are handled for you.</p>${fileDrop("a file")}`},
   ]}),
   "imp-zotero": () => ({title: "Import from Zotero", sections: IS_WEB ? [
-    extVersion
-      ? {art: A.zoteroAllow(), title: "From your open Zotero: one click",
-         html: `<p>With Zotero open on this computer, Citrello brings your references, your collections (as projects) and the
-           text of your PDFs, through the Citrello extension. Nothing goes through Citrello's servers.</p>
-           <p class="small muted">The first time, Zotero may need one box ticked: <b>Zotero → Settings → Advanced →
-           "Allow other applications on this computer to communicate with Zotero"</b> (Zotero 7). The extension tells you if so.</p>
-           <button class="primary" id="impZoteroOpen">Import from my open Zotero</button>`}
-      : {art: A.zoteroAllow(), title: "From your open Zotero: one click, with the extension",
-         html: `<p>The free Citrello extension reads your open Zotero: your references, your collections (as projects) and
-           the text of your PDFs, in one click.</p>
-           <a class="btn primary" href="https://citrello.app/extension" target="_blank" rel="noopener">Get the extension (1 minute)</a>
-           <p class="small muted" style="margin:8px 0 0">Then come back here: this button becomes "Import from my open Zotero".</p>`},
+    {art: "", title: "", cls: "zsec", html: `<div id="zPanel" class="zpanel" role="status" aria-live="polite"></div>`},
     {art: A.fileMenu("Zotero", ["New Collection…", "Import…", "Export Library…", "Settings"], "Export Library…"), title: "Or with a file",
      html: `<p>In Zotero: <b>File → Export Library…</b>, choose <b>BibTeX</b>, click OK and save. Then drop the file here.</p>${fileDrop("the exported file")}`},
     {art: "", title: "", cls: "g-fold",
@@ -1397,6 +1399,7 @@ function renderGuide() {
 function openGuide(name, extra) {
   guide = Object.assign(GUIDES[name](), extra || {}); guideStep = 0; guide.name = name; renderGuide();
   $("guide").showModal();
+  if (name === "imp-zotero" && IS_WEB) zStart();
   (guide.sections ? $("guide").querySelector("#gText button, #gText label.btn, #gText .drop") || $("gNext") : $("gNext")).focus();
 }
 document.addEventListener("click", (e) => {
@@ -2334,6 +2337,112 @@ $("mapOut").onclick = async (ev) => {
   catch (e) { ev.target.textContent = e.message; }
 };
 
+
+// ---------- "From your open Zotero": one panel at the top of the Zotero window, one step at a time ----------
+// 1 the extension (straight to the browser's store; moves on by itself when it arrives), 2 Zotero open, with its
+// "allow other applications" box ticked (checked again every few seconds, and by "Done"), 3 import, with its progress
+// in the panel. Every state says what to do next: nothing waits silently.
+const CHROME_STORE = "https://chromewebstore.google.com/detail/gacnlcefeollfdigegohidlciicghpmf";
+let zState = null, zPoll = null, zCheckT = null;
+const zOpen = () => !!$("zPanel") && $("guide").open;
+function zShow(html, kind = "") {
+  const p = $("zPanel"); if (!p) return;
+  p.className = "zpanel " + kind; p.innerHTML = html;
+  p.scrollIntoView({block: "nearest"});
+}
+const zStep = (n, title, body) => `<div class="zstep">Step ${n} of 3</div><h4>${title}</h4>${body}`;
+function zStop() { clearInterval(zPoll); zPoll = null; clearTimeout(zCheckT); }
+function zStart() { zStop(); zState = null; if (!extVersion) zNoExt(); else zCheck(); }
+function zNoExt() {
+  zState = "noext";
+  const ua = navigator.userAgent, edge = /Edg\//.test(ua), chrome = /Chrome\//.test(ua) && !/OPR\/|Firefox/.test(ua);
+  zShow(zStep(1, "Add the Citrello extension", `<p>Free, one minute. It lets Citrello read your open Zotero.</p>
+    <a class="btn primary" id="zStore" href="${chrome ? CHROME_STORE : "https://citrello.app/extension"}" target="_blank" rel="noopener">${
+      chrome ? (edge ? "Add to Edge" : "Add to Chrome") : "Get the extension"}</a>
+    ${edge ? `<p class="small muted" style="margin:8px 0 0">Edge asks once to "Allow extensions from other stores": click Allow.</p>` : ""}
+    <p class="small muted zwait" style="margin:10px 0 0">Waiting for the extension. When it's added, come back to this tab: this moves on by itself.</p>`));
+}
+function zCheck(quiet) {
+  if (!quiet) { zState = "check"; zShow(zStep(2, "Looking for Zotero on this computer…", `<p class="small muted zwait">One moment.</p>`)); }
+  window.postMessage({citrelloExt: "zotero-check", quiet: !!quiet}, location.origin);
+  clearTimeout(zCheckT);
+  zCheckT = setTimeout(() => { if (zState === "check") zStatus({state: "noanswer"}); }, 10000);
+}
+function zPollOn() { if (!zPoll) zPoll = setInterval(() => { if (zOpen()) zCheck(true); else zStop(); }, 3000); }
+function zStatus(m) {
+  if (!zOpen() || zState === "importing" || zState === "done") return;
+  clearTimeout(zCheckT);
+  if (m.quiet && m.state === zState) return;  // the same as before: keep waiting, without redrawing
+  zState = m.state;
+  if (m.state === "ok") {
+    zStop();
+    const n = Number(m.count || 0);
+    zShow(zStep(3, `Ready: ${n.toLocaleString()} reference${n === 1 ? "" : "s"} in your Zotero`,
+      `<p>Citrello imports them with your collections (as projects) and the text Zotero has of your PDFs.</p>
+       <button class="primary" id="zImport">Import them</button>`), "ok");
+    $("zImport").focus();
+  } else if (m.state === "off") {
+    zShow(zStep(2, "Tick one box in Zotero", `<div class="zart">${A.zoteroAllow()}</div>
+      <ol><li>In Zotero, open <b>Settings</b> (Windows: <b>Edit → Settings</b>; Mac: <b>Zotero → Settings</b>).</li>
+      <li>Click <b>Advanced</b>.</li>
+      <li>Tick <b>"Allow other applications on this computer to communicate with Zotero"</b>.</li></ol>
+      <button class="primary" id="zAgain">Done: I've ticked it</button>
+      <p class="small muted zwait" style="margin:10px 0 0">Checking every few seconds: this moves on by itself once it's ticked.</p>`), "warn");
+    zPollOn();
+  } else if (m.state === "closed") {
+    zShow(zStep(2, "Open Zotero", `<p>Zotero isn't open on this computer. Open Zotero (version 7 or newer).</p>
+      <button class="primary" id="zAgain">It's open now</button>
+      <p class="small muted zwait" style="margin:10px 0 0">Checking every few seconds: this moves on by itself once Zotero is open.</p>`), "warn");
+    zPollOn();
+  } else if (m.state === "old") {
+    zStop();
+    zShow(zStep(2, "Your Zotero is older than Zotero 7", `<p>Update Zotero (<b>Help → Check for Updates</b>), then
+      <button class="link" id="zAgain">check again</button>. Or use the file way below.</p>`), "warn");
+  } else if (m.state === "noperm") {
+    zStop();
+    zShow(zStep(2, "Let the extension talk to Zotero", `<p>The extension needs your OK to reach Zotero on this computer
+      (only Zotero, only here). A tab opens with the button; it closes by itself after.</p>
+      <button class="primary" id="zAllow">Give the OK</button>`), "warn");
+  } else {  // no answer from the extension
+    zStop();
+    zShow(zStep(2, "The extension didn't answer", `<p>It was probably just added or updated: reload this page, then open
+      Import → Zotero again.</p><button class="primary" id="zReload">Reload this page</button>`), "err");
+  }
+}
+$("guide").addEventListener("click", (e) => {
+  const id = e.target.id;
+  if (id === "zAgain") zCheck();
+  if (id === "zReload") location.reload();
+  if (id === "zAllow") { window.postMessage({citrelloExt: "zotero-allow"}, location.origin); zState = "check";
+    zShow(zStep(2, "Waiting for your OK…", `<p class="small muted zwait">Click <b>Allow</b> in the tab that opened.</p>`)); }
+  if (id === "zImport") {
+    zState = "importing";
+    zShow(`<div class="zstep">Importing</div><h4 id="zText">Reading your Zotero…</h4><div class="zbar"><i id="zBar"></i></div>
+      <p class="small muted">Keep this tab open until it's done.</p>`);
+    window.postMessage({citrelloExt: "zotero-import", project: impProject()}, location.origin);
+  }
+  if (id === "zLibrary") { $("guide").close(); document.querySelector('.side button.navb[data-tab="library"]').click(); }
+});
+$("guide").addEventListener("close", zStop);
+function zProgress(m) {
+  if (zState !== "importing" || !$("zText")) return;
+  $("zText").textContent = m.text || "";
+  $("zBar").style.width = Math.round(100 * Math.max(0, Math.min(1, m.frac || 0))) + "%";
+}
+function zDone(m) {
+  if (!$("zPanel")) return;
+  if (m.error) {
+    zState = "error";
+    zShow(`<div class="zstep">Import stopped</div><h4>Zotero couldn't be imported</h4><p>${esc(m.error)}</p>
+      <button class="primary" id="zAgain">Try again</button>`, "err");
+    return;
+  }
+  zState = "done";
+  zShow(`<div class="zstep">Done</div><h4>${m.added} added from Zotero</h4><p>${m.skipped} were already in your library` +
+    (m.collections ? `; ${m.collections} collection${m.collections > 1 ? "s are" : " is"} now in Projects` : "") +
+    (m.texts ? `; ${m.texts} paper${m.texts > 1 ? "s" : ""} got their full text from your PDFs` : "") + `.</p>
+    <button class="primary" id="zLibrary">See my library</button>`, "ok");
+}
 // "Cards for…": the project shown in the Library (or the whole library), its papers with text and no card yet
 function cardScope() {
   const p = $("projectFilter") ? $("projectFilter").value : "*";
@@ -2692,10 +2801,6 @@ const IMPORT_ACTIONS = {
     catch (e) { impNote("err", esc(e.message)); }
   },
   impZotero: () => accountImport("/api/library/import-zotero", {user: $("zUser").value.trim(), key: $("zKey").value.trim()}),
-  impZoteroOpen: () => {  // the extension reads the open Zotero (its local API) in a tab of its own, then imports here
-    impNote("warn", "The extension is reading your open Zotero: see its tab. Your references appear here as soon as it's done.");
-    window.postMessage({citrelloExt: "zotero", project: impProject()}, location.origin);
-  },
   impMendeley: () => accountImport("/api/library/import-mendeley"),
   impMendeleyWeb: async () => {  // the web app: sign in to Mendeley in a pop-up, then import
     impNote("warn", "Sign in to Mendeley in the window that opened…");
@@ -2886,12 +2991,15 @@ const b64Bytes = (b64) => { const bin = atob(b64), out = new Uint8Array(bin.leng
 window.addEventListener("message", async (e) => {
   if (e.source !== window || e.origin !== location.origin || !e.data || typeof e.data.citrelloExt !== "string") return;
   const m = e.data;
-  if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); }
+  if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); if (zState === "noext" && zOpen()) zCheck(); }
   if (m.citrelloExt === "fetch-started" || m.citrelloExt === "fetch-failed") extAsked = 0;
   if (m.citrelloExt === "fetch-started" && m.quiet) { if (extStarted) { extStarted(m); extStarted = null; } }
   else if (m.citrelloExt === "fetch-started") impNote("ok", `The extension is fetching ${m.n} paper${m.n === 1 ? "" : "s"} in its own tab. The texts appear here as they come in.`);
+  if (m.citrelloExt === "zotero-status") zStatus(m);
+  if (m.citrelloExt === "zotero-progress") zProgress(m);
+  if (m.citrelloExt === "zotero-done") zDone(m);
   if (m.citrelloExt === "zotero-done") {  // the open Zotero imported (and its PDFs' text, as far as it went)
-    impNote(m.error ? "err" : "ok", m.error ? esc(m.error) : `${m.added} added from Zotero, ${m.skipped} already in your library` +
+    (zOpen() ? (k, h) => notice("importMsg", k, h) : impNote)(m.error ? "err" : "ok", m.error ? esc(m.error) : `${m.added} added from Zotero, ${m.skipped} already in your library` +
       (m.collections ? `. Your ${m.collections} Zotero collection${m.collections > 1 ? "s are" : " is"} now in Projects` : "") +
       (m.texts ? `. ${m.texts} paper${m.texts > 1 ? "s" : ""}' full text added from your PDFs` : "") + "." + (m.added ? IMPORT_NEXT : ""));
     if (!m.error) { m.added ? autoVerify() : loadLibrary(); loadPapersSoon(); }

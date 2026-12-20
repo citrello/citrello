@@ -397,7 +397,9 @@ def test_web_app_browser_button_and_zotero(browser_name, tmp_path):
         expect(page.locator("#impZoteroLocal")).to_have_count(0)  # the desktop's one-click import isn't in the web app
         # no extension here: the one-click way says how to get it; meanwhile Zotero's own export file works
         guide = page.locator("#guide")
-        expect(guide.locator('a[href="https://citrello.app/extension"]')).to_be_visible()
+        expect(guide.locator("#zPanel")).to_contain_text("Add the Citrello extension")
+        assert guide.locator("#zStore").get_attribute("href").startswith(
+            ("https://chromewebstore.google.com/detail/", "https://citrello.app/extension"))  # the store, in Chrome and Edge
         expect(guide).to_contain_text("File → Export Library…")
         expect(guide.locator("#zUser")).to_be_hidden()  # the zotero.org way is folded away
         bib = tmp_path / "Exported Items.bib"
