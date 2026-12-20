@@ -827,6 +827,55 @@ def _zotero_get(url, api_key, tries=6):
             raise ValueError(f"Couldn't reach Zotero ({getattr(e, 'reason', e)}). Check your internet connection.")
 
 
+def _zotero_csl(batch, paths=None):
+    """Entries of Zotero's API (api.zotero.org, or the local API of the open Zotero 7) -> CSL items for import_items,
+    each with its collections as projects ("Parent / Child", as the Zotero file import names them)."""
+    out = []
+    for entry in batch or []:
+        data = entry.get("data") or {}
+        if data.get("itemType") in ("attachment", "note", "annotation"):
+            continue  # a PDF or note on its own, not a reference
+        c = dict(entry.get("csljson") or {})
+        if not c:
+            continue
+        c["_id"] = entry.get("key") or (c.get("id") or "").split("/")[-1]
+        c.pop("id", None)
+        projects = sorted({paths[k] for k in data.get("collections") or [] if paths and paths.get(k)})
+        if projects:
+            c["_projects"] = projects
+        out.append(c)
+    return out
+
+
+def _zotero_paths(collections):
+    """{collection key: "Parent / Child"} from Zotero's API collections."""
+    names = {}
+    for col in collections or []:
+        d = col.get("data") or col
+        if d.get("key"):
+            names[d["key"]] = (str(d.get("name") or ""), d.get("parentCollection") or None)
+
+    def path_of(k, depth=0):
+        name, parent = names.get(k, ("", None))
+        return name if not parent or parent not in names or depth > 10 else f"{path_of(parent, depth + 1)} / {name}"
+    return {k: path_of(k) for k in names}
+
+
+def import_zotero_entries(entries, collections=None, project=None):
+    """The open Zotero's library, read by the browser extension through Zotero's local API: references with their
+    collections as projects. Returns the counts and {Zotero key: Citrello key}, for the PDFs' text that follows."""
+    paths = _zotero_paths(collections)
+    csl = _zotero_csl(entries, paths)
+    added, skipped = import_items(csl, project, "zotero", extra_key="zotero_key")
+    items = load()["items"]
+    keys = {it["zotero_key"]: it["key"] for it in items if it.get("zotero_key")}
+    by_doi = {core.norm_doi(it["csl"].get("DOI") or ""): it["key"] for it in items if it["csl"].get("DOI")}
+    for c in csl:  # already in the library before (a duplicate, skipped): found by its DOI
+        if c["_id"] not in keys and by_doi.get(core.norm_doi(c.get("DOI") or "")):
+            keys[c["_id"]] = by_doi[core.norm_doi(c.get("DOI") or "")]
+    return {"added": added, "skipped": skipped, "collections": len(paths), "keys": keys}
+
+
 def import_from_zotero(user_id, api_key, project=None):
     """Zotero web library -> Citrello (key from zotero.org/settings/keys, read access). Any size: 100 per page."""
     user_id = str(user_id).strip()
@@ -835,16 +884,7 @@ def import_from_zotero(user_id, api_key, project=None):
         url = f"{ZOTERO_API}/users/{urllib.parse.quote(user_id)}/items/top?format=json&include=csljson&limit=100&start={start}"
         res, headers = _zotero_get(url, api_key)
         batch = res if isinstance(res, list) else (res or {}).get("items", [])
-        for entry in batch:
-            data = entry.get("data") or {}
-            if data.get("itemType") in ("attachment", "note", "annotation"):
-                continue  # a PDF or note on its own, not a reference
-            c = dict(entry.get("csljson") or {})
-            if not c:
-                continue
-            c["_id"] = entry.get("key") or (c.get("id") or "").split("/")[-1]
-            c.pop("id", None)
-            items.append(c)
+        items += _zotero_csl(batch)
         if total is None:
             try:
                 total = int(headers.get("Total-Results") or 0)

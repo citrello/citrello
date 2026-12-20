@@ -395,11 +395,17 @@ def test_web_app_browser_button_and_zotero(browser_name, tmp_path):
         page.click("#gNext")
         page.click('[data-guide="imp-zotero"]')
         expect(page.locator("#impZoteroLocal")).to_have_count(0)  # the desktop's one-click import isn't in the web app
-        page.set_input_files("#impZoteroFile", str(db))
-        expect(page.locator("#gResult")).to_contain_text("now in Projects", timeout=60000)
-        expect(page.locator("#importMsg")).to_contain_text("now in Projects")
+        # no extension here: the one-click way says how to get it; meanwhile Zotero's own export file works
+        guide = page.locator("#guide")
+        expect(guide.locator('a[href="https://citrello.app/extension"]')).to_be_visible()
+        expect(guide).to_contain_text("File → Export Library…")
+        expect(guide.locator("#zUser")).to_be_hidden()  # the zotero.org way is folded away
+        bib = tmp_path / "Exported Items.bib"
+        bib.write_text("@book{wind2011, title={Wind Energy Handbook}, author={Burton, Tony}, year={2011}, publisher={Wiley}}\n",
+                       encoding="utf-8")
+        page.set_input_files("#importFile", str(bib))
+        expect(page.locator("#gResult")).to_contain_text("1 added", timeout=60000)
         page.click("#gNext")
-        expect(page.locator("#projNav")).to_contain_text("Thesis")
         expect(page.locator("#libRows")).to_contain_text("Wind Energy Handbook")
         page.screenshot(path=os.path.join(shots, f"web-app-{browser_name}-zotero.png"))
         assert not errors, errors
@@ -852,6 +858,7 @@ def test_full_texts_correct_wrong_dois_first(browser_name, tmp_path):
         tab(page, "papers")
         expect(page.locator("#ftVerify")).to_be_checked()
         page.click("#ftGet")
+        page.click("#ftAccessGo")  # "Before you start: your access" (university network, VPN or library login)
         page.wait_for_function("window.sent !== null", timeout=180000)
         sent = page.evaluate("window.sent")
         assert sent[0]["doi"] == "10.1016/j.renene.2016.10.066", sent  # corrected before fetching

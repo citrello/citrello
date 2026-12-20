@@ -128,7 +128,7 @@ REQUESTS = [(re.compile(rx), name) for rx, name in (
     (r"POST /api/clip/cite-add$", "overleaf_add"),
     (r"POST /api/clip/(fulltext|pdf)$", "browser_button_fulltext"),
     (r"POST /api/library/import$", "import_file"),
-    (r"POST /api/(library/import-zotero(-local)?|web/import-zotero-file)$", "import_zotero"),
+    (r"POST /api/(library/import-zotero(-local)?|web/import-zotero-file|clip/import-zotero)$", "import_zotero"),
     (r"POST /api/(library|web)/import-mendeley$", "import_mendeley"),
     (r"POST /api/library/verify$", "verify_online"),
     (r"(GET /api/library/export|POST /api/library/export-mendeley)$", "export"),
