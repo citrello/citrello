@@ -61,6 +61,8 @@ def test_plans_and_credits(mocks):
     assert q()["plan"] is None
     st, _, raw = webhook("checkout.session.completed", sid)
     assert st == 200 and json.loads(raw)["plan"] == "student", raw
+    assert "name" not in json.loads(raw)  # read from Stripe for the greeting ("Hi Sam,"), not sent back
+    assert any(m == "GET" and pth.startswith("/v1/subscriptions/") and q.get("expand[0]") == ["customer"] for m, pth, q, *_ in mocks["seen"])
     assert json.loads(raw).get("thanked") is True  # the thank-you email, once: Stripe's next events don't send it again
     st, _, raw = webhook("customer.subscription.created", mocks["sessions"][sid]["subscription"])
     assert st == 200 and "thanked" not in json.loads(raw), raw

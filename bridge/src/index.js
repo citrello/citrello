@@ -13,6 +13,7 @@ import { Relay } from "./relay.js";
 import { noteActive, placeOf, countUsage, aiOf, AI_SQL } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
 import { isReviewer, reviewerCode } from "./reviewer.js";
+import { thanksEmail } from "./thanks.js";
 import * as pages from "./pages.js";
 import { noteFeatures } from "./features.js";
 import * as ai from "./ai.js";
@@ -162,35 +163,16 @@ async function sendWelcome(env, email) {
   } catch (e) { console.error("welcome email", e && e.message); }
 }
 
-// The thank-you email, once per account, when its first paid plan starts. From hello@citrello.app, replies to Armin
-// (WELCOME_REPLY_TO). Switched on with THANKS_EMAILS = "1". Claimed in the database before it's sent, so Stripe's
-// several events for one payment send it once; a failed send is unclaimed, so a later event tries again. Accounts
-// that had a plan before migration 0014 are marked as thanked and never get it.
-export function thanksEmail(plan) {
-  const p = credits.PLANS[plan];
-  return {
-    subject: "Thank you for backing Citrello",
-    text: `Hi,
-
-I'm Armin, the founder of Citrello. Thank you for upgrading to the ${p ? p.name : "paid"} plan.
-
-${p ? `Your ${p.credits.toLocaleString("en-GB")} credits for this month are in your account now.\n\n` : ""}Quick question: how did you first hear about Citrello? Google, LinkedIn, an AI like ChatGPT or Claude, a friend or colleague, or somewhere else? Just reply to this email.
-
-And if anything is confusing or missing, tell me. Replies come straight to me.
-
-Thanks,
-Armin
-Founder, Citrello
-https://citrello.app`,
-  };
-}
-
+// The thank-you email (src/thanks.js), once per account, when its first paid plan starts. From hello@citrello.app,
+// replies to Armin (WELCOME_REPLY_TO). Switched on with THANKS_EMAILS = "1". Claimed in the database before it's
+// sent, so Stripe's several events for one payment send it once; a failed send is unclaimed, so a later event tries
+// again. Accounts that had a plan before migration 0014 are marked as thanked and never get it.
 async function sendPlanThanks(env, r) {
   if (env.THANKS_EMAILS !== "1" || !r || !r.user || !r.plan || !["active", "trialing"].includes(r.status)) return false;
   const u = await env.DB.prepare("UPDATE users SET plan_thanked_at = ? WHERE id = ? AND plan_thanked_at IS NULL RETURNING email")
     .bind(now(), r.user).first();
   if (!u || isReviewer(env, u.email)) return false;
-  const m = thanksEmail(r.plan);
+  const m = thanksEmail(r.plan, r.name);
   try {
     await sendEmails(env, [{ to: u.email, subject: m.subject, text: m.text,
                              ...(env.WELCOME_REPLY_TO ? { reply_to: env.WELCOME_REPLY_TO } : {}) }]);
@@ -889,7 +871,8 @@ async function stripeWebhook(request, env) {
   try {
     const r = await billing.webhook(env, event);
     const thanked = await sendPlanThanks(env, r);
-    return json({ ok: true, ...r, ...(thanked ? { thanked: true } : {}) });
+    const { name, ...said } = r || {};  // the name stays here: Stripe doesn't need it back
+    return json({ ok: true, ...said, ...(thanked ? { thanked: true } : {}) });
   } catch (e) {
     if (e instanceof credits.CreditError) return json({ ok: false, error: e.message }, 502);  // Stripe retries later
     throw e;
