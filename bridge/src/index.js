@@ -162,6 +162,46 @@ async function sendWelcome(env, email) {
   } catch (e) { console.error("welcome email", e && e.message); }
 }
 
+// The thank-you email, once per account, when its first paid plan starts. From hello@citrello.app, replies to Armin
+// (WELCOME_REPLY_TO). Switched on with THANKS_EMAILS = "1". Claimed in the database before it's sent, so Stripe's
+// several events for one payment send it once; a failed send is unclaimed, so a later event tries again. Accounts
+// that had a plan before migration 0014 are marked as thanked and never get it.
+export function thanksEmail(plan) {
+  const p = credits.PLANS[plan];
+  return {
+    subject: "Thank you for backing Citrello",
+    text: `Hi,
+
+I'm Armin, the founder of Citrello. Thank you for upgrading to the ${p ? p.name : "paid"} plan.
+
+${p ? `Your ${p.credits.toLocaleString("en-GB")} credits for this month are in your account now.\n\n` : ""}Quick question: how did you first hear about Citrello? Google, LinkedIn, an AI like ChatGPT or Claude, a friend or colleague, or somewhere else? Just reply to this email.
+
+And if anything is confusing or missing, tell me. Replies come straight to me.
+
+Thanks,
+Armin
+Founder, Citrello
+https://citrello.app`,
+  };
+}
+
+async function sendPlanThanks(env, r) {
+  if (env.THANKS_EMAILS !== "1" || !r || !r.user || !r.plan || !["active", "trialing"].includes(r.status)) return false;
+  const u = await env.DB.prepare("UPDATE users SET plan_thanked_at = ? WHERE id = ? AND plan_thanked_at IS NULL RETURNING email")
+    .bind(now(), r.user).first();
+  if (!u || isReviewer(env, u.email)) return false;
+  const m = thanksEmail(r.plan);
+  try {
+    await sendEmails(env, [{ to: u.email, subject: m.subject, text: m.text,
+                             ...(env.WELCOME_REPLY_TO ? { reply_to: env.WELCOME_REPLY_TO } : {}) }]);
+    return true;
+  } catch (e) {
+    console.error("thank-you email", e && e.message);
+    await env.DB.prepare("UPDATE users SET plan_thanked_at = NULL WHERE id = ?").bind(r.user).run();
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Users and sign-in codes
 // ---------------------------------------------------------------------------
@@ -847,7 +887,9 @@ async function stripeWebhook(request, env) {
   let event;
   try { event = await request.json(); } catch { throw new HttpError(400, "invalid_request", "Not JSON."); }
   try {
-    return json({ ok: true, ...(await billing.webhook(env, event)) });
+    const r = await billing.webhook(env, event);
+    const thanked = await sendPlanThanks(env, r);
+    return json({ ok: true, ...r, ...(thanked ? { thanked: true } : {}) });
   } catch (e) {
     if (e instanceof credits.CreditError) return json({ ok: false, error: e.message }, 502);  // Stripe retries later
     throw e;
