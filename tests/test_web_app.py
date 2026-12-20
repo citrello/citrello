@@ -81,7 +81,7 @@ def test_web_app(browser_name, tmp_path):
             expect(page.locator("#tab-settings h2", has_text=re.compile(f"^{h}$"))).to_be_visible()
         expect(page.locator("#webBackup")).to_be_visible()
         expect(page.locator("#webBackupInfo")).to_contain_text("No backup yet")
-        tab(page, "documents")
+        tab(page, "home")
         expect(page.locator("#latexCard")).to_be_hidden()
         tab(page, "library")
 
@@ -144,7 +144,7 @@ def test_web_app(browser_name, tmp_path):
         T.add_field(p, T.csl_field([T.VETTERS, dict(T.TOPHAM, id="t2")], zotero=True))
         paper = str(tmp_path / "paper.docx")
         d.save(paper)
-        tab(page, "documents")
+        tab(page, "home")
         page.set_input_files("#chkFile", paper)
         res = page.locator("#chkResult")
         expect(res).to_contain_text("listed more than once", timeout=LOAD)
@@ -231,7 +231,7 @@ def test_web_app_documents_and_styles(browser_name, tmp_path):
                          ["References", "[1] Topham, E. and McMillan, D. (2017). Sustainable decommissioning of an",
                           "offshore wind farm. Renewable Energy, 102, pp.470-480.",
                           "[2] Burton, T. and Jenkins, N. (2011). Wind Energy Handbook. Wiley, Chichester."]])
-        tab(page, "documents")
+        tab(page, "home")
         page.set_input_files("#chkFile", pdf)
         res = page.locator("#chkResult")
         expect(res).to_contain_text("2 references · PDF", timeout=LOAD)
@@ -557,8 +557,9 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         open_app(page)
         page.click("#wWebStart")
         expect(page.locator("#tab-home")).to_be_visible(timeout=30000)
-        expect(page.locator(".home-tile")).to_have_count(9)
-        page.click('.home-tile[data-tour="cites"]')
+        expect(page.locator(".cap")).to_have_count(6)  # what Citrello does; the how-to guides are on citrello.app
+        expect(page.locator(".howto a")).to_have_count(7)
+        page.evaluate("startTour('cites')")
         tip = page.locator("#tourTip")
         expect(tip.locator("h3")).to_have_text("Choose your paper")
         tip.locator("button", has_text="Use the sample paper").click()
@@ -569,7 +570,7 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         page.click("#ttNext")
         expect(tip).to_have_count(0)
         tab(page, "home")
-        page.click('.home-tile[data-tour="ai"]')
+        page.evaluate("startTour('ai')")
         expect(page.locator("#tab-settings")).to_be_visible()
         page.click("#ttNext")
         expect(tip).to_contain_text("Write the introduction of my paper")
@@ -616,7 +617,7 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
                         "Reviews compare the end-of-life options [@vetters2024].")
         doc = tmp_path / "claims.docx"
         d.save(str(doc))
-        tab(page, "documents")
+        tab(page, "home")
         page.set_input_files("#chkFile", str(doc))
         expect(page.locator('[data-check="0"]')).to_contain_text("Check · 3 credits", timeout=120000)  # by themselves
         expect(page.locator("#chkSrc .src").nth(1).locator(".src-papers .nt")).to_have_count(1)
@@ -919,13 +920,13 @@ def test_new_user_paths():
         page.click("#wWebStart")  # "Try it first"
         expect(w).to_be_hidden()
         tab(page, "home")
-        page.click('.home-tile[data-tour="aicheck"]')
+        page.evaluate("startTour('aicheck')")
         expect(page.locator(".tour-tip, #tourTip").first).to_contain_text("Add several", timeout=10000)
         page.click("#openAdd")
         expect(page.locator("#addPanel")).to_be_visible()
         page.keyboard.press("Escape")
         tab(page, "home")
-        page.click('.home-tile[data-tour="cite"]')
+        page.evaluate("startTour('cite')")
         word = page.locator('#tourTip a[href="https://citrello.app/word/"]')
         for _ in range(6):  # through the steps to the one about Word
             if word.count() and word.first.is_visible():

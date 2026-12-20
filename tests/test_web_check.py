@@ -54,7 +54,7 @@ def test_check_from_the_home_page_to_the_app(tmp_path):
         page.wait_for_url("**/app/**", timeout=30000)
         page.wait_for_selector("#webCover", state="detached", timeout=300000)
         expect(page.locator("#chkFix")).to_be_visible(timeout=300000)  # the same paper, all the results
-        expect(page.locator("#tab-documents")).to_contain_text("listed more than once")
+        expect(page.locator("#tab-home")).to_contain_text("listed more than once")
         expect(page.locator("#welcome")).to_be_hidden()
         page.click("#chkFix")  # fixing the paper: sign in first (free)
         expect(page.locator("#signinDlg")).to_be_visible()

@@ -157,12 +157,12 @@ def test_00_welcome_on_first_launch(page):
 def test_00b_home_and_a_guided_check_of_the_sample_paper(page):
     """A new library opens on Home: what Citrello can do, each with a guided tour on the real screen."""
     expect(page.locator("#tab-home")).to_be_visible()
-    expect(page.locator(".home-tile")).to_have_count(9)
+    expect(page.locator(".cap")).to_have_count(6)
     shot(page, "home")
-    page.click('.home-tile[data-tour="check"]')
+    page.click('.cap[data-cap-tour="check"]')  # a card starts its guide on the real screen
     tip = page.locator("#tourTip")
     expect(tip.locator("h3")).to_have_text("Choose your paper")
-    expect(page.locator("#tab-documents")).to_be_visible()  # the tour went to the right screen
+    expect(page.locator("#chkDrop")).to_be_visible()  # the tour went to the right screen
     expect(page.locator("#tourSpot")).to_be_visible()
     shot(page, "tour-choose")
     tip.locator("button", has_text="Use the sample paper").click()
@@ -180,23 +180,9 @@ def test_00b_home_and_a_guided_check_of_the_sample_paper(page):
     expect(tip.locator("h3")).to_have_text("Fix it in one click")
     page.click("#ttNext")  # Done
     expect(tip).to_have_count(0)
-    tab(page, "home")
-    expect(page.locator('.home-tile[data-tour="check"] .ht-go')).to_have_text("Show me again →")  # remembered
-    # people who know the way turn the guides off: a tile then goes straight to its screen
-    page.uncheck("#guidesOn")
-    expect(page.locator('.home-tile[data-tour="cites"] .ht-go')).to_have_text("Go there →")
-    page.click('.home-tile[data-tour="sources"]')
-    expect(page.locator("#tab-documents")).to_be_visible()
-    expect(page.locator("#chkDrop")).to_have_class(re.compile("flash"))
-    expect(page.locator("#chkPrivacy")).to_contain_text("Your paper never leaves your computer")  # said where it is dropped
-    expect(tip).to_have_count(0)
-    page.reload()
-    tab(page, "home")
-    expect(page.locator("#guidesOn")).not_to_be_checked()  # kept
-    page.check("#guidesOn")
     # a tour left halfway is offered again on Home
     tab(page, "home")
-    page.click('.home-tile[data-tour="library"]')
+    page.evaluate("startTour('library')")
     expect(tip.locator("h3")).to_have_text("Bring your library")
     page.reload()
     expect(page.locator("#tourResume")).to_contain_text("Tidy up my library", timeout=15000)
@@ -352,7 +338,7 @@ def test_07_markers_from_claude_become_live(page, env):
     d.add_paragraph("Decommissioning is costly [@topham2017] and reviewed elsewhere [@vetters2024; @burton2011].")
     path = os.path.join(env["_TMP"], "draft.docx")
     d.save(path)
-    tab(page, "documents")
+    tab(page, "home")
     page.set_input_files("#chkFile", path)
     expect(page.locator("#chkResult")).to_contain_text("[@Key] markers", timeout=120000)
     xml = _fix_and_download(page, "ieee")
@@ -374,7 +360,7 @@ def test_07b_check_a_document(page, env):
     dfix.add_field(p, dfix.csl_field([dfix.VETTERS, dict(dfix.TOPHAM, id="t2")], zotero=True))
     path = os.path.join(env["_TMP"], "zotero-paper.docx")
     d.save(path)
-    tab(page, "documents")
+    tab(page, "home")
     page.set_input_files("#chkFile", path)
     res = page.locator("#chkResult")
     expect(res).to_contain_text("Zotero", timeout=120000)
@@ -407,7 +393,7 @@ def test_07b2_what_my_sources_say(page, env):
                     "Reviews compare the end-of-life options [@vetters2024].")
     path = os.path.join(env["_TMP"], "claims.docx")
     d.save(path)
-    tab(page, "documents")
+    tab(page, "home")
     page.set_input_files("#chkFile", path)
     # the claims show by themselves, each with its own Check button; nothing is sent to Claude until it's clicked
     expect(page.locator('[data-check="0"]')).to_contain_text("Check · 3 credits", timeout=60000)
@@ -451,7 +437,7 @@ def test_07b3_a_document_without_references_offers_a_way_forward(page, env):
     d.add_paragraph("Just some notes, no references at all.")
     path = os.path.join(env["_TMP"], "notes.docx")
     d.save(path)
-    tab(page, "documents")
+    tab(page, "home")
     page.set_input_files("#chkFile", path)
     expect(page.locator("#chkResult")).to_contain_text("No references found", timeout=30000)
     expect(page.locator("#chkTrySample")).to_be_visible()
@@ -460,7 +446,7 @@ def test_07b3_a_document_without_references_offers_a_way_forward(page, env):
 def test_07b4_sources_add_the_references_first(page):
     """References not in the library: one click adds them (in a project named after the document) and shows the
     sentences; papers without text then offer ways to get it."""
-    tab(page, "documents")
+    tab(page, "home")
     page.evaluate("useSample()")
     expect(page.locator("#chkSrcChips")).to_contain_text("claims", timeout=60000)  # by themselves, no click
     expect(page.locator("#chkResult")).not_to_contain_text("Download the report")  # no CSV, no project box
@@ -486,7 +472,7 @@ def test_07c_check_a_pdf(page, env):
                          ["References", "[1] Topham, E. and McMillan, D. (2017). Sustainable decommissioning of an",
                           "offshore wind farm. Renewable Energy, 102, pp.470-480.",
                           "[2] Burton, T. and Jenkins, N. (2011). Wind Energy Handbook. Wiley, Chichester."]])
-    tab(page, "documents")
+    tab(page, "home")
     page.set_input_files("#chkFile", path)
     res = page.locator("#chkResult")
     expect(res).to_contain_text("2 references · PDF", timeout=120000)
@@ -507,7 +493,7 @@ def _latex_zip():
 
 
 def test_08_latex_check(page, env):
-    tab(page, "documents")
+    tab(page, "home")
     page.set_input_files("#chkFile", write(env, "paper.zip", _latex_zip()))   # the same drop zone
     res = page.locator("#texResult")
     expect(res).to_contain_text("Cited but not in the .bib", timeout=20000)
@@ -551,7 +537,7 @@ def test_08c_find_a_journal_style(page):
     page.fill("#styleFind", "oscola")
     expect(page.locator("#styleFindList")).to_contain_text("not supported yet", timeout=10000)
     page.fill("#styleFind", "")
-    tab(page, "documents")  # where the next scenario continues
+    tab(page, "home")  # where the next scenario continues
 
 
 def test_09_keep_bib_updated(page, env):
@@ -682,7 +668,7 @@ def test_23_fix_typed_citations(page, env):
                     "A comprehensive review for offshore wind', Renewable and Sustainable Energy Reviews, 199, 114486.")
     path = os.path.join(env["_TMP"], "typed.docx")
     d.save(path)
-    tab(page, "documents")
+    tab(page, "home")
     page.set_input_files("#chkFile", path)
     expect(page.locator("#chkResult")).to_contain_text("typed by hand", timeout=180000)
     shot(page, "typed-checked")

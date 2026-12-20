@@ -319,8 +319,14 @@ async function apiMe(request, env) {
   const conn = await env.DB.prepare(
     "SELECT COUNT(DISTINCT client_id) AS n FROM oauth_tokens WHERE user_id = ? AND kind = 'refresh' AND expires_at > ?")
     .bind(d.user_id, now()).first();
+  // for the app's "Your setup": which AIs are connected (Claude, ChatGPT) and whether the Word add-in has been used
+  const aiRows = (await env.DB.prepare(`SELECT DISTINCT ${AI_SQL} AS ai FROM oauth_tokens o JOIN oauth_clients c ON c.id = o.client_id
+      WHERE o.user_id = ? AND o.kind = 'refresh' AND o.expires_at > ?`).bind(d.user_id, now()).all()).results || [];
+  const word = await env.DB.prepare("SELECT 1 AS y FROM activity_days WHERE user_id = ? AND via = 'word' LIMIT 1").bind(d.user_id).first();
   const origin = new URL(request.url).origin;
   return json({
+    ais: aiRows.map((r) => r.ai).filter(Boolean),
+    word: !!word,
     user: userPublic(user),
     device_id: d.device_id,
     devices: results.map((x) => ({ ...x, this_device: x.id === d.device_id, online: online.has(x.id) })),

@@ -229,7 +229,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             for key, text in (("topham2017", PAPER), ("lee2021", lee)):
                 assert page.evaluate("""async ([key, text]) => (await fetch('/api/clip/fulltext', {method: 'POST',
                     headers: {'Content-Type': 'application/json', 'X-Key': key}, body: JSON.stringify({text})})).status""", [key, text]) == 200
-            page.click('.side button.navb[data-tab="documents"]')
+            page.click('.side button.navb[data-tab="home"]')
             page.set_input_files("#chkFile", str(doc))
             src = page.locator("#chkSrc .src")
             # the claims show by themselves; nothing goes to Claude until a claim's Check is clicked
@@ -322,7 +322,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             page.click("#billResume")
             expect(bill).to_contain_text("Renews on", timeout=30000)
             assert stripe_mock.STATE["subs"][stripe_mock.STATE["sessions"][sid]["subscription"]]["cancel_at_period_end"] is False
-            page.click('.side button.navb[data-tab="documents"]')
+            page.click('.side button.navb[data-tab="home"]')
             page.locator("#chkSrcPanel").scroll_into_view_if_needed()
             page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-claude.png"))
             assert not errors, errors
@@ -600,7 +600,7 @@ def test_fix_a_paper_signed_in(browser_name, tmp_path):
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         page.click("#wWebStart")
-        page.click('.side button.navb[data-tab="documents"]')
+        page.click('.side button.navb[data-tab="home"]')
         page.set_input_files("#chkFile", paper)
         res = page.locator("#chkResult")
         expect(res).to_contain_text("listed more than once", timeout=LOAD)
