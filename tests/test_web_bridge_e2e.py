@@ -757,10 +757,8 @@ def test_paper_cards(browser_name, tmp_path):
             expect(page.locator("#acctSignOut")).to_be_visible(timeout=30000)
             page.click('.side button.navb[data-tab="library"]')
             page.click('#libRows .ref[data-sel="topham2017"]')
-            # asked once what goes to Claude, then the card
+            # one click: the card (no separate "send it to Claude?" question)
             page.click("[data-card-make]")
-            expect(page.locator("#cardMsg")).to_contain_text("sends the paper's text to Claude", timeout=30000)
-            page.click("#cardYes")
             card = page.locator("#cardBox .pcard")
             expect(card).to_contain_text("Question:", timeout=60000)
             quotes = card.locator("blockquote")

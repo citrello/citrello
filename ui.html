@@ -336,6 +336,8 @@
   .g-sec { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
   .g-sec:first-child { border-top: 0; }
   .g-sec.noart { grid-template-columns: 1fr; }
+  .src-busy { display: inline-flex; gap: 8px; align-items: center; background: var(--sky); color: var(--cobalt); font-weight: 600;
+              font-size: 13.5px; border-radius: 10px; padding: 6px 12px; }
   .zpanel { border: 2px solid var(--cobalt); border-radius: 14px; padding: 16px 18px; background: var(--card); }
   .zpanel.warn { border-color: #e0a800; background: var(--lemon-soft); } .zpanel.ok { border-color: var(--leaf); }
   .zpanel.err { border-color: var(--err, #b3261e); }
@@ -3372,7 +3374,7 @@ const claimDone = (x) => x.papers.every((p) => DECIDED(p) || (!p.key && !notAdde
 const toCheck = (x) => x.papers.filter((p) => !DECIDED(p) && (p.key || notAdded(p))).length;
 function claimAction(x, i) {  // the claim's one button, or what it is doing
   const busy = srcBusy[i];
-  if (busy) return `<span class="src-busy small muted"><span class="spin"></span>${esc(busy)}</span>`;
+  if (busy) return `<span class="src-busy" role="status"><span class="spin"></span>${esc(busy)}</span>`;
   if (claimDone(x)) return x.papers.some(DECIDED) ? `<span class="small src-done">✓ Checked</span>` : "";
   const n = toCheck(x);
   return `<button class="src-check" data-check="${i}" title="Claude reads the cited papers (${claimCost()} credits each)">Check · ${n * claimCost()} credits</button>`;
@@ -3451,7 +3453,8 @@ async function aiFetch(method, path, body) {
   if (method !== "GET" && path.startsWith("/api/ai/")) acctSoon();  // credits were used: the sidebar shows what's left
   return d;
 }
-const aiConsent = () => { try { return localStorage.getItem("citrelloAiOk") === "1"; } catch { return false; } };
+// no separate "check with Claude?" question: clicking Check is the request (what's sent is in the privacy policy)
+const aiConsent = () => true;
 function aiLine(s) {
   const a = s.ai || {}, q = a.quota;
   const locked = s.sentences.reduce((n, x) => n + x.papers.filter((p) => p.status === "locked").length, 0);
@@ -3525,13 +3528,13 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // The texts one claim needs: free copies first (no tabs), then, with the extension, only these papers with your access
 async function getTexts(papers, say) {
   const has = (k) => !!(papersLib.items.find((i) => i.key === k) || {}).fulltext;
-  say("Looking for a free copy…");
+  say("Step 1 of 2: looking for a free copy of the paper…");
   const r = await post("/api/fulltext/find-free", {keys: papers.map((p) => p.key)}).catch(() => null);
   if (r && r.id) { let st; do { await sleep(900); st = await api(`/api/fulltext/find-free/${r.id}`); } while (!st.done); }
   await loadPapers();
   const go = papers.filter((p) => !has(p.key) && (p.doi || p.url));
   if (!go.length || !extVersion) return;
-  say(`Opening ${go.length === 1 ? "the paper" : go.length + " papers"} with your access…`);
+  say(`Step 1 of 2: getting ${go.length === 1 ? "the paper's text" : go.length + " papers' text"} with your access (in the background)…`);
   // the extension answers "started" (auto: it runs by itself behind this tab; else its page waits for a click on
   // Start, the first time, to ask for access to publishers' sites) and, from version 1.0.3, "done" with each paper
   const started = new Promise((ok) => { extStarted = ok; setTimeout(() => ok(null), 15000); });
@@ -3539,13 +3542,13 @@ async function getTexts(papers, say) {
                       fast: !!window.CITRELLO_TEST_FAST}, location.origin);
   const st = await started;
   if (!st) return;  // the extension didn't answer
-  if (!st.auto) say("Click Start in the Citrello tab that just opened");
+  if (!st.auto) say("Step 1 of 2: a tab opened for a one-time OK. Click Allow there; it comes back here and the check carries on by itself.");
   let got = 0;
   await Promise.all(go.map((p) => new Promise((ok) => {
     const t = setTimeout(ok, st.auto ? 120000 * go.length : 600000);  // no answer for a paper: no access (the others go on)
     (textWaiters[p.key] = textWaiters[p.key] || []).push((arrived) => {
       clearTimeout(t); if (arrived !== false) got++;
-      if (go.length > 1) say(`Getting the texts: ${got} of ${go.length}…`); ok();
+      if (go.length > 1) say(`Step 1 of 2: getting the texts: ${got} of ${go.length}…`); ok();
     });
   })));
 }
@@ -3565,12 +3568,12 @@ async function checkClaim(i) {
   try {
     const need = chk.sources.sentences[i].papers.filter((p) => p.status === "no_text" && p.key && !srcTried.has(p.key));
     if (need.length) {
-      srcBusy[i] = `Getting the text${need.length > 1 ? "s" : ""}…`; renderCheck();
+      srcBusy[i] = `Step 1 of 2: getting the paper${need.length > 1 ? "s'" : "'s"} text with your access…`; renderCheck();
       await getTexts(need, (msg) => { srcBusy[i] = msg; renderCheck(); });
       need.forEach((p) => srcTried.add(p.key));
       await runSources(false, true);  // the new texts' passages
     }
-    srcBusy[i] = "Claude is reading…"; renderCheck();
+    srcBusy[i] = "Step 2 of 2: Claude is checking this claim…"; renderCheck();
     track("claim_check");
     await aiJudge([i]);
   } catch (e) {
