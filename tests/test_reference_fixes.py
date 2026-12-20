@@ -246,3 +246,20 @@ def test_update_word_document_says_what_to_do_when_the_file_isnt_there():
         mcp_server.t_update_doc("/nowhere/attached-in-chat.docx")
     msg = str(e.value)
     assert msg.startswith("File not found") and "attached in this chat" in msg and "Documents" in msg
+
+
+def test_server_errors_are_told_plainly(monkeypatch):
+    """In the browser an error answer can come back as a normal reply: the person reads the server's words
+    ("That code isn't right"), never a Python error like 'token'."""
+    import io
+    import bridge_client as bc
+
+    class R(io.BytesIO):
+        status = 400
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(bc.urllib.request, "urlopen", lambda req, timeout=0: R(
+        b'{"error": "wrong_code", "error_description": "That code isn\'t right. Check the latest email from Citrello."}'))
+    with pytest.raises(bc.BridgeError) as e:
+        bc.finish_sign_in("a@example.com", "123456")
+    assert "That code isn't right" in str(e.value)

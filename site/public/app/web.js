@@ -655,5 +655,36 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show); else show();
   });
 
-  window.citrelloWeb = { ready, config, mendeleyToken, cloudSync };
+  // Signing out: the library goes with the account. It's saved to the account's cloud copy first, then this browser
+  // forgets it (references, papers' text, checked documents); signing in again brings it back. When it can't be saved
+  // (the cloud copy isn't available, or it's another account's library), the person decides: nothing is lost silently.
+  // Returns false to stay signed in, "kept" (signed out, library left here) or "cleared".
+  async function beforeSignOut() {
+    const sess = await cloudSession();
+    if (!sess) return "kept";
+    const st = await (await fetch("/api/web/state")).json();
+    const clear = async () => { await fetch("/api/web/sign-out-clear", { method: "POST" }); return "cleared"; };
+    if (!st.items) return clear();
+    const me = String(sess.email || ""), owner = String(st.cloud_owner || "");
+    if (owner && me && owner.toLowerCase() !== me.toLowerCase()) {  // someone else's library: never into this account
+      return confirm(`This browser's library (${st.items} references) belongs to ${owner}, not ${me}. Sign out and remove it ` +
+                     `from this browser? It stays in ${owner}'s cloud copy if it was saved there.`) ? clear() : false;
+    }
+    if (!(await cloudAvailable(sess.bridge))) {
+      return confirm(`Your library (${st.items} references) can't be saved to your account right now, so it stays in this ` +
+                     "browser after you sign out (anyone using this browser can see it).\n\nSign out anyway?") ? "kept" : false;
+    }
+    if (cloudOff() && !confirm(`Save your library (${st.items} references) to your account before signing out? It's ` +
+        "removed from this browser and comes back when you sign in again.\n\nOK: save it and sign out.\nCancel: stay signed in.")) {
+      return false;
+    }
+    try { localStorage.removeItem("citrelloCloudOff"); } catch { /* private window */ }
+    try { await cloudSave(sess); }
+    catch (e) {
+      return confirm(`Your library couldn't be saved to your account (${e.message}). It stays in this browser after you ` +
+                     "sign out.\n\nSign out anyway?") ? "kept" : false;
+    }
+    return clear();
+  }
+  window.citrelloWeb = { ready, config, mendeleyToken, cloudSync, beforeSignOut };
 })();

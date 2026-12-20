@@ -1573,7 +1573,7 @@ $("amSign").onclick = async () => {
   acctMenu(false);
   if (!acctEmail) return openSignIn(refreshAcct, "Free, no password: we email you a code.");
   if (!confirm(`Sign out ${acctEmail} from this ${status.web ? "browser" : "computer"}?`)) return;
-  renderAccount(await post("/api/account/signout")); toast("Signed out"); refreshAcct();
+  await signOut();
 };
 window.addEventListener("focus", () => { if (Date.now() - acctLoaded > 60000) refreshAcct(); });
 
@@ -1703,7 +1703,18 @@ $("acctNewsIn").onchange = async () => {
   try { await post("/api/account/newsletter", {on: $("acctNewsIn").checked}); toast($("acctNewsIn").checked ? "You'll hear about new features" : "Feature emails turned off"); }
   catch (e) { notice("acctMsg", "err", esc(e.message)); }
 };
-$("acctSignOut").onclick = async () => { renderAccount(await post("/api/account/signout")); toast("Signed out"); refreshAcct(); };
+$("acctSignOut").onclick = () => signOut();
+// Signing out: in the web app the library goes with the account (saved to its cloud copy, then this browser forgets it)
+async function signOut() {
+  const how = window.citrelloWeb && window.citrelloWeb.beforeSignOut ? await window.citrelloWeb.beforeSignOut() : "kept";
+  if (!how) return;  // stayed signed in
+  renderAccount(await post("/api/account/signout"));
+  if (how === "cleared") {  // saved to the browser's storage before reloading (else the reload brings back a half-saved state)
+    await fetch("/api/web/flush", {method: "POST"}).catch(() => {});
+    location.reload(); return;
+  }
+  toast("Signed out"); refreshAcct();
+}
 $("acctDelete").onclick = async () => {
   if (!confirm("Delete your Citrello account? Your library on this computer is kept; connectors and other computers are signed out.")) return;
   try { renderAccount(await post("/api/account/delete")); toast("Account deleted"); } catch (e) { notice("acctMsg", "err", esc(e.message)); }

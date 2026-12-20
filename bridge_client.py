@@ -82,7 +82,12 @@ def api(method, path, body=None, token=None, timeout=25):
         req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read() or b"{}")
+            res = json.loads(r.read() or b"{}")
+        # in the browser (the web app) an error answer (400, 429...) can arrive here instead of as an HTTPError:
+        # say what the server said ("That code isn't right"), never a missing field
+        if isinstance(res, dict) and res.get("error") and res.get("error_description"):
+            raise BridgeError(res["error_description"], getattr(r, "status", None), res["error"])
+        return res
     except urllib.error.HTTPError as e:
         try:
             err = json.loads(e.read() or b"{}")
@@ -101,7 +106,12 @@ def put_text(path, text, token, timeout=60):
     req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read() or b"{}")
+            res = json.loads(r.read() or b"{}")
+        # in the browser (the web app) an error answer (400, 429...) can arrive here instead of as an HTTPError:
+        # say what the server said ("That code isn't right"), never a missing field
+        if isinstance(res, dict) and res.get("error") and res.get("error_description"):
+            raise BridgeError(res["error_description"], getattr(r, "status", None), res["error"])
+        return res
     except urllib.error.HTTPError as e:
         raise BridgeError(f"Citrello server error ({e.code})", e.code) from e
     except (urllib.error.URLError, OSError) as e:

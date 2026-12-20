@@ -419,9 +419,9 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
 def test_other_account_in_the_same_browser(browser_name, tmp_path):
-    """Someone signs out and signs in as someone else in the same browser (Armin, recording the reviewers' demo): the
-    first account's library is never copied into the second account's cloud copy. Citrello asks; Cancel leaves both
-    alone, OK opens the second account's library and the first one's stays in its own cloud copy."""
+    """Signing out takes the library with the account: it's saved to the account's cloud copy, then this browser
+    forgets it (references and their text), so the next person (or account) sees an empty library. Signing in again
+    brings it back. With the cloud copy switched off, Citrello asks before signing out (Cancel: still signed in)."""
     from playwright.sync_api import expect, sync_playwright
     t = int(time.time())
     first, second = f"first-{browser_name}-{t}@example.com", f"second-{browser_name}-{t}@example.com"
@@ -434,14 +434,29 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         dialogs.append(d.message)
         d.accept() if answer["accept"] else d.dismiss()
 
+    def open_app(page):
+        page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        if page.locator("#wWebStart").is_visible():
+            page.click("#wWebStart")
+
     def sign_in(page, email):
         page.click("#acctBtn"); page.click("#acctSettings")
         page.fill("#acctEmail", email)
         page.click("#acctSend")
         expect(page.locator("#acctCodeRow")).to_be_visible(timeout=30000)
+        page.wait_for_timeout(1500)  # the page's own code request first: only the latest code works
         page.fill("#acctCode", B.bc.start_sign_in(email)["dev_code"])
         page.click("#acctVerify")
         expect(page.locator("#acctSignOut")).to_be_visible(timeout=30000)
+
+    def sign_out(page):
+        page.click("#acctBtn"); page.click("#acctSettings")
+        page.click("#acctSignOut")
+
+    def library_count(page):
+        page.click('.side button.navb[data-tab="library"]')
+        return page.locator("#libRows .ref")
 
     def cloud_items(page, email):  # what the account's cloud copy holds, asked with that account's token
         return page.evaluate("""async ([bridge, token]) => (await (await fetch(bridge + '/api/cloud',
@@ -455,9 +470,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", on_dialog)
-        page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
-        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        open_app(page)
         page.click('.side button.navb[data-tab="library"]')
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -466,31 +479,37 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         page.keyboard.press("Escape")
         sign_in(page, first)
         expect(page.locator("#webCloudInfo")).to_contain_text("2 references", timeout=60000)
-        page.click("#acctSignOut")
-        expect(page.locator("#acctSend")).to_be_visible(timeout=30000)
 
-        sign_in(page, second)  # Cancel: nothing moves
-        page.wait_for_function("() => true")
-        for _ in range(60):
+        # signing out: saved to the account, then gone from this browser
+        sign_out(page)
+        page.wait_for_timeout(2500)  # it saves, empties this browser and reloads
+        open_app(page)  # (again with the local server: the page's own reload goes to the real one)
+        expect(library_count(page)).to_have_count(0, timeout=30000)
+        assert cloud_items(page, first)["items"] == 2
+
+        # the next account sees an empty library, not the first one's (and isn't asked about it)
+        sign_in(page, second)
+        page.wait_for_timeout(3000)
+        expect(library_count(page)).to_have_count(0)
+        assert not dialogs, dialogs
+        sign_out(page)
+        page.wait_for_timeout(2500)  # it saves, empties this browser and reloads
+        open_app(page)  # (again with the local server: the page's own reload goes to the real one)
+
+        # the first account again: its library comes back
+        sign_in(page, first)
+        expect(library_count(page)).to_have_count(2, timeout=60000)
+
+        # with the cloud copy switched off: asked first; Cancel keeps you signed in with your library
+        page.evaluate("localStorage.setItem('citrelloCloudOff', '1')")
+        sign_out(page)
+        for _ in range(40):
             if dialogs:
                 break
-            page.wait_for_timeout(500)
-        assert dialogs and first in dialogs[-1] and second in dialogs[-1], dialogs
-        page.wait_for_timeout(3000)
-        assert cloud_items(page, second).get("exists") is False  # the first account's library wasn't saved there
-        page.click('.side button.navb[data-tab="library"]')
-        expect(page.locator("#libRows .ref")).to_have_count(2)
-
-        answer["accept"] = True  # signing in again, OK: the second account's (empty) library opens here
-        dialogs.clear()
-        page.click("#acctBtn"); page.click("#acctSettings")
-        page.click("#acctSignOut")
-        expect(page.locator("#acctSend")).to_be_visible(timeout=30000)
-        sign_in(page, second)
-        page.click('.side button.navb[data-tab="library"]')
-        expect(page.locator("#libRows .ref")).to_have_count(0, timeout=60000)
-        assert dialogs and first in dialogs[-1]
-        assert cloud_items(page, first)["items"] == 2  # the first account's library is safe in its cloud copy
+            page.wait_for_timeout(250)
+        assert dialogs and "Save your library" in dialogs[-1], dialogs
+        expect(page.locator("#acctSignOut")).to_be_visible()
+        expect(library_count(page)).to_have_count(2)
         assert not errors, errors
         b.close()
 
