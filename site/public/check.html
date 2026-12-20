@@ -52,6 +52,21 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
 .finds b{color:var(--cobalt)}
 .info ol{padding-left:22px}.info ol li{margin:6px 0}
 .check-faq{padding-bottom:56px}
+.blurred{position:relative;margin-top:4px}
+.blurred ul{filter:blur(5px);user-select:none;pointer-events:none;opacity:.8}
+.claims{background:var(--cobalt);color:#fff;border-radius:22px;padding:26px 28px;margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+.claims h2,.claims h3{color:#fff;margin:0 0 8px}.claims h2{font-size:clamp(26px,3vw,34px)}.claims h3{font-size:26px}
+.claims p{margin:0 0 14px;font-size:16px}
+.claims .gift{background:var(--lemon);color:var(--cobalt);font-weight:800;padding:2px 10px;border-radius:9px;white-space:nowrap}
+.claims .btn{background:var(--lemon);color:var(--cobalt)}
+.claims .small{font-size:14px;opacity:.85;margin:10px 0 0}
+.example{background:#fff;color:var(--ink);border-radius:16px;padding:16px 18px;font-size:14.5px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.example .lab{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.example .sent{margin:0 0 10px}.example .sent mark{background:var(--lemon-soft);padding:0 2px;border-radius:4px}
+.example .pass{border-left:4px solid var(--line);padding:2px 0 2px 10px;color:var(--muted);margin:0 0 10px;font-style:italic}
+.example .verdict{display:inline-block;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--warn-soft);color:var(--warn)}
+.example .why{margin:8px 0 0}
+@media (max-width:760px){.claims{grid-template-columns:1fr;padding:22px 18px}}
 </style>
 <script type="application/ld+json">
 {
@@ -146,6 +161,23 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
       <div class="hint">Word (.docx) or PDF</div></label>
     <div class="status" id="status" role="status" aria-live="polite"></div>
     <div id="result"></div>
+  </section>
+
+  <section class="claims" id="claimsBox" aria-labelledby="claimsTitle">
+    <div><h2 id="claimsTitle">Then check your claims, free</h2>
+      <p>A reference can be real and still not say what you wrote. In the Citrello app, Claude reads each paper you cite
+        and tells you whether it supports your sentence, with the passage.</p>
+      <p>Create a free account and get <span class="gift">🎁 100 free credits</span>. No card needed.</p>
+      <a class="btn" href="/app/" id="claimsGo">Check my claims free</a>
+      <p class="small">Claude sees only the sentence and short passages of the papers it cites, never your whole paper.</p></div>
+    <div class="example" aria-label="An example of a claim check">
+        <div class="lab">Example</div>
+        <p class="sent"><b>Your sentence:</b> <mark>Regular exercise halves the risk of depression in older adults [12].</mark></p>
+        <p class="pass">“…physical activity was associated with a 21% lower risk of depressive symptoms over six years…”
+          <br><span style="font-style:normal">from paper [12], page 4</span></p>
+        <span class="verdict">Partly supported</span>
+        <p class="why">The paper found a 21% lower risk, not half. Say “lowers the risk by about a fifth”.</p>
+      </div>
   </section>
 
 
@@ -274,15 +306,22 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
     h += items.length ? `<ul class="iss">${items.slice(0, SHOWN).join("")}</ul>`
       : `<div class="notice ok">No problems found: every citation matches the list.</div>`;
     const left = Math.max(0, items.length - SHOWN);
-    h += `<div class="more"><p>${left ? `<b>${left} more</b> to see, ` : ""}reference by reference, and fix your paper in one click.</p>
-      <button class="btn" id="openApp">${left ? "See all results" : "Open in Citrello"}</button></div>`;
+    // the rest: a glimpse, blurred (readable in the app)
+    if (left) h += `<div class="blurred" aria-hidden="true"><ul class="iss">${items.slice(SHOWN, SHOWN + 3).join("")}</ul></div>`;
+    h += `<div class="more"><p>${left ? `<b>${left} more</b> to see, reference by reference, and` : "See every reference one by one, and"} fix your paper in one click.</p>
+      <button class="btn" id="openApp">${left ? `See all ${items.length} results` : "Open in Citrello"}</button></div>`;
     $("result").innerHTML = h;
-    $("openApp").onclick = async () => {
-      $("openApp").disabled = true;
-      try { await window.citrelloHandoff.put(paper); } catch (e) { /* the app opens anyway: choose the paper there */ }
-      location.href = "/app/?check=1";
-    };
+    $("openApp").onclick = () => toApp("/app/?check=1", $("openApp"));
+    const box = $("claimsBox");  // checking the claims comes next: right under the results
+    $("result").after(box);
   }
+  // the paper goes with them into the app (kept in this browser only), checked there again with everything shown
+  async function toApp(url, btn) {
+    if (btn) btn.disabled = true;
+    if (paper) { try { await window.citrelloHandoff.put(paper); } catch (e) { /* the app opens anyway: choose the paper there */ } }
+    location.href = paper ? url : "/app/";
+  }
+  $("claimsGo").onclick = (e) => { e.preventDefault(); toApp("/app/?check=1&claims=1", $("claimsGo")); };
   // from the home page's box: the paper it handed over, checked straight away
   if (new URLSearchParams(location.search).get("paper") && window.citrelloHandoff) {
     history.replaceState(null, "", location.pathname);

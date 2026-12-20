@@ -3032,13 +3032,13 @@ function renderPapersWays() {
     card("Every paper you can open", (extVersion
       ? `<p>Citrello opens each paper in a background tab, with your university access, and keeps its text.</p>
          <button class="primary" id="ftGet">Get the full texts</button>`
-      : `<p>Free, legal copies (Unpaywall, Europe PMC, arXiv).</p>
-         <button class="primary" id="ftGet">Get the free ones now</button>
-         <p style="margin:10px 0 0">For papers behind your university's access, add the <b>browser extension</b>.</p>
-         <a class="btn" href="${EXT_URL}" target="_blank" rel="noopener">Get the extension</a>`) +
-      `<p class="small ft-tip"><b>Tip:</b> sign in to your university library (or VPN) first.</p>
-       <div class="bar hidden" id="ftFreeBarWrap"><div id="ftFreeBar"></div></div><div id="ftFreeMsg" class="small"></div>
-       ${extVersion ? "" : `<p class="small muted web-only" style="margin:6px 0 0">Only the DOI goes to Citrello's server; nothing is kept.</p>`}`) +
+      : `<p><b>Add the Citrello browser extension.</b> It opens each paper with your university access and keeps its text,
+           so Claude can check your claims against it. Free, one click.</p>
+         <a class="btn primary" id="ftExt" href="${EXT_URL}" target="_blank" rel="noopener">Add to Chrome or Edge</a>
+         <p class="small muted" style="margin:10px 0 0">Free copies (Unpaywall, Europe PMC, arXiv) are already added by themselves,
+           in the background: only each DOI goes to Citrello's server, and nothing is kept.</p>`) +
+      (extVersion ? `<p class="small ft-tip"><b>Tip:</b> sign in to your university library (or VPN) first.</p>
+       <div id="ftFreeMsg" class="small"></div>` : "")) +
     card("PDFs you already have", `<p>Each is matched to its reference; only the text is kept.</p>
        <label class="drop" for="ftFiles" style="padding:14px"><input type="file" id="ftFiles" accept=".pdf" multiple hidden><strong>Choose PDFs</strong> or drag them here</label>
        <div class="row" style="margin-top:8px"><label class="btn" for="ftFolder">Choose a whole folder…</label><input type="file" id="ftFolder" webkitdirectory multiple hidden></div>
@@ -3245,32 +3245,9 @@ async function fetchWithExtension() {
   finally { if ($("ftGet")) $("ftGet").disabled = false; }
 }
 
-// free full texts for the references shown (a job: progress, then a summary)
-async function findFree() {
-  $("ftGet").disabled = true; show("ftFreeBarWrap"); $("ftFreeBar").style.width = "3%";
-  try {
-    const first = await verifyFirst();  // wrong DOIs corrected first
-    const {id, n} = await post("/api/fulltext/find-free", {q: "", project: "*"});  // the whole library
-    impNote("warn", first + `Looking for free copies of ${n} paper${n === 1 ? "" : "s"}…`);
-    const tick = async () => {
-      const s = await api(`/api/fulltext/find-free/${id}`);
-      if ($("ftFreeBar")) $("ftFreeBar").style.width = s.n ? `${Math.max(3, 100 * s.i / s.n)}%` : "3%";
-      if (!s.done) { if ($("ftFreeMsg")) $("ftFreeMsg").textContent = s.n ? `Checking ${s.i + 1} of ${s.n}: ${s.key}` : ""; return setTimeout(tick, 700); }
-      if ($("ftGet")) $("ftGet").disabled = false;
-      if (s.error) return impNote("err", esc(s.error));
-      const r = s.result;
-      if ($("ftFreeMsg")) $("ftFreeMsg").textContent = "";
-      impNote(r.found ? "ok" : "warn", first + `Free full text found for ${r.found} of ${r.checked} paper${r.checked === 1 ? "" : "s"}.` +
-        (r.missing ? ` ${r.missing} need your access: add the Citrello browser extension to fetch them, or drop their PDFs above.` : "") +
-        (r.no_doi ? ` ${r.no_doi} without a DOI weren't searched.` : ""));
-      loadLibrary();
-    };
-    tick();
-  } catch (e) { $("ftGet").disabled = false; hide("ftFreeBarWrap"); impNote("err", esc(e.message)); }
-}
 const hide = (id) => show(id, false);
 // with the extension it reads open-access papers too; first a word about access (university network, VPN or library login)
-IMPORT_ACTIONS.ftGet = () => (extVersion ? accessFirst() : findFree());
+IMPORT_ACTIONS.ftGet = () => accessFirst();
 function accessFirst() {
   let skip = false;
   try { skip = localStorage.getItem("citrelloAccessOk") === "1"; } catch (e) { /* private window */ }
@@ -4013,8 +3990,16 @@ $("updCheck").onclick = async () => {
 // ---------- welcome (first launch) ----------
 const FROM_CHECKER = !!new URLSearchParams(location.search).get("check");  // citrello.app's checker sent a paper
 function closeWelcome() { show("welcome", false); post("/api/config", {welcome_done: "1"}).catch(() => {}); $("q").focus(); }
+const FROM_EXT = new URLSearchParams(location.search).get("from") === "extension";  // the extension, just installed from the store
 function maybeWelcome() {
+  if (FROM_EXT && (status.welcome_done || status.signed_in)) {
+    goTab("home"); toast("The Citrello extension is installed. Full texts: it gets your papers with your access.");
+  }
   if (status.welcome_done || status.signed_in || wordFetchKeys.length || FROM_CHECKER) return;  // arriving from Word or the checker: their paper first
+  if (FROM_EXT) {
+    $("wTitle").textContent = "The extension is installed";
+    $("wLead").innerHTML = 'Last step: your free Citrello account, with <span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote.';
+  }
   show("welcome"); setTimeout(() => $("wEmail").focus(), 50);
   mountGoogle("w", welcomeSignedIn); track("signup_shown");
 }
@@ -4421,6 +4406,14 @@ loadLibrary().then(() => {  // a new library starts on Home: what Citrello can d
 });
 if (wordFetchKeys.length) setTimeout(() => wordFetchStart(wordFetchKeys), 0);
 if (params.get("plans")) setTimeout(() => openPro(), 400);
+// "Check my claims free" on citrello.app/check: once the paper is checked here, its claims, and a free account to check them
+const claimsNext = !!params.get("claims");
+async function claimsAfterCheck() {
+  for (let i = 0; i < 240 && !(chk && (chk.sources || (chk.report && chk.report.source === "pdf"))); i++) await sleep(500);
+  const panel = $("chkSrcPanel");
+  if (panel) panel.scrollIntoView({behavior: "smooth", block: "start"});
+  if (!acctEmail) openSignIn(null, "Create your free account to check your claims: 100 free credits, no card needed.");
+}
 if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's checker: the same paper, all the results
   window.citrelloHandoff.get().then((file) => {
     history.replaceState(null, "", location.pathname);
@@ -4429,6 +4422,7 @@ if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's che
     goTab("home");
     checkFile(file);
     window.citrelloHandoff.clear();
+    if (claimsNext) claimsAfterCheck();
   }).catch(() => {});
 }
 if (["claude", "chatgpt"].includes(params.get("connect"))) setTimeout(() => {  // from Word's Settings: the connector guide

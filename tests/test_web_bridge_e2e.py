@@ -144,8 +144,9 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
 def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
-    """"Find free full texts" in the web app, against the real services: a paper free in Europe PMC (read by the
-    browser), one free in a university repository (its PDF through the bridge's /api/oa-pdf), one behind a paywall."""
+    """Free full texts arrive by themselves in the web app, against the real services: a paper free in Europe PMC (read
+    by the browser), one free in a university repository (its PDF through the bridge's /api/oa-pdf), one behind a
+    paywall. Full texts offers the browser extension for the rest (no "get the free ones" button any more)."""
     from playwright.sync_api import expect, sync_playwright
     bib = tmp_path / "three.bib"
     bib.write_text("""@article{plos2007, title={Organismal complexity and the evolution of gene regulation}, year={2007},
@@ -168,12 +169,14 @@ def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
         expect(page.locator("#libRows .ref")).to_have_count(3, timeout=60000)
         page.click("#gNext")
         page.click('.side button.navb[data-tab="papers"]')
-        page.click("#ftGet")
+        expect(page.locator("#ftGet")).to_have_count(0)
+        expect(page.locator("#ftExt")).to_have_attribute("href", re.compile("chromewebstore.google.com"))
+        # the background search (off on localhost unless asked for), while nobody clicks
+        page.evaluate("localStorage.setItem('citrelloAutoFree', '1'); userActiveAt = 0; bgFreeSoon()")
         # the paywalled one may gain a free copy over time (Unpaywall found one for lecun2015 in Dec 2026): 2 or 3 of 3
-        expect(page.locator("#papersMsg")).to_contain_text(re.compile(r"Free full text found for [23] of 3"), timeout=240000)
-        paywalled = "2 of 3" in page.locator("#papersMsg").inner_text()
-        if paywalled:
-            expect(page.locator("#papersMsg")).to_contain_text("1 need your access")
+        expect(page.locator("#ftSumText")).to_contain_text(re.compile(r"\b[23] of 3\b"), timeout=240000)
+        page.wait_for_timeout(8000)  # the third one, if it is free now
+        paywalled = "2 of 3" in page.locator("#ftSumText").inner_text()
         page.click('.side button.navb[data-tab="library"]')
         expect(page.locator('#libRows .ref[data-sel="vetters2024"] .ftmark')).to_be_visible()
         expect(page.locator('#libRows .ref[data-sel="plos2007"] .ftmark')).to_be_visible()

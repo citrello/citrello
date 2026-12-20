@@ -1053,3 +1053,26 @@ def test_research_map_page(browser_name, tmp_path):
         expect(page.locator("#mapMake")).to_have_text("Update my map")
         assert not errors, errors
         b.close()
+
+
+def test_arriving_from_the_extension_store_and_full_texts_without_it():
+    """Installed from the store, the extension opens /app/?from=extension: the sign-up says the extension is in. Without
+    the extension, Full texts offers it (free copies come by themselves: no button for them)."""
+    from playwright.sync_api import expect, sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/app/?from=extension")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        expect(page.locator("#wTitle")).to_have_text("The extension is installed")
+        expect(page.locator("#wLead")).to_contain_text("100 free credits")
+        page.click("#wWebStart")
+        tab(page, "papers")
+        expect(page.locator("#ftExt")).to_be_visible()
+        expect(page.locator("#ftExt")).to_have_attribute("href", re.compile(r"chromewebstore\.google\.com|citrello\.app/extension"))
+        expect(page.locator("#ftGet")).to_have_count(0)
+        expect(page.locator("#tab-papers")).not_to_contain_text("free ones")
+        assert not errors, errors
+        b.close()
