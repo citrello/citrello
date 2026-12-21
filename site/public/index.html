@@ -8,6 +8,7 @@
 <meta property="og:title" content="Citrello: references used to be the bitter end. Now they're dessert.">
 <meta property="og:description" content="Free, open-source reference manager for writing with AI. Check any paper's references free.">
 <meta property="og:url" content="https://citrello.app/">
+<meta name="twitter:card" content="summary">
 <link rel="canonical" href="https://citrello.app/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,11 +18,32 @@
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://citrello.app/#organization",
+   "name": "Citrello",
+   "url": "https://citrello.app/",
+   "sameAs": ["https://github.com/citrello"]
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://citrello.app/#website",
+   "name": "Citrello",
+   "url": "https://citrello.app/",
+   "publisher": {"@id": "https://citrello.app/#organization"}
+  }
+ ]
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
  "@type": "SoftwareApplication",
  "name": "Citrello",
  "url": "https://citrello.app/",
  "applicationCategory": "EducationalApplication",
- "operatingSystem": "Web, Windows, macOS",
+ "operatingSystem": "Web",
  "description": "Free, open-source reference manager built for writing with AI. Checks papers for references that don't exist, retracted papers, wrong DOIs and duplicates.",
  "offers": [
   {
