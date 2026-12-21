@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstName, thanksEmail } from "../src/thanks.js";
+import { firstName, thanksEmail, welcomeEmail } from "../src/emails.js";
 
 test("first name from the checkout name, only when it looks like one", () => {
   assert.equal(firstName("Sam Taylor"), "Sam");
@@ -20,4 +20,14 @@ test("the email", () => {
   assert.ok(thanksEmail("researcher").text.startsWith("Hi,\n\n"));
   assert.match(thanksEmail("researcher").text, /4,000 credits/);
   assert.doesNotMatch(m.text, /PhD|first paying/);
+});
+
+test("the welcome email: the paper check first, then the free credits, no connectors", () => {
+  const m = welcomeEmail("Sam Taylor");
+  assert.equal(m.subject, "Thank you for joining Citrello");
+  assert.ok(m.text.startsWith("Hi Sam,\n\nThank you for joining Citrello! I'm Armin, the founder."));
+  assert.ok(m.text.indexOf("citrello.app/check") < m.text.indexOf("100 free credits"));
+  assert.match(m.text, /uses 3 credits/);
+  assert.doesNotMatch(m.text, /Claude|ChatGPT|connector/i);
+  assert.ok(welcomeEmail().text.startsWith("Hi,\n\n"));
 });
