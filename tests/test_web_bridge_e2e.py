@@ -239,8 +239,12 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             # the claims show by themselves; nothing goes to Claude until a claim's Check is clicked
             expect(src).to_have_count(4, timeout=120000)
             expect(src.nth(0).locator("[data-check]")).to_have_text("Check · 3 credits")
-            src.nth(0).locator("[data-check]").click()  # not signed in: signing in happens in a window, right here
-            expect(page.locator("#signinDlg")).to_be_visible()
+            src.nth(0).locator("[data-check]").click()
+            # the first claim check: a word about access (university network, VPN or library login), once
+            expect(page.locator("#ftAccess")).to_be_visible()
+            expect(page.locator("#ftAccessGo")).to_have_text("I have access: check my claims")
+            page.click("#ftAccessGo")
+            expect(page.locator("#signinDlg")).to_be_visible()  # not signed in: signing in happens in a window, right here
             page.fill("#siEmail", email)
             page.check("#siTerms")
             page.click("#siSend")

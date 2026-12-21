@@ -399,8 +399,10 @@ def test_07b2_what_my_sources_say(page, env):
     expect(page.locator('[data-check="0"]')).to_contain_text("Check · 3 credits", timeout=60000)
     expect(page.locator("#chkSrc .src").nth(0).locator(".cite")).to_have_text("[@topham2017]")  # and in colour in the sentence
     expect(page.locator("#chkSrc .src").nth(1).locator(".src-papers .nt")).to_have_count(1)  # Vetters: no text yet (one compact line)
-    page.click('[data-check="0"]')  # not signed in: checking opens the sign-in window
-    expect(page.locator("#signinDlg")).to_be_visible()
+    page.click('[data-check="0"]')
+    expect(page.locator("#ftAccess")).to_be_visible()  # the first claim check: a word about access, once
+    page.click("#ftAccessGo")
+    expect(page.locator("#signinDlg")).to_be_visible()  # not signed in: checking opens the sign-in window
     page.click("#siClose")
     expect(page.locator("#chkSrcChips")).to_contain_text("2 claims")
     expect(page.locator("#srcAll")).to_contain_text("Check all · 6 credits")

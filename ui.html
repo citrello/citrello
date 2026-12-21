@@ -228,9 +228,10 @@
   /* Check my sources: each cited sentence next to the passages of the paper */
   .src { border-top: 1px solid var(--line); padding: 12px 0 4px; }
   .src-s { font-weight: 600; margin: 0 0 4px; }
-  .src-head { display: flex; gap: 12px; align-items: flex-start; } .src-head .src-s { flex: 1; }
+  .src-head { display: flex; gap: 8px 12px; align-items: flex-start; flex-wrap: wrap; } .src-head .src-s { flex: 1 1 320px; min-width: 0; }
   .src-check { flex: none; padding: 4px 12px; font-size: 13px; border-radius: 99px; white-space: nowrap; }
   .src-busy, .src-done { flex: none; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; padding-top: 2px; }
+  .src-head .src-busy { flex: 0 1 auto; white-space: normal; max-width: 100%; }  /* a long step wraps (or goes under the sentence) */
   .src-done { color: var(--leaf); font-weight: 600; }
   .src-rep { margin: 4px 0 0; color: var(--leaf); }
   .src-papers { margin: 2px 0 0 14px; color: var(--muted); }
@@ -3247,21 +3248,27 @@ async function fetchWithExtension() {
 
 const hide = (id) => show(id, false);
 // with the extension it reads open-access papers too; first a word about access (university network, VPN or library login)
-IMPORT_ACTIONS.ftGet = () => accessFirst();
-function accessFirst() {
+IMPORT_ACTIONS.ftGet = () => accessFirst(fetchWithExtension);
+// "Before you start: your access": before getting full texts, and the first time someone checks a claim
+// (Claude needs the papers' text, which comes with their own access: university network, VPN or library login)
+let accessThen = null;
+function accessFirst(then = fetchWithExtension, label = "I have access: get the full texts", once = "") {
   let skip = false;
-  try { skip = localStorage.getItem("citrelloAccessOk") === "1"; } catch (e) { /* private window */ }
-  if (skip) return fetchWithExtension();
+  try { skip = localStorage.getItem("citrelloAccessOk") === "1" || (once && localStorage.getItem(once) === "1"); } catch (e) { /* private window */ }
+  if (skip) return then();
+  accessThen = () => { if (once) { try { localStorage.setItem(once, "1"); } catch (e) { /* private window */ } } then(); };
+  $("ftAccessGo").textContent = label;
   $("ftAccessHide").checked = false;
   $("ftAccess").classList.remove("hidden");
   $("ftAccessGo").focus();
 }
+const claimAccessFirst = (then) => accessFirst(then, "I have access: check my claims", "citrelloClaimAccessSeen");
 $("ftAccessGo").onclick = () => {
   if ($("ftAccessHide").checked) { try { localStorage.setItem("citrelloAccessOk", "1"); } catch (e) { /* private window */ } }
   $("ftAccess").classList.add("hidden");
-  fetchWithExtension();
+  const then = accessThen; accessThen = null; if (then) then();
 };
-$("ftAccessNo").onclick = () => $("ftAccess").classList.add("hidden");
+$("ftAccessNo").onclick = () => { accessThen = null; $("ftAccess").classList.add("hidden"); };
 $("ftAccess").addEventListener("keydown", (e) => { if (e.key === "Escape") $("ftAccess").classList.add("hidden"); });
 $("guide").addEventListener("change", (e) => {
   if (e.target.id !== "ftFiles" && e.target.id !== "ftFolder") return;
@@ -3809,9 +3816,9 @@ async function srcAddPdfs(files, key) {
 let srcPending = false;
 function bindSources() {
   if ($("srcFetch")) $("srcFetch").onclick = srcFetchTexts;
-  if ($("srcAll")) $("srcAll").onclick = checkAll;
+  if ($("srcAll")) $("srcAll").onclick = () => claimAccessFirst(checkAll);
   if ($("srcAllStop")) $("srcAllStop").onclick = () => { if (srcAll) srcAll.stop = true; $("srcAllStop").disabled = true; };
-  document.querySelectorAll("[data-check]").forEach((b) => b.onclick = () => checkClaim(+b.dataset.check));
+  document.querySelectorAll("[data-check]").forEach((b) => b.onclick = () => claimAccessFirst(() => checkClaim(+b.dataset.check)));
   if ($("srcAiGo")) $("srcAiGo").onclick = () => { try { localStorage.setItem("citrelloAiOk", "1"); } catch {} chk.sources.ai.state = "";
     const go = srcAfterConsent; srcAfterConsent = null; renderCheck(); if (go) go(); };
   if ($("srcPdfs")) $("srcPdfs").onchange = (e) => { const f = [...e.target.files]; e.target.value = ""; srcAddPdfs(f); };
