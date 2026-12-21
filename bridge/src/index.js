@@ -1129,8 +1129,10 @@ async function adminMoney(request, env) {
         if (x.type === "payout" || x.type === "transfer") continue;  // money moving to the bank isn't income
         const m = new Date(x.created * 1000).toISOString().slice(0, 7);
         const b = by[m] = by[m] || { month: m, currency: x.currency, gross: 0, refunds: 0, fees: 0, net: 0, payments: 0, types: {} };
-        const refund = /refund|dispute/.test(x.type);
-        if (refund) b.refunds += x.amount; else { b.gross += x.amount; if (x.amount > 0) b.payments++; }
+        const refund = /refund|dispute/.test(x.type), feeOnly = /fee/.test(x.type);  // e.g. "stripe_fee": a fee on its own line
+        if (refund) b.refunds += x.amount;
+        else if (feeOnly) b.fees -= x.amount;
+        else { b.gross += x.amount; if (x.amount > 0) b.payments++; }
         b.fees += x.fee; b.net += x.net; b.types[x.type] = (b.types[x.type] || 0) + 1;
       }
       months = Object.values(by).sort((a, b) => a.month.localeCompare(b.month))

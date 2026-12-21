@@ -650,6 +650,8 @@ def test_21_add_typed_reference(page):
 
 @online
 def test_22_verify_online(page):
+    # the automatic check after the earlier imports may still be running (slow networks): the button waits for it
+    expect(page.locator("#verifyBtn")).to_be_enabled(timeout=180000)
     page.click("#verifyBtn")
     expect(page.locator("#verifyMsg")).to_contain_text("checked", timeout=180000)
     expect(page.locator('#libRows .ref.verified[data-sel="topham2017"]')).to_be_visible()

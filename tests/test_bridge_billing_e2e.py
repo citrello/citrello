@@ -115,6 +115,8 @@ def test_money_view(mocks):
     assert call("POST", "/api/ai/judge", {"items": [ITEM]}, headers=me)[0] == 200
     mocks["txs"][:] = [{"id": "txn_1", "type": "charge", "amount": 5000, "fee": 410, "net": 4590, "currency": "gbp",
                         "created": int(time.time()) - 60},
+                       {"id": "txn_3", "type": "stripe_fee", "amount": -25, "fee": 0, "net": -25, "currency": "gbp",
+                        "created": int(time.time()) - 50},
                        {"id": "txn_2", "type": "payout", "amount": -4590, "fee": 0, "net": -4590, "currency": "gbp",
                         "created": int(time.time()) - 30}]
     st, _, raw = call("GET", "/admin/money", headers={"Authorization": "Bearer testreader"})
@@ -126,5 +128,6 @@ def test_money_view(mocks):
     assert me_row["credits_30d"] == 3 and me_row["checks_30d"] == 1
     assert me_row["claude_usd_30d"] > 0 and me_row["estimated"] is False  # written down per call
     month = m["months"][-1]
-    assert month["gross"] == 50 and month["fees"] == 4.1 and month["net"] == 45.9 and month["payments"] == 1  # payouts aren't income
+    # payouts aren't income; a fee on its own line is a fee
+    assert month["gross"] == 50 and month["fees"] == 4.35 and month["net"] == 45.65 and month["payments"] == 1
     assert m["claude"]["logged_calls"] >= 1 and m["stripe_error"] is None
