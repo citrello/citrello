@@ -169,8 +169,9 @@ def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
         expect(page.locator("#libRows .ref")).to_have_count(3, timeout=60000)
         page.click("#gNext")
         page.click('.side button.navb[data-tab="papers"]')
+        expect(page.locator("#ftExt")).to_be_visible(timeout=60000)  # the tab draws once the library is read
+        expect(page.locator("#ftExt")).to_have_attribute("href", re.compile(r"chromewebstore\.google\.com|citrello\.app/extension"))
         expect(page.locator("#ftGet")).to_have_count(0)
-        expect(page.locator("#ftExt")).to_have_attribute("href", re.compile("chromewebstore.google.com"))
         # the background search (off on localhost unless asked for), while nobody clicks
         page.evaluate("localStorage.setItem('citrelloAutoFree', '1'); userActiveAt = 0; bgFreeSoon()")
         # the paywalled one may gain a free copy over time (Unpaywall found one for lecun2015 in Dec 2026): 2 or 3 of 3
