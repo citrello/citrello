@@ -515,6 +515,22 @@
   .welcome .wtick, #signinDlg .wtick { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin-top: 10px; line-height: 1.4; }
   .welcome .wtick input, #signinDlg .wtick input { margin-top: 3px; flex: none; }
   .welcome .wgoogle, #signinDlg .wgoogle { min-height: 44px; margin: 4px 0 0; cursor: pointer; }
+  .mapintro { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: center; margin: 10px 0 4px; }
+  .mapintro svg { width: 240px; height: 166px; background: #0f1c45; border-radius: 16px; }
+  .mapintro ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+  .mapintro b { display: block; font-size: 14.5px; } .mapintro span { font-size: 13px; color: var(--muted); }
+  @media (max-width: 700px) { .mapintro { grid-template-columns: 1fr; } .mapintro ul { grid-template-columns: 1fr; } }
+  /* check results grouped by kind of problem */
+  .rgrp { border: 1px solid var(--line); border-radius: 14px; background: var(--card); margin: 8px 0; }
+  .rgrp .h { display: flex; align-items: center; gap: 10px; padding: 9px 14px; flex-wrap: wrap; }
+  .rgrp .h b { font-size: 15px; } .rgrp .h .why { color: var(--muted); font-size: 13px; flex: 1; min-width: 180px; }
+  .rgrp .cnt { display: inline-grid; place-items: center; min-width: 24px; height: 22px; border-radius: 99px; font: 800 12px var(--sans, Figtree, sans-serif); padding: 0 7px; }
+  .rgrp .cnt.problem { background: var(--bad-soft, #fde3e1); color: var(--bad, #b3261e); } .rgrp .cnt.check { background: var(--warn-soft, #fff1c7); color: var(--warn, #8a5a00); }
+  .rgrp .refs { display: flex; gap: 5px; flex-wrap: wrap; } .rgrp .refs span { font: 700 12.5px var(--sans, Figtree, sans-serif); background: var(--sky); color: var(--cobalt); border-radius: 6px; padding: 1px 7px; }
+  .rgrp .det { border-top: 1px dashed var(--line); padding: 6px 14px 8px; font-size: 13.5px; } .rgrp .det p { margin: 4px 0; } .rgrp .det p b { color: var(--cobalt); }
+  .fixbox { border: 2px solid var(--leaf); background: color-mix(in srgb, var(--leaf) 6%, var(--card)); }
+  .fixbox h3 { color: var(--leaf); margin: 0 0 8px; } .fixbox ul.fixdo { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .fixbox ul.fixdo li::before { content: "✓ "; color: var(--leaf); font-weight: 800; } .fixbox .you { font-size: 13.5px; color: var(--muted); margin: 4px 0 10px; }
   .wterms { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
   .welcome .wor, #signinDlg .wor { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0 4px; }
   .wor::before, .wor::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
@@ -753,10 +769,23 @@
   <section id="tab-map" class="hidden">
     <div class="card">
       <h2>Your research map</h2>
-      <p class="muted" style="margin:0">Where your work sits in your field, from the papers in your library: your topics and niche, the
-        people and labs your work stands on, possible collaborators, supervisors and reviewers, important papers you're missing,
-        and what's new. Built from the DOIs in your library and <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a>,
-        the open database of research papers. Only the DOIs go to OpenAlex; nobody else's library is used. Free.</p>
+      <div class="mapintro">
+        <svg viewBox="0 0 260 180" aria-hidden="true">
+          <g stroke="#3a5aa8" stroke-width="1"><line x1="130" y1="90" x2="60" y2="50"/><line x1="130" y1="90" x2="200" y2="40"/><line x1="130" y1="90" x2="215" y2="130"/><line x1="130" y1="90" x2="70" y2="140"/><line x1="130" y1="90" x2="150" y2="30"/><line x1="130" y1="90" x2="40" y2="95"/></g>
+          <circle cx="130" cy="90" r="12" fill="#f6d646"/><text x="130" y="94" text-anchor="middle" font-size="10" font-weight="800" fill="#1d3f8f">you</text>
+          <circle cx="60" cy="50" r="7" fill="#f28b82"/><circle cx="200" cy="40" r="6" fill="#fbbc04"/><circle cx="215" cy="130" r="8" fill="#f28b82"/>
+          <circle cx="70" cy="140" r="5" fill="#8ab4f8"/><circle cx="150" cy="30" r="4" fill="#8ab4f8"/><circle cx="40" cy="95" r="6" fill="#fbbc04"/>
+        </svg>
+        <ul>
+          <li><b>Your niche</b><span>your topics, in one picture</span></li>
+          <li><b>Key people and labs</b><span>who your work stands on</span></li>
+          <li><b>Supervisors and reviewers</b><span>ranked by closeness</span></li>
+          <li><b>Papers you're missing</b><span>much-cited, last 10 years</span></li>
+          <li><b>New in your field</b><span>since your last map</span></li>
+          <li><b>Retracted papers</b><span>that you cite</span></li>
+        </ul>
+      </div>
+      <p class="small muted" style="margin:4px 0 0">From your library's DOIs and <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a>. Only the DOIs are sent. Free.</p>
       <div class="row" style="margin-top:10px"><button class="primary" id="mapMake">Make my map</button><span class="small muted" id="mapWhen"></span></div>
       <div id="mapMsg"></div>
     </div>
@@ -3300,7 +3329,7 @@ async function useSample() {  // the sample paper: six typical mistakes planted 
 }
 async function checkFile(file) {
   $("chkResult").innerHTML = ""; $("texResult").innerHTML = ""; texJob = null;
-  srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {};
+  srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {}; chkOpen.clear();
   if (/\.(tex|ltx|zip|bib)$/i.test(file.name)) return texUpload(file);
   if (!/\.(docx|pdf)$/i.test(file.name)) return notice("chkResult", "err", "Please choose a Word document (.docx), a PDF, or a LaTeX .tex or .zip file.");
   $("chkDropText").innerHTML = `<strong>${esc(file.name)}</strong> · drop another to switch`;
@@ -3320,6 +3349,31 @@ function pollCheck() {
     else if (chk.report && chk.report.source !== "pdf" && !chk.sources && !chk.srcStarted) { chk.srcStarted = true; runSources(false, true); }  // shown only: added to the library on Check
   }, 700);
 }
+// The check's findings, grouped by kind of problem (a reference can be in more than one group)
+const REF_GROUPS = [
+  ["missing", "problem", "Not found anywhere", "May be made up: not on Crossref or OpenAlex", /does not exist, and no paper|^Not found online|could not be read/i],
+  ["retracted", "problem", "Retracted", "Withdrawn by the journal", /RETRACTED|retraction\/withdrawal notice/],
+  ["doi", "problem", "Wrong DOI", "The DOI opens another paper, or none", /point(s)? to a different paper|DOI .* was not found; the paper was found by its title/i],
+  ["title", "check", "Found by title, not DOI", "Check it's the right paper", /Found online by title search/i],
+  ["differ", "check", "Details differ", "Title, authors or year differ from the publisher", /differs? from|Year differs/i],
+  ["dup", "check", "Listed twice", "The same paper, two entries", /Listed twice/i],
+  ["correction", "check", "Correction published", "A correction or erratum exists", /correction\/erratum/i],
+  ["gaps", "check", "Missing details", "No DOI, date or author", /^No DOI$|^No date|^No author|could not be checked/i],
+  ["kind", "check", "Preprint or web page", "Not a peer-reviewed publication", /^Preprint|^Web page/i],
+];
+const chkOpen = new Set();
+function refGroups(refs) {
+  const out = REF_GROUPS.map(([id, level, title, why, rx]) => ({id, level, title, why, match: (t) => rx.test(t),
+    refs: refs.filter((x) => (x.checks || []).some((k) => rx.test(k.text)))}));
+  const known = (t) => REF_GROUPS.some((g) => g[4].test(t));
+  const other = refs.filter((x) => (x.checks || []).some((k) => !known(k.text)));
+  if (other.length) out.push({id: "other", level: "check", title: "Other things to check", why: "", match: (t) => !known(t), refs: other});
+  return out.filter((g) => g.refs.length);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-grp-more]"); if (!b) return;
+  const id = b.dataset.grpMore; chkOpen.has(id) ? chkOpen.delete(id) : chkOpen.add(id); renderCheck();
+});
 function renderCheck() {
   const c = chk, id = c.id;
   if (c.state === "error") return $("chkResult").innerHTML = `<div class="notice err">${esc(c.error)}</div>
@@ -3343,9 +3397,14 @@ function renderCheck() {
   if (!r.online) h += `<div class="notice warn">Offline: references weren't checked online.</div>`;
   h += r.citation_issues.length ? `<div id="chkCites" style="padding-top:1px"><h3>Citations</h3><ul class="issues">${r.citation_issues.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join("")}</ul></div>`
        : `<div class="notice ok" id="chkCites">Every citation matches the list. No duplicates.</div>`;
-  const flagged = r.refs.filter((x) => ["problem", "check"].includes(x.reliability) && x.checks.length);
-  if (flagged.length) h += `<div id="chkRefs" style="padding-top:1px"><h3>References</h3><ul class="issues">${flagged.sort((a, b) => (a.reliability === "problem" ? 0 : 1) - (b.reliability === "problem" ? 0 : 1))
-      .map((x) => `<li class="${x.reliability}"><b>[${x.number}]</b> ${esc(x.authors)} (${esc(x.year || "n.d.")}) ${esc(x.title)}: ${x.checks.map((k) => esc(k.text)).join("; ")}</li>`).join("")}</ul></div>`;
+  const groups = refGroups(r.refs);
+  if (groups.length) h += `<div id="chkRefs" style="padding-top:1px"><h3>References</h3>${groups.map((g) => `<div class="rgrp" data-grp="${g.id}">
+      <div class="h"><span class="cnt ${g.level}">${g.refs.length}</span><b>${g.title}</b>
+        <span class="refs">${g.refs.map((x) => { const d = g.id === "dup" && (x.checks.map((k) => k.text).join(" ").match(/same as reference (\d+)/) || [])[1];
+          return `<span>[${x.number}]${d ? ` = [${d}]` : ""}</span>`; }).join("")}</span><span class="why">${g.why}</span>
+        <button class="link" data-grp-more="${g.id}">${chkOpen.has(g.id) ? "Hide details" : "More details"}</button></div>
+      ${chkOpen.has(g.id) ? `<div class="det">${g.refs.map((x) => `<p><b>[${x.number}]</b> ${esc(x.authors)} (${esc(x.year || "n.d.")}) ${esc(x.title)}: ${
+        x.checks.filter((k) => g.match(k.text)).map((k) => esc(k.text)).join("; ")}</p>`).join("")}</div>` : ""}</div>`).join("")}</div>`;
   h += `<details><summary>All ${r.references} references</summary><div class="table-wrap"><table>
       <thead><tr><th>#</th><th>Reference</th><th>Reliability</th></tr></thead><tbody>
       ${r.refs.map((x) => `<tr class="${x.reliability || ""}"><td class="n">${x.number}</td>
@@ -3354,7 +3413,7 @@ function renderCheck() {
       </tbody></table></div></details>`;
   if (r.source !== "pdf") {
     const f = c.fixed;
-    h += `<div class="panel" id="chkFixPanel" style="margin-top:16px"><strong>Fix my document</strong>`;
+    h += `<div class="panel${c.fixed ? "" : " fixbox"}" id="chkFixPanel" style="margin-top:16px">${c.fixed ? "<strong>Fix my document</strong>" : ""}`;
     if (f) {
       const out = `${name}-citrello.docx`;
       h += `<div class="notice ok">Done: ${f.citations} live citations, ${f.entries} references in ${esc(f.style)}${f.replaced ? `, ${f.replaced} better source${f.replaced === 1 ? "" : "s"}` : ""}.</div>
@@ -3369,8 +3428,19 @@ function renderCheck() {
           ...f.still_problems.map((x) => `<li class="problem">${esc(x.title)}: ${esc(x.text)}</li>`),
           ...f.unfixable.map((t) => `<li class="problem">${esc(t)}</li>`)]);
     } else {
-      const nrep = Object.keys(srcReps).length;
-      h += `<ul class="fixlist"><li>Make them live citations</li><li>Correct details from the publisher</li><li>Merge duplicates</li><li>Rebuild the reference list</li>${nrep ? `<li>${nrep} better source${nrep === 1 ? "" : "s"} from your claims</li>` : ""}</ul>
+      const nrep = Object.keys(srcReps).length, n = (id) => (groups.find((g) => g.id === id) || {refs: []}).refs.length;
+      const pl = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+      const can = [n("doi") && `Put the right DOI on ${pl(n("doi"), "reference", "references")}`,
+        n("title") && `Add the DOI to ${pl(n("title"), "reference", "references")} found by title`,
+        n("differ") && `Correct the details of ${n("differ")} from the publisher's record`,
+        n("dup") && `Merge ${pl(n("dup"), "duplicate", "duplicates")}`,
+        nrep && `Use ${pl(nrep, "better source", "better sources")} from your claims`,
+        "Make every citation live and rebuild the list, in the style you choose"].filter(Boolean);
+      const fixN = n("doi") + n("title") + n("differ") + n("dup");
+      const you = [n("missing") && pl(n("missing"), "reference not found", "references not found"), n("retracted") && `${n("retracted")} retracted`].filter(Boolean);
+      h += `<h3>${fixN ? `Citrello can fix ${fixN} of these for you` : "Citrello can do this for you"}</h3>
+        <ul class="fixdo">${can.map((t) => `<li>${t}</li>`).join("")}</ul>
+        ${you.length ? `<p class="you">Needs you: ${you.join(" and ")}. Replace them: “Check my claims” below can find papers in your library that say the same.</p>` : ""}
         <div class="row"><select id="chkStyle" aria-label="Citation style">${styles.map((st) => `<option value="${st.id}">${esc(st.title)}</option>`).join("")}</select>
         <button class="primary" id="chkFix">Fix my document</button><button class="link" id="chkOther">Another journal?</button></div>
         <div class="spick hidden" id="chkFindBox"><input type="search" id="chkFind" placeholder="Type the journal's name" aria-label="Find a journal's style" autocomplete="off">

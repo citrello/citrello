@@ -1075,3 +1075,35 @@ def test_arriving_from_the_extension_store_and_full_texts_without_it():
         expect(page.locator("#tab-papers")).not_to_contain_text("free ones")
         assert not errors, errors
         b.close()
+
+
+def test_check_results_grouped_by_problem():
+    """The sample paper's six planted mistakes, grouped by kind with their citation numbers (details on demand), and
+    what Citrello can fix for you. Needs Crossref (online)."""
+    from playwright.sync_api import expect, sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/app/")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        page.click("#wWebStart")
+        page.evaluate("useSample()")
+        expect(page.locator("#chkFixPanel")).to_be_visible(timeout=240000)
+        if not page.locator('.rgrp[data-grp="retracted"]').count():
+            b.close()
+            pytest.skip("Crossref didn't answer: the retraction can't be seen")
+        expect(page.locator('.rgrp[data-grp="missing"] .refs')).to_have_text("[4]")
+        expect(page.locator('.rgrp[data-grp="retracted"] .refs')).to_have_text("[3]")
+        expect(page.locator('.rgrp[data-grp="dup"] .refs')).to_have_text("[5] = [1]")
+        expect(page.locator('.rgrp[data-grp="retracted"] .det')).to_have_count(0)
+        page.click('[data-grp-more="retracted"]')
+        expect(page.locator('.rgrp[data-grp="retracted"] .det')).to_contain_text("RETRACTED")
+        expect(page.locator('[data-grp-more="retracted"]')).to_have_text("Hide details")
+        fix = page.locator("#chkFixPanel")
+        expect(fix).to_contain_text(re.compile(r"Citrello can fix \d+ of these for you"))  # (how many depends on Crossref's answers)
+        expect(fix).to_contain_text("Merge 1 duplicate")
+        expect(fix).to_contain_text("Needs you: 1 reference not found and 1 retracted")
+        assert not errors, errors
+        b.close()

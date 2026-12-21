@@ -169,6 +169,13 @@ def test_00b_home_and_a_guided_check_of_the_sample_paper(page):
     tip.locator("button", has_text="Use the sample paper").click()
     expect(tip.locator("h3")).to_have_text("The summary", timeout=60000)  # moved on by itself when the check finished
     expect(page.locator("#chkCites")).to_contain_text("Citation [7] points to a reference that isn't in the list")
+    # the references' problems, grouped by kind, with the citation numbers; details on demand; what can be fixed
+    expect(page.locator('.rgrp[data-grp="missing"]')).to_contain_text("[4]")
+    expect(page.locator('.rgrp[data-grp="dup"]')).to_contain_text("[5] = [1]")
+    page.locator('[data-grp-more="dup"]').dispatch_event("click")  # (the tour's spotlight is over the page)
+    expect(page.locator('.rgrp[data-grp="dup"] .det')).to_contain_text("Listed twice: same as reference 1")
+    expect(page.locator("#chkFixPanel")).to_contain_text("Merge 1 duplicate")  # what Citrello can fix, before fixing
+    expect(page.locator("#chkFixPanel")).to_contain_text("Needs you:")
     expect(page.locator("#chkCites")).to_contain_text("[1] = [5]")
     expect(page.locator("#chkCites")).to_contain_text("never cited: [6]")
     page.click("#ttAll")
