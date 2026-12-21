@@ -48,16 +48,16 @@ def test_check_from_the_home_page_to_the_app(tmp_path):
         res = page.locator("#result")
         expect(res).to_contain_text("listed more than once", timeout=300000)
         expect(page.locator("#result > ul.iss li")).not_to_have_count(0)
-        assert page.locator("#result > ul.iss li").count() <= 3  # a preview: the rest is in the app (a glimpse, blurred)
+        assert page.locator("#result > ul.iss li").count() <= 10  # up to 10 here: the rest is in the app (a glimpse, blurred)
+        expect(page.locator("#openApp")).to_have_text("Fix them")  # 10 or fewer problems: fix them
         page.screenshot(path=os.path.join(shots, "web-check-preview.png"), full_page=True)
         page.click("#openApp")
         page.wait_for_url("**/app/**", timeout=30000)
         page.wait_for_selector("#webCover", state="detached", timeout=300000)
-        expect(page.locator("#chkFix")).to_be_visible(timeout=300000)  # the same paper, all the results
+        expect(page.locator("#chkFix")).to_be_visible(timeout=300000)  # the same paper, all the results, at "Fix my document"
         expect(page.locator("#tab-home")).to_contain_text("listed more than once")
         expect(page.locator("#welcome")).to_be_hidden()
-        page.click("#chkFix")  # fixing the paper: sign in first (free)
-        expect(page.locator("#signinDlg")).to_be_visible()
+        expect(page.locator("#signinDlg")).to_be_visible()  # fixing the paper: a free account first
         expect(page.locator("#siLead")).to_contain_text("fix your paper")
         assert not errors, errors
         b.close()
@@ -107,4 +107,33 @@ def test_check_my_claims_free_from_the_check_page(tmp_path):
         expect(page.locator("#siLead")).to_contain_text("100 free credits")
         expect(page.locator("#welcome")).to_be_hidden()
         assert not errors, errors
+        b.close()
+
+
+def test_three_cases_three_buttons():
+    """More than 10 problems: the first 10, a blurred glimpse and 'See all N results'. 10 or fewer: 'Fix them' (or
+    'Fix it'). None: 'Check my claims for free'."""
+    from playwright.sync_api import expect, sync_playwright
+    def report(n):
+        return {"references": 30, "online": True, "duplicates": 0, "counts": {"verified": 30 - n, "check": 0, "problem": n},
+                "citation_issues": [],
+                "refs": [{"number": i + 1, "authors": "Someone", "year": "2020", "reliability": "problem",
+                          "checks": [{"text": "Not found on Crossref or OpenAlex"}]} for i in range(n)]}
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(BASE.rstrip("/") + "/check.html")
+        page.wait_for_function("!!window.citrelloCheckRender")
+        page.evaluate("r => citrelloCheckRender(r)", report(14))
+        assert page.locator("#result > ul.iss li").count() == 10
+        expect(page.locator("#result .blurred li")).to_have_count(3)
+        expect(page.locator("#openApp")).to_have_text("See all 14 results")
+        page.evaluate("r => citrelloCheckRender(r)", report(1))
+        expect(page.locator("#openApp")).to_have_text("Fix it")
+        page.evaluate("r => citrelloCheckRender(r)", report(7))
+        expect(page.locator("#openApp")).to_have_text("Fix them")
+        expect(page.locator("#result .more")).to_contain_text("then check your claims")
+        page.evaluate("r => citrelloCheckRender(r)", report(0))
+        expect(page.locator("#openApp")).to_have_text("Check my claims for free")
+        expect(page.locator("#result .blurred")).to_have_count(0)
         b.close()

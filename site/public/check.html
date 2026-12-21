@@ -289,7 +289,7 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
   drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && choose(ev.dataTransfer.files[0]));
   $("file").onchange = (ev) => { ev.target.files[0] && choose(ev.target.files[0]); ev.target.value = ""; };
 
-  const SHOWN = 3;  // a preview here; everything (and fixing the paper) in the app
+  const SHOWN = 10;  // a preview here; everything (and fixing the paper) in the app
   function render(r) {
     const flagged = r.refs.filter((x) => ["problem", "check"].includes(x.reliability) && x.checks.length)
       .sort((a, b) => (a.reliability === "problem" ? 0 : 1) - (b.reliability === "problem" ? 0 : 1));
@@ -308,13 +308,22 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
     const left = Math.max(0, items.length - SHOWN);
     // the rest: a glimpse, blurred (readable in the app)
     if (left) h += `<div class="blurred" aria-hidden="true"><ul class="iss">${items.slice(SHOWN, SHOWN + 3).join("")}</ul></div>`;
-    h += `<div class="more"><p>${left ? `<b>${left} more</b> to see, reference by reference, and` : "See every reference one by one, and"} fix your paper in one click.</p>
-      <button class="btn" id="openApp">${left ? `See all ${items.length} results` : "Open in Citrello"}</button></div>`;
+    // three cases, three buttons: more to see / problems to fix / nothing wrong (then the claims)
+    const go = !items.length
+      ? {text: "No problems with your references. Now check that each paper you cite says what you wrote: free with a Citrello account.",
+         button: "Check my claims for free", url: "/app/?check=1&claims=1"}
+      : left
+      ? {text: `<b>${left} more</b> to see, reference by reference. Fix them all in one click, then check your claims.`,
+         button: `See all ${items.length} results`, url: "/app/?check=1"}
+      : {text: `Fix ${items.length === 1 ? "it" : `these ${items.length}`} in one click (corrected references, live citations, any style), then check your claims.`,
+         button: items.length === 1 ? "Fix it" : "Fix them", url: "/app/?check=1&fix=1"};
+    h += `<div class="more"><p>${go.text}</p><button class="btn" id="openApp">${go.button}</button></div>`;
     $("result").innerHTML = h;
-    $("openApp").onclick = () => toApp("/app/?check=1", $("openApp"));
+    $("openApp").onclick = () => toApp(go.url, $("openApp"));
     const box = $("claimsBox");  // checking the claims comes next: right under the results
     $("result").after(box);
   }
+  window.citrelloCheckRender = render;  // for the tests: the three cases without checking three real papers
   // the paper goes with them into the app (kept in this browser only), checked there again with everything shown
   async function toApp(url, btn) {
     if (btn) btn.disabled = true;

@@ -4407,6 +4407,17 @@ async function claimsAfterCheck() {
   if (panel) panel.scrollIntoView({behavior: "smooth", block: "start"});
   if (!acctEmail) openSignIn(null, "Create your free account to check your claims: 100 free credits, no card needed.");
 }
+// "Fix them" on citrello.app/check: once the paper is checked here, straight to "Fix my document" (the style is theirs to choose)
+const fixNext = !!params.get("fix");
+async function fixAfterCheck() {
+  for (let i = 0; i < 240 && !$("chkFix"); i++) await sleep(500);
+  const panel = $("chkFixPanel");
+  if (!panel) return;
+  panel.scrollIntoView({behavior: "smooth", block: "center"});
+  panel.classList.add("flash"); setTimeout(() => panel.classList.remove("flash"), 2400);
+  $("chkFix").focus({preventScroll: true});
+  if (!acctEmail) openSignIn(null, "Create your free account to fix your paper. You also get 100 free credits to check your claims.");
+}
 if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's checker: the same paper, all the results
   window.citrelloHandoff.get().then((file) => {
     history.replaceState(null, "", location.pathname);
@@ -4416,6 +4427,7 @@ if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's che
     checkFile(file);
     window.citrelloHandoff.clear();
     if (claimsNext) claimsAfterCheck();
+    else if (fixNext) fixAfterCheck();
   }).catch(() => {});
 }
 if (["claude", "chatgpt"].includes(params.get("connect"))) setTimeout(() => {  // from Word's Settings: the connector guide
