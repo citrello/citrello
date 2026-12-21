@@ -120,7 +120,9 @@ def test_money_view(mocks):
     assert webhook("checkout.session.completed", sid)[0] == 200
     assert call("POST", "/api/ai/judge", {"items": [ITEM]}, headers=me)[0] == 200
     mocks["txs"][:] = [{"id": "txn_1", "type": "charge", "amount": 5000, "fee": 410, "net": 4590, "currency": "gbp",
-                        "created": int(time.time()) - 60},
+                        "created": int(time.time()) - 60,
+                        "fee_details": [{"type": "stripe_fee", "description": "Stripe processing fees", "amount": 235},
+                                        {"type": "stripe_fee", "description": "Managed Payments fee", "amount": 175}]},
                        {"id": "txn_3", "type": "stripe_fee", "amount": -25, "fee": 0, "net": -25, "currency": "gbp",
                         "created": int(time.time()) - 50},
                        {"id": "txn_2", "type": "payout", "amount": -4590, "fee": 0, "net": -4590, "currency": "gbp",
@@ -136,4 +138,5 @@ def test_money_view(mocks):
     month = m["months"][-1]
     # payouts aren't income; a fee on its own line is a fee
     assert month["gross"] == 50 and month["fees"] == 4.35 and month["net"] == 45.65 and month["payments"] == 1
+    assert month["fee_parts"]["stripe_fee: Managed Payments fee"] == 1.75 and month["fee_parts"]["line: stripe_fee"] == 0.25
     assert m["claude"]["logged_calls"] >= 1 and m["stripe_error"] is None

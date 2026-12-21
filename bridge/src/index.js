@@ -1133,12 +1133,21 @@ async function adminMoney(request, env) {
       for (const x of txs) {
         if (x.type === "payout" || x.type === "transfer") continue;  // money moving to the bank isn't income
         const m = new Date(x.created * 1000).toISOString().slice(0, 7);
-        const b = by[m] = by[m] || { month: m, currency: x.currency, gross: 0, refunds: 0, fees: 0, net: 0, payments: 0, types: {} };
+        const b = by[m] = by[m] || { month: m, currency: x.currency, gross: 0, refunds: 0, fees: 0, net: 0, payments: 0, types: {}, fee_parts: {} };
         const refund = /refund|dispute/.test(x.type), feeOnly = /fee/.test(x.type);  // e.g. "stripe_fee": a fee on its own line
         if (refund) b.refunds += x.amount;
         else if (feeOnly) b.fees -= x.amount;
         else { b.gross += x.amount; if (x.amount > 0) b.payments++; }
         b.fees += x.fee; b.net += x.net; b.types[x.type] = (b.types[x.type] || 0) + 1;
+        // what the fees are made of, in Stripe's words (processing, Managed Payments, tax, currency conversion...)
+        for (const f of x.fee_details || []) {
+          const k = f.type + (f.description ? ": " + f.description : "");
+          b.fee_parts[k] = Math.round(((b.fee_parts[k] || 0) + f.amount / 100) * 100) / 100;
+        }
+        if (feeOnly && !(x.fee_details || []).length) {
+          const k = "line: " + (x.description || x.type);
+          b.fee_parts[k] = Math.round(((b.fee_parts[k] || 0) - x.amount / 100) * 100) / 100;
+        }
       }
       months = Object.values(by).sort((a, b) => a.month.localeCompare(b.month))
         .map((b) => ({ ...b, gross: b.gross / 100, refunds: b.refunds / 100, fees: b.fees / 100, net: b.net / 100 }));
