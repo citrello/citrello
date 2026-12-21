@@ -159,7 +159,7 @@ def test_00b_home_and_a_guided_check_of_the_sample_paper(page):
     expect(page.locator("#tab-home")).to_be_visible()
     expect(page.locator(".cap")).to_have_count(6)
     shot(page, "home")
-    expect(page.locator(".cap").first).to_contain_text("Doesn't exist")
+    expect(page.locator(".cap").first).to_contain_text("Made-up, retracted, wrong DOIs")
     page.evaluate("startTour('check')")  # the guided check, on the real screen
     tip = page.locator("#tourTip")
     expect(tip.locator("h3")).to_have_text("Choose your paper")
