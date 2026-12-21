@@ -267,15 +267,14 @@
   .hlead { color: var(--muted); margin: 4px 0 0; font-size: 16px; }
   .caps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
   @media (max-width: 760px) { .caps { grid-template-columns: 1fr 1fr; } }
-  .cap { all: unset; box-sizing: border-box; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-         padding: 11px 13px; display: flex; gap: 11px; align-items: flex-start; }
-  .cap:hover, .cap:focus-visible { border-color: var(--cobalt); box-shadow: 0 2px 10px rgba(29,63,143,.12); }
-  .cap i { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 16px; }
-  .cap b { display: block; font-size: 14.5px; color: var(--ink); } .cap small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
-  .cap .pro { font: 700 10px var(--sans, Figtree, sans-serif); font-style: normal; background: var(--lemon); color: #14213d; border-radius: 99px;
-              padding: 1px 7px; margin-left: 4px; vertical-align: 1px; text-transform: uppercase; }
-  .c1 i { background: #fde3e1; } .c2 i { background: var(--sky); } .c3 i { background: var(--ok-soft, #e1f0e5); }
-  .c4 i { background: var(--lemon-soft); } .c5 i { background: #efe4fb; } .c6 i { background: #e0f2f4; }
+  /* what Citrello does, each with a tiny example of the result (nothing to click) */
+  .cap { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; }
+  .cap b { display: block; font-size: 14.5px; color: var(--ink); margin-bottom: 7px; }
+  .cap .ex { font: 13px/1.5 var(--serif-text, Georgia, serif); background: var(--sky); border-radius: 8px; padding: 6px 8px; color: var(--ink); }
+  .cap .ex s { color: var(--muted); }
+  .cap .t { display: inline-block; font: 800 11px var(--sans, Figtree, sans-serif); padding: 1px 7px; border-radius: 99px; margin-left: 3px; }
+  .cap .t.r { background: var(--bad-soft, #fde3e1); color: var(--bad, #b3261e); } .cap .t.g { background: var(--ok-soft, #e1f0e5); color: var(--leaf); }
+  .cap .t.y { background: var(--lemon-soft); color: #14213d; }
   .hmain #chkCard { border: 2px solid var(--cobalt); box-shadow: 8px 8px 0 var(--lemon); }
   .hmain #chkDrop { padding: 34px 20px; } .hmain #chkDropText strong { font: 400 24px/1.2 var(--serif); color: var(--cobalt); }
   .hside .card { margin-bottom: 14px; } .hside h3 { font: 400 21px/1.2 var(--serif); color: var(--cobalt); margin: 0; }
@@ -587,12 +586,12 @@
     <div class="tour-resume hidden" id="tourResume"><span id="tourResumeText"></span>
       <span><button class="primary" id="tourResumeGo">Carry on</button> <button class="link" id="tourResumeDrop">Forget it</button></span></div>
     <div class="caps" aria-label="What Citrello does with your paper">
-      <button class="cap c1" data-cap-tour="check"><i aria-hidden="true">⚠️</i><span><b>Find bad references</b><small>Made-up, retracted, wrong DOIs, wrong years</small></span></button>
-      <button class="cap c3" data-cap-tour="check"><i aria-hidden="true">✔️</i><span><b>Correct the details</b><small>From the publisher's own record</small></span></button>
-      <button class="cap c2" data-cap-tour="fix"><i aria-hidden="true">🔗</i><span><b>Make citations live</b><small>Typed, or from Zotero, Mendeley, EndNote: one click</small></span></button>
-      <button class="cap c4" data-cap-tour="fix"><i aria-hidden="true">🎨</i><span><b>Change the style</b><small>APA, IEEE, Nature… 10,000 journal styles</small></span></button>
-      <button class="cap c5" data-cap-tour="sources"><i aria-hidden="true">🔍</i><span><b>Check your claims <em class="pro">Claude</em></b><small>Does the paper really say what you wrote?</small></span></button>
-      <button class="cap c6" data-cap-tour="sources"><i aria-hidden="true">➕</i><span><b>Find a citation <em class="pro">Claude</em></b><small>A paper in your library that backs a sentence</small></span></button>
+      <div class="cap"><b>Find bad references</b><div class="ex">Smith (2021). Deep learning for… <span class="t r">Doesn't exist</span></div></div>
+      <div class="cap"><b>Correct the details</b><div class="ex"><s>2019</s> 2017 · <s>vol. 12</s> 102 <span class="t g">From Crossref</span></div></div>
+      <div class="cap"><b>Make citations live</b><div class="ex">(Topham, 2017) <span class="t g">Live in Word</span></div></div>
+      <div class="cap"><b>Change the style</b><div class="ex">(Topham, 2017) → [1] <span class="t y">APA → IEEE</span></div></div>
+      <div class="cap"><b>Check your claims</b><div class="ex">“halves the risk” <span class="t r">Paper says 21%</span></div></div>
+      <div class="cap"><b>Find a citation</b><div class="ex">“costs rose sharply” <span class="t g">3 papers back it</span></div></div>
     </div>
     <div class="card" id="chkCard">
             <label class="drop" id="chkDrop"><input type="file" id="chkFile" accept=".docx,.pdf,.tex,.ltx,.zip,.bib" hidden>
@@ -1774,8 +1773,6 @@ async function renderHomeCredits() {
   box.innerHTML = st.quota && st.quota.ready ? `🎁 <b>${Number(st.quota.credits || 0).toLocaleString()} credits left</b> for Claude's checks · <button class="link" data-pro="1">Plans</button>` : "";
 }
 document.addEventListener("click", (e) => {
-  const cap = e.target.closest("[data-cap-tour]");
-  if (cap) { startTour(cap.dataset.capTour); return; }
   if (e.target.id === "homeImport") { goTab("library"); $("openImport").click(); return; }
   if (e.target.id === "homeSignUp") { openSignIn(() => { refreshAcct(); renderSetup(); }, "Free, no password: we email you a code."); return; }
   if (e.target.dataset && e.target.dataset.goSetup === "ai") { goTab("settings"); $("connCard").scrollIntoView({block: "start"}); }

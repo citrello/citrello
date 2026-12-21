@@ -155,11 +155,12 @@ def test_00_welcome_on_first_launch(page):
 
 
 def test_00b_home_and_a_guided_check_of_the_sample_paper(page):
-    """A new library opens on Home: what Citrello can do, each with a guided tour on the real screen."""
+    """A new library opens on Home: what Citrello can do (examples, nothing to click). The guided check still works."""
     expect(page.locator("#tab-home")).to_be_visible()
     expect(page.locator(".cap")).to_have_count(6)
     shot(page, "home")
-    page.click('.cap[data-cap-tour="check"]')  # a card starts its guide on the real screen
+    expect(page.locator(".cap").first).to_contain_text("Doesn't exist")
+    page.evaluate("startTour('check')")  # the guided check, on the real screen
     tip = page.locator("#tourTip")
     expect(tip.locator("h3")).to_have_text("Choose your paper")
     expect(page.locator("#chkDrop")).to_be_visible()  # the tour went to the right screen
