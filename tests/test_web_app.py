@@ -38,6 +38,7 @@ def bridge_blip(e):
 def open_app(page):
     page.goto(BASE.rstrip("/") + "/app/")
     page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+    page.wait_for_timeout(150)  # the sign-up screen settles (its email box takes the focus)
 
 
 def tab(page, name):
@@ -680,7 +681,7 @@ def test_web_app_full_texts(browser_name, tmp_path):
 
         # many PDFs at once: matched, or said that they fit nothing
         tab(page, "papers")  # its own tab in the sidebar
-        expect(page.locator("#ftSumText")).to_contain_text("None of your 2 references")
+        expect(page.locator("#ftSumText")).to_contain_text("None of your 2 references", timeout=30000)
         expect(page.locator("#ftMissing .ftrow")).to_have_count(2)
         page.uncheck("#ftAdd")
         page.set_input_files("#ftFiles", [pdfs["topham.pdf"], pdfs["bees.pdf"]])

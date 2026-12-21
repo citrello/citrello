@@ -4061,7 +4061,7 @@ function maybeWelcome() {
     $("wTitle").textContent = "The extension is installed";
     $("wLead").innerHTML = 'Last step: your free Citrello account, with <span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote.';
   }
-  show("welcome"); setTimeout(() => $("wEmail").focus(), 50);
+  show("welcome"); setTimeout(() => $("wEmail").focus({preventScroll: true}), 50);  // (no jump: the screen stays where it is)
   mountGoogle("w", welcomeSignedIn); track("signup_shown");
 }
 async function welcomeSignedIn(a) {
