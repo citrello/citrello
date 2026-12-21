@@ -1122,3 +1122,41 @@ def test_check_results_grouped_by_problem():
         expect(fix).to_contain_text("Needs you: 1 reference not found and 1 retracted")
         assert not errors, errors
         b.close()
+
+
+def test_recent_documents_and_the_overleaf_window():
+    """Each check is kept under the drop box (Recent documents): opening one shows its results again without checking
+    again; ✕ removes it, also after a reload. The library card's Overleaf button opens the .bib link window."""
+    from playwright.sync_api import expect, sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
+        open_app(page)
+        skip_welcome(page)
+        expect(page.locator("#homeCredits")).to_have_count(0)  # the credits card is gone
+        page.click("#homeOverleaf")
+        expect(page.locator("#ovlDlg")).to_be_visible()
+        expect(page.locator("#ovlDlg #ovlLinkMake")).to_be_visible()
+        page.click("#ovlClose")
+        expect(page.locator("#recentDocs")).to_be_hidden()  # nothing checked yet
+        page.evaluate("useSample()")
+        expect(page.locator("#chkFixPanel")).to_be_visible(timeout=240000)
+        rows = page.locator("#recentList .rdoc")
+        expect(rows).to_have_count(1, timeout=30000)
+        expect(rows.first).to_contain_text("Citrello sample paper.docx")
+        expect(rows.first).to_contain_text("6 references")
+        page.reload()  # kept in this browser
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        page.evaluate("goTab('home')")
+        expect(rows).to_have_count(1, timeout=30000)
+        expect(page.locator("#chkResult")).to_be_empty()
+        page.click("#recentList .rdoc-open")
+        expect(page.locator("#chkResult")).to_contain_text("Citation [7] points to a reference that isn't in the list", timeout=30000)
+        expect(page.locator("#chkFixPanel")).to_be_visible()
+        expect(page.locator("#chkSrcPanel")).to_be_visible(timeout=60000)  # its claims, read again in the browser
+        page.click("#recentList .rdoc-x")
+        expect(page.locator("#recentDocs")).to_be_hidden()
+        assert not errors, errors
+        b.close()
