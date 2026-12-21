@@ -163,6 +163,7 @@ def sign_out_clear():
     for name in files:
         os.remove(os.path.join(folder, name))
     shutil.rmtree(os.path.join(library.HOME, "Documents"), ignore_errors=True)
+    shutil.rmtree(os.path.join(library.HOME, "checks"), ignore_errors=True)  # Recent documents
     with library.editing() as cur:
         cur.clear()
         cur.update(items=[], projects=[])

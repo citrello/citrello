@@ -170,14 +170,82 @@ def check_public(cid):
     return out
 
 
+# Recent documents: the last checks, kept where the library is (Citrello/checks/<id>/: the document, its results
+# and the fixed copy), so their results open again without checking again. Never part of the cloud copy.
+KEEP_CHECKS = 10
+
+
+def checks_dir():
+    return os.path.join(library.HOME, "checks")
+
+
+def save_check(cid):
+    c = CHECKS.get(cid)
+    if not c or c.get("state") != "done" or not c["dir"].startswith(checks_dir()):
+        return
+    meta = {k: c.get(k) for k in ("name", "at", "added", "fixed", "fixed_path", "path")}
+    try:
+        with open(os.path.join(c["dir"], "check.json"), "w", encoding="utf-8") as f:
+            json.dump({"meta": meta, "report": c["report"]}, f, ensure_ascii=False)
+    except (OSError, TypeError, ValueError):
+        traceback.print_exc()
+
+
+def load_check(cid):
+    """A check from Recent documents, read again from its folder."""
+    if cid in CHECKS or not re.fullmatch(r"[0-9a-f]{6,32}", cid or ""):
+        return CHECKS.get(cid)
+    folder = os.path.join(checks_dir(), cid)
+    try:
+        with open(os.path.join(folder, "check.json"), encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return None
+    m = saved["meta"]
+    CHECKS[cid] = {"state": "done", "i": 0, "n": 0, "step": "", "report": saved["report"], "error": None, "dir": folder,
+                   "path": m["path"], "name": m["name"], "at": m.get("at"), "added": m.get("added"), "fixed": m.get("fixed"),
+                   **({"fixed_path": m["fixed_path"]} if m.get("fixed_path") and os.path.exists(m["fixed_path"]) else {})}
+    return CHECKS[cid]
+
+
+def recent_checks():
+    out = []
+    try:
+        names = os.listdir(checks_dir())
+    except OSError:
+        return out
+    for cid in names:
+        try:
+            with open(os.path.join(checks_dir(), cid, "check.json"), encoding="utf-8") as f:
+                saved = json.load(f)
+        except (OSError, ValueError):
+            continue
+        rep = saved["report"] or {}
+        out.append({"id": cid, "name": saved["meta"]["name"], "at": saved["meta"].get("at") or 0,
+                    "references": rep.get("references", 0), "counts": rep.get("counts", {}), "source": rep.get("source"),
+                    "fixed": bool(saved["meta"].get("fixed"))})
+    out.sort(key=lambda x: -x["at"])
+    return out
+
+
+def forget_check(cid):
+    if re.fullmatch(r"[0-9a-f]{6,32}", cid or ""):
+        shutil.rmtree(os.path.join(checks_dir(), cid), ignore_errors=True)
+        CHECKS.pop(cid, None)
+
+
 def start_check(name, data):
     cid = secrets.token_hex(6)
-    folder = tempfile.mkdtemp(prefix="citrello_check_")
+    folder = os.path.join(checks_dir(), cid)
+    os.makedirs(folder, exist_ok=True)
+    for old in recent_checks()[KEEP_CHECKS - 1:]:  # the last 10 are kept
+        forget_check(old["id"])
     path = os.path.join(folder, re.sub(r"[^\w\-. ]", "_", os.path.basename(name)) or "document.docx")
     with open(path, "wb") as f:
         f.write(data)
     state = CHECKS[cid] = {"state": "checking", "i": 0, "n": 0, "step": "Reading the document", "report": None,
-                           "error": None, "dir": folder, "path": path, "name": os.path.basename(name), "added": None}
+                           "error": None, "dir": folder, "path": path, "name": os.path.basename(name), "added": None,
+                           "at": int(time.time())}
 
     def progress(i, n, step):
         state.update(i=i, n=n, step=step)
@@ -186,9 +254,11 @@ def start_check(name, data):
         try:
             state["report"] = doccheck.check(path, False, load_config().get("email"), progress)
             state["state"] = "done"
+            save_check(cid)
         except Exception as e:
             traceback.print_exc()
             state.update(state="error", error=str(e))
+            shutil.rmtree(folder, ignore_errors=True)
     threading.Thread(target=run, daemon=True).start()
     return cid
 
@@ -1004,11 +1074,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, codex_config.status(connector_command()))
         if path == "/api/account":
             return self.send(200, account_status())
+        if path == "/api/doccheck/recent":
+            return self.send(200, {"checks": recent_checks()})
         m = re.fullmatch(r"/api/doccheck/(\w+)", path)
-        if m and m.group(1) in CHECKS:
+        if m and load_check(m.group(1)):
             return self.send(200, check_public(m.group(1)))
         m = re.fullmatch(r"/api/doccheck/(\w+)/fixed\.docx", path)
-        if m and m.group(1) in CHECKS and CHECKS[m.group(1)].get("fixed_path"):
+        if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("fixed_path"):
             c = CHECKS[m.group(1)]
             name = os.path.basename(c["fixed_path"])
             return self.send(200, open(c["fixed_path"], "rb").read(),
@@ -1417,8 +1489,12 @@ class Handler(BaseHTTPRequestHandler):
             elif not data.startswith(b"PK"):
                 return self.send(400, {"error": "Choose a Word document (.docx) or a PDF. For LaTeX, use LaTeX and Overleaf below."})
             return self.send(200, {"id": start_check(name, data)})
+        m = re.fullmatch(r"/api/doccheck/(\w+)/forget", path)
+        if m:
+            forget_check(m.group(1))
+            return self.send(200, {"checks": recent_checks()})
         m = re.fullmatch(r"/api/doccheck/(\w+)/fix", path)
-        if m and m.group(1) in CHECKS and CHECKS[m.group(1)].get("report"):
+        if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("report"):
             c = CHECKS[m.group(1)]
             b = self.json_body()
             out = os.path.join(c["dir"], os.path.splitext(c["name"])[0] + "-citrello.docx")
@@ -1426,6 +1502,7 @@ class Handler(BaseHTTPRequestHandler):
                 c["fixed"] = doccheck.fix(c["path"], c["report"], out, b.get("style") or load_config().get("style"),
                                           (b.get("project") or "").strip() or None, b.get("replacements") or None)
                 c["fixed_path"] = out
+                save_check(m.group(1))
             except ValueError as e:
                 return self.send(400, {"error": str(e)})
             return self.send(200, check_public(m.group(1)))
@@ -1475,10 +1552,10 @@ class Handler(BaseHTTPRequestHandler):
             b = self.json_body()
             return self.send(200, {"papers": sources.library_candidates(str(b.get("claim", ""))[:1200], [str(k) for k in b.get("exclude", [])])})
         m = re.fullmatch(r"/api/doccheck/(\w+)/ai-items", path)
-        if m and m.group(1) in CHECKS and CHECKS[m.group(1)].get("sources"):  # what Claude reads for each cited sentence
+        if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("sources"):  # what Claude reads for each cited sentence
             return self.send(200, {"items": sources.ai_items(CHECKS[m.group(1)]["sources"])})
         m = re.fullmatch(r"/api/doccheck/(\w+)/sources", path)
-        if m and m.group(1) in CHECKS and CHECKS[m.group(1)].get("report"):  # each cited sentence and its paper's text
+        if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("report"):  # each cited sentence and its paper's text
             c = CHECKS[m.group(1)]
             b = self.json_body()
             if b.get("add") and c.get("added") is None:  # the document's references go to the library first
@@ -1491,7 +1568,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"error": str(e)})
             return self.send(200, check_public(m.group(1)))
         m = re.fullmatch(r"/api/doccheck/(\w+)/add", path)
-        if m and m.group(1) in CHECKS and CHECKS[m.group(1)].get("report"):
+        if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("report"):
             c = CHECKS[m.group(1)]
             project = (self.json_body().get("project") or "").strip() or None
             before = len(library.load()["items"])

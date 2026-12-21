@@ -289,6 +289,19 @@
   .hlib .n { font: 400 34px/1.1 var(--serif); color: var(--ink); margin: 6px 0 2px; } .hlib .n span { font: 500 14px var(--sans, Figtree, sans-serif); color: var(--muted); }
   .hlib .srcs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
   .hlib .srcs span { font-size: 12px; font-weight: 700; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; background: var(--bg); }
+  .hlib .hl-top { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .hlib .hl-top b { display: block; font-size: 15px; } .hlib .hl-top span { font-size: 13px; color: var(--muted); }
+  .hlib .hl-top button { font-size: 13.5px; padding: 6px 14px; flex: none; }
+  .hl-ovl { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; margin-top: 10px; padding: 8px 12px;
+            border-radius: 12px; background: #eaf5ec; color: var(--ink); font-size: 13px; }
+  .hl-ovl b { display: block; font-size: 13.5px; color: #138a36; } .hl-ovl:hover, .hl-ovl:focus-visible { background: #dcefe0; }
+  #recentDocs { margin: 6px 0 4px; } #recentDocs h3 { margin: 0 0 4px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .rdoc { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .rdoc.on .rdoc-open b { color: var(--cobalt); }
+  .rdoc-open { all: unset; cursor: pointer; flex: 1; min-width: 0; } .rdoc-open b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rdoc-open span { font-size: 12.5px; color: var(--muted); } .rdoc-open i { font-style: normal; font-weight: 700; } .rdoc-open i.bad { color: var(--bad, #b3261e); } .rdoc-open i.warn { color: var(--warn, #8a5a00); }
+  .rdoc-open:hover b, .rdoc-open:focus-visible b { text-decoration: underline; }
+  .rdoc-x { font-size: 13px; padding: 2px 6px; }
   .gift { background: var(--lemon-soft); color: var(--ink); border-radius: 14px; padding: 12px 14px; font-size: 13.5px; }
   .gift:empty { display: none; }
   .howto { margin-top: 14px; } .howto a { display: block; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 600;
@@ -615,18 +628,9 @@
           <div class="small muted" style="margin-top:4px">Word, PDF, LaTeX or Overleaf .zip</div></div></label>
       <p class="drop-privacy" id="chkPrivacy">🔒 Your paper never leaves your computer. To check a claim, Claude sees only that
         sentence and short passages of the papers it cites.</p>
+      <div class="hidden" id="recentDocs" aria-labelledby="recentTitle"><h3 id="recentTitle">Recent documents</h3><div id="recentList"></div></div>
       <div id="chkResult"></div>
       <div id="texResult"></div>
-    </div>
-
-    <div class="card web-only" id="overleafCard">
-      <h2>Writing in Overleaf?</h2>
-      <p class="muted small" style="margin:0 0 8px">Two steps, free, no Overleaf Premium needed.</p>
-      <p style="margin:0"><b>1. Your references in Overleaf, kept up to date.</b> A private link to your library's .bib that Overleaf reads.</p>
-      <div id="ovlLink" style="margin:6px 0 10px"><button class="primary" id="ovlLinkMake">Get my .bib link</button></div>
-      <p style="margin:0"><b>2. Cite inside Overleaf.</b> With the Citrello browser extension, a <b>Cite</b> button appears in Overleaf's editor:
-        search your library, click, and <code>\cite{key}</code> goes where you're typing. Paste a DOI to add a new paper and cite it in one go.</p>
-      <div class="row" id="ovlExt" style="margin-top:6px"></div>
     </div>
 
     <div class="card desktop-only" id="latexCard">
@@ -645,7 +649,6 @@
     <aside class="hside" aria-label="Your setup and library">
       <div class="card setup" id="setupCard"></div>
       <div class="card hlib" id="homeLib"></div>
-      <div class="gift" id="homeCredits"></div>
       <div class="card howto">
         <h3>How-to guides</h3>
         <p class="small muted" style="margin:2px 0 8px">Step by step, on citrello.app</p>
@@ -1056,6 +1059,17 @@
     <p class="fine desktop-only">Citrello sends an anonymous daily count (app version and system, no email or library) so we know how many people use it. You can turn it off in Settings. <a href="https://citrello.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
   </div></div>
 </div>
+<dialog class="guide small-dlg" id="ovlDlg" aria-labelledby="ovlTitle">
+  <div class="g-head"><h2 id="ovlTitle">Writing in Overleaf?</h2><button class="link" id="ovlClose" aria-label="Close">✕</button></div>
+  <div id="overleafCard">      
+      <p class="muted small" style="margin:0 0 8px">Two steps, free, no Overleaf Premium needed.</p>
+      <p style="margin:0"><b>1. Your references in Overleaf, kept up to date.</b> A private link to your library's .bib that Overleaf reads.</p>
+      <div id="ovlLink" style="margin:6px 0 10px"><button class="primary" id="ovlLinkMake">Get my .bib link</button></div>
+      <p style="margin:0"><b>2. Cite inside Overleaf.</b> With the Citrello browser extension, a <b>Cite</b> button appears in Overleaf's editor:
+        search your library, click, and <code>\cite{key}</code> goes where you're typing. Paste a DOI to add a new paper and cite it in one go.</p>
+      <div class="row" id="ovlExt" style="margin-top:6px"></div>
+    </div>
+</dialog>
 <dialog class="guide small-dlg" id="signinDlg" aria-labelledby="siTitle">
   <div class="g-head"><h2 id="siTitle">Sign in to Citrello</h2><button class="link" id="siClose" aria-label="Close">✕</button></div>
   <p class="muted" id="siLead">Claude checks your citations through your free Citrello account: 10 citations a month.</p>
@@ -1783,26 +1797,48 @@ async function renderSetup() {
     steps.map((x) => `<div class="step"><span class="dot ${x.done ? "ok" : "no"}">${x.done ? "✓" : ""}</span>
       <div><b>${esc(x.title)}</b><small>${x.sub}</small></div>${x.done ? "" : x.act}</div>`).join("");
   renderHomeLib().catch(() => {});
-  renderHomeCredits().catch(() => {});
+  renderRecent().catch(() => {});
+}
+// Recent documents: the last checks, kept where the library is, opened again without checking again
+async function renderRecent() {
+  const box = $("recentDocs"); if (!box) return;
+  const {checks} = await api("/api/doccheck/recent");
+  const list = checks.filter((x) => !(chk && chk.id === x.id && chk.state === "checking"));
+  show("recentDocs", list.length > 0);
+  const when = (t) => { const d = new Date(t * 1000), days = Math.floor((Date.now() - d) / 864e5);
+    return days < 1 ? d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : days < 7 ? d.toLocaleDateString([], {weekday: "short"}) : d.toLocaleDateString([], {day: "numeric", month: "short"}); };
+  $("recentList").innerHTML = list.slice(0, 5).map((x) => `<div class="rdoc${chk && chk.id === x.id ? " on" : ""}">
+      <button class="rdoc-open" data-recent="${x.id}"><b>${esc(x.name)}</b>
+        <span>${x.references} references${x.counts.problem ? ` · <i class="bad">${x.counts.problem} with problems</i>` : ""}${x.counts.check ? ` · <i class="warn">${x.counts.check} to check</i>` : ""}${x.fixed ? " · fixed" : ""}</span></button>
+      <span class="small muted">${when(x.at)}</span><button class="link rdoc-x" data-forget="${x.id}" aria-label="Remove ${esc(x.name)} from Recent documents" title="Remove">✕</button></div>`).join("");
+}
+async function openRecent(id) {
+  try { chk = await api(`/api/doccheck/${id}`); chk.id = id; } catch (e) { toast("This document's results are no longer here."); return renderRecent(); }
+  srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {}; chkOpen.clear();
+  $("chkDropText").innerHTML = `<strong>${esc(chk.name)}</strong> · drop another to switch`;
+  renderCheck(); renderRecent();
+  $("chkResult").scrollIntoView({behavior: "smooth", block: "start"});
+  if (chk.report && chk.report.source !== "pdf" && !chk.sources) { chk.srcStarted = true; runSources(false, true); }  // its claims, and the verdicts you already have
+}
+async function forgetRecent(id) {
+  await post(`/api/doccheck/${id}/forget`, {}).catch(() => {});
+  renderRecent();
 }
 async function renderHomeLib() {
   const box = $("homeLib"); if (!box) return;
   const d = await api("/api/library?q=&project=*");
   const n = d.items.length, ft = d.items.filter((i) => i.fulltext).length;
-  box.innerHTML = `<h3>Your library</h3>
-    <div class="n">${n.toLocaleString()} <span>reference${n === 1 ? "" : "s"}${n ? ` · ${ft.toLocaleString()} with full text` : ""}</span></div>
-    <button class="primary" id="homeImport" style="margin-top:8px">${n ? "Import more" : "Import my library"}</button>
-    <div class="srcs"><span>Zotero</span><span>Mendeley</span><span>EndNote</span><span>.bib / .ris</span></div>`;
-}
-async function renderHomeCredits() {
-  const box = $("homeCredits"); if (!box) return;
-  const signed = lastAccount && lastAccount.signed_in;
-  if (!signed) { box.innerHTML = `🎁 <b>100 free credits</b> to check your claims with Claude. <button class="link" id="homeSignUp">Create a free account</button>`; return; }
-  const st = await aiReadyState().catch(() => ({}));
-  box.innerHTML = st.quota && st.quota.ready ? `🎁 <b>${Number(st.quota.credits || 0).toLocaleString()} credits left</b> for Claude's checks · <button class="link" data-pro="1">Plans</button>` : "";
+  box.innerHTML = `<div class="hl-top"><div><b>Your library</b><span>${n.toLocaleString()} reference${n === 1 ? "" : "s"}${n ? ` · ${ft.toLocaleString()} with full text` : ""}</span></div>
+      <button class="primary" id="homeImport">${n ? "Import more" : "Import"}</button></div>
+    <p class="small muted" style="margin:4px 0 0">From Zotero, Mendeley, EndNote, .bib or .ris</p>
+    ${IS_WEB ? `<button class="hl-ovl" id="homeOverleaf"><b>Writing in Overleaf?</b><span>Your .bib, kept up to date →</span></button>` : ""}`;
 }
 document.addEventListener("click", (e) => {
   if (e.target.id === "homeImport") { goTab("library"); $("openImport").click(); return; }
+  if (e.target.closest("#homeOverleaf")) { $("ovlDlg").showModal(); return; }
+  if (e.target.id === "ovlClose") { $("ovlDlg").close(); return; }
+  const rd = e.target.closest("[data-recent]"); if (rd) { openRecent(rd.dataset.recent); return; }
+  const rf = e.target.closest("[data-forget]"); if (rf) { forgetRecent(rf.dataset.forget); return; }
   if (e.target.id === "homeSignUp") { openSignIn(() => { refreshAcct(); renderSetup(); }, "Free, no password: we email you a code."); return; }
   if (e.target.dataset && e.target.dataset.goSetup === "ai") { goTab("settings"); $("connCard").scrollIntoView({block: "start"}); }
 });
@@ -3345,8 +3381,9 @@ function pollCheck() {
     const id = chk.id;
     try { chk = await api(`/api/doccheck/${id}`); chk.id = id; } catch { return; }
     renderCheck();
-    if (chk.state === "checking") pollCheck();
-    else if (chk.report && chk.report.source !== "pdf" && !chk.sources && !chk.srcStarted) { chk.srcStarted = true; runSources(false, true); }  // shown only: added to the library on Check
+    if (chk.state === "checking") return pollCheck();
+    if (!chk.recentShown) { chk.recentShown = true; renderRecent().catch(() => {}); }  // it's in Recent documents now
+    if (chk.report && chk.report.source !== "pdf" && !chk.sources && !chk.srcStarted) { chk.srcStarted = true; runSources(false, true); }  // shown only: added to the library on Check
   }, 700);
 }
 // The check's findings, grouped by kind of problem (a reference can be in more than one group)
@@ -4205,7 +4242,7 @@ const TOURS = {
      text: "<p>Pick the .tex file, or your Overleaf project as a .zip (in Overleaf: <b>Menu → Download → Source</b>).</p>"},
     {el: "#texResult", title: "What Citrello found",
      text: "<p>Citations with no .bib entry, entries never cited, duplicates and problems with each reference. Further down: the arXiv-ready .zip, with the .bbl made and comments removed.</p>"},
-    IS_WEB ? {el: "#overleafCard", title: "Overleaf",
+    IS_WEB ? {el: "#homeOverleaf", title: "Overleaf",
       text: "<p>Get a private .bib link that Overleaf reads, so your references stay up to date there. With the Citrello browser extension you also get a <b>Cite</b> button inside Overleaf's editor.</p>"}
       : {el: "#latexCard", title: "Keep a .bib up to date",
          text: "<p>Choose a folder and Citrello rewrites the .bib whenever your references change, with the same keys as always. Works with Overleaf through Dropbox or Git.</p>"}]},
