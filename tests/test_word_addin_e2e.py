@@ -429,7 +429,6 @@ def test_word_addin_gets_paywalled_papers_through_the_web_app(tmp_path):
             expect(dlg).to_contain_text("Sign in with the email you use in Word", timeout=30000)
             web.click("#wfSignIn")
             web.fill("#signinDlg #siEmail", email)
-            web.check("#signinDlg #siTerms")
             web.click("#signinDlg #siSend")
             expect(web.locator("#signinDlg #siStep2")).to_be_visible(timeout=30000)
             web.fill("#signinDlg #siCode", B.bc.start_sign_in(email)["dev_code"])

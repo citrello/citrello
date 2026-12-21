@@ -516,7 +516,7 @@
   .welcome .wtick, #signinDlg .wtick { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin-top: 10px; line-height: 1.4; }
   .welcome .wtick input, #signinDlg .wtick input { margin-top: 3px; flex: none; }
   .welcome .wgoogle, #signinDlg .wgoogle { min-height: 44px; margin: 4px 0 0; cursor: pointer; }
-  .wgoogle.locked > div { opacity: .45; pointer-events: none; }
+  .wterms { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
   .welcome .wor, #signinDlg .wor { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0 4px; }
   .wor::before, .wor::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
   .welcome .wlook { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -995,14 +995,13 @@
         <li><b>Check and fix a paper</b>: made-up and retracted references, wrong details, any citation style.</li>
         <li><b>Your library, safe in your account</b>, and in Word, ChatGPT and Claude.</li>
       </ul>
-      <div id="wGoogleBox" class="hidden"><div id="wGoogleWrap" class="wgoogle locked" title="Tick “I agree” first"><div id="wGoogle"></div></div>
+      <div id="wGoogleBox" class="hidden"><div id="wGoogleWrap" class="wgoogle"><div id="wGoogle"></div></div>
         <div class="wor"><span>or with your email</span></div></div>
       <div class="wrow"><input type="email" id="wEmail" placeholder="you@university.edu" autocomplete="email" aria-label="Your email">
         <button class="primary" id="wSend">Email me a code</button></div>
-      <label class="wtick"><input type="checkbox" id="wTerms"><span>I agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a>
-        and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>
       <label class="wtick"><input type="checkbox" id="wNews"><span>Email me about new features and tips on research with AI (a few times a year). <span class="muted">Optional</span></span></label>
-      <p class="small muted" style="margin:10px 0 0">No password. Already have an account? The same buttons sign you in.</p>
+      <p class="wterms">By continuing, you agree to Citrello’s <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a> and <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>
+      <p class="small muted" style="margin:6px 0 0">No password. Already have an account? The same buttons sign you in.</p>
       <div class="web-only wlook"><button class="link" id="wWebStart">Just looking? Try it without an account</button>
         <span class="small muted">(your library then stays only in this browser)</span></div>
     </div>
@@ -1033,12 +1032,11 @@
   <div class="g-head"><h2 id="siTitle">Sign in to Citrello</h2><button class="link" id="siClose" aria-label="Close">✕</button></div>
   <p class="muted" id="siLead">Claude checks your citations through your free Citrello account: 10 citations a month.</p>
   <div id="siStep1">
-    <div id="siGoogleBox" class="hidden"><div id="siGoogleWrap" class="wgoogle locked" title="Tick “I agree” first"><div id="siGoogle"></div></div>
+    <div id="siGoogleBox" class="hidden"><div id="siGoogleWrap" class="wgoogle"><div id="siGoogle"></div></div>
       <div class="wor"><span>or with your email</span></div></div>
     <label class="field">Your email<input type="email" id="siEmail" autocomplete="email" placeholder="you@university.edu"></label>
-    <label class="wtick"><input type="checkbox" id="siTerms"><span>I agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a>
-      and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</span></label>
     <label class="wtick"><input type="checkbox" id="siNews"><span>Email me about new features and tips on research with AI. <span class="muted">Optional</span></span></label>
+    <p class="wterms">By continuing, you agree to Citrello’s <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a> and <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>
     <div class="row" style="margin-top:12px"><button class="primary" id="siSend">Email me a code</button></div></div>
   <div id="siStep2" class="hidden"><p id="siSent"></p>
     <label class="field">The 6-digit code<input type="text" id="siCode" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label>
@@ -1499,7 +1497,6 @@ async function siSignedIn(a) {
 }
 $("siSend").onclick = async () => {
   const email = $("siEmail").value.trim(); if (!email) return $("siEmail").focus();
-  if (!termsOk("si")) return;
   $("siSend").disabled = true; $("siMsg").innerHTML = "";
   try {
     await post("/api/account/start", {email});
@@ -1519,12 +1516,7 @@ $("siVerify").onclick = async () => {
 $("siEmail").onkeydown = (e) => { if (e.key === "Enter") $("siSend").click(); };
 $("siCode").onkeydown = (e) => { if (e.key === "Enter") $("siVerify").click(); };
 $("siBack").onclick = () => { show("siStep2", false); show("siStep1"); $("siMsg").innerHTML = ""; };
-// Both sign-up screens ("w": the first one, "si": the sign-in window): Google's button, and the terms tick before either way in
-function termsOk(p) {
-  if ($(p + "Terms").checked) return true;
-  notice(p + "Msg", "err", "Please tick “I agree to the terms and the privacy policy” first.");
-  $(p + "Terms").focus(); return false;
-}
+// Both sign-up screens ("w": the first one, "si": the sign-in window): Google's button ("By continuing, you agree..." under it)
 let signInOpts = null, gsiLoad = null, googleThen = null, googlePrefix = "w";
 function loadGsi() {
   return gsiLoad = gsiLoad || new Promise((ok, no) => {
@@ -1550,17 +1542,12 @@ async function mountGoogle(p, then) {
 }
 async function googleSignedIn(credential) {
   const p = googlePrefix;
-  if (!termsOk(p)) return;
   $(p + "Msg").innerHTML = `<div class="notice">Signing you in…</div>`;
   try {
     const a = await post("/api/account/google", {credential, newsletter: $(p + "News").checked, terms: true});
     $(p + "Msg").innerHTML = ""; track("signin_google");
     if (googleThen) await googleThen(a);
   } catch (e) { notice(p + "Msg", "err", esc(e.message)); }
-}
-for (const p of ["w", "si"]) {
-  $(p + "Terms").addEventListener("change", () => { $(p + "GoogleWrap").classList.toggle("locked", !$(p + "Terms").checked); if ($(p + "Terms").checked) $(p + "Msg").innerHTML = ""; });
-  $(p + "GoogleWrap").addEventListener("click", () => { if (!$(p + "Terms").checked) termsOk(p); });
 }
 $("siClose").onclick = () => $("signinDlg").close();
 // Plans: Student and Researcher, monthly or yearly, paid on Stripe's page (Managed Payments); credits arrive by themselves
@@ -4019,7 +4006,6 @@ async function welcomeSignedIn(a) {
 }
 $("wSend").onclick = async () => {
   const email = $("wEmail").value.trim(); if (!email) return $("wEmail").focus();
-  if (!termsOk("w")) return;
   $("wSend").disabled = true; $("wMsg").innerHTML = "";
   try {
     await post("/api/account/start", {email});

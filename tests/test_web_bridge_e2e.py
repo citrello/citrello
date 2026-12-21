@@ -246,7 +246,6 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             page.click("#ftAccessGo")
             expect(page.locator("#signinDlg")).to_be_visible()  # not signed in: signing in happens in a window, right here
             page.fill("#siEmail", email)
-            page.check("#siTerms")
             page.click("#siSend")
             expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
             page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
@@ -364,7 +363,6 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
     def sign_in(page):
         expect(page.locator("#signinDlg")).to_be_visible()
         page.fill("#siEmail", email)
-        page.check("#siTerms")
         page.click("#siSend")
         expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
         page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
@@ -618,7 +616,6 @@ def test_fix_a_paper_signed_in(browser_name, tmp_path):
         page.click("#chkFix")
         expect(page.locator("#signinDlg")).to_be_visible()
         page.fill("#siEmail", email)
-        page.check("#siTerms")
         page.click("#siSend")
         expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
         page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
@@ -799,8 +796,8 @@ def test_paper_cards(browser_name, tmp_path):
 
 
 def test_sign_up_with_google():
-    """The sign-up screen on first opening: with the server offering Google, "Continue with Google" waits for the terms
-    tick, then signs in (Google's own button can't load here, so the test hands the page a token from tests/google_mock.py,
+    """The sign-up screen on first opening: with the server offering Google, "Continue with Google" works at once
+    ("By continuing, you agree..." under it) and signs in (Google's own button can't load here, so the test hands the page a token from tests/google_mock.py,
     as Google's button would), keeps the unticked feature emails off, and suggests the browser extension next."""
     from playwright.sync_api import expect, sync_playwright
     google_mock = pytest.importorskip("google_mock")
@@ -815,11 +812,7 @@ def test_sign_up_with_google():
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         expect(page.locator("#welcome")).to_contain_text("100 free credits")
         expect(page.locator("#wGoogleBox")).to_be_visible(timeout=30000)
-        expect(page.locator("#wGoogleWrap")).to_have_class(re.compile("locked"))
-        page.click("#wGoogleWrap", position={"x": 5, "y": 5})  # before ticking: it asks for the tick
-        expect(page.locator("#wMsg")).to_contain_text("I agree to the terms")
-        page.check("#wTerms")
-        expect(page.locator("#wGoogleWrap")).not_to_have_class(re.compile("locked"))
+        expect(page.locator("#wGoogle")).to_contain_text("Continue with Google")  # ready at once; the terms line is under it
         page.evaluate("t => window.__gsi.callback({credential: t})", google_mock.id_token(email))
         expect(page.locator("#wDone")).to_be_visible(timeout=30000)
         expect(page.locator("#wExtStep")).to_be_visible()  # no extension yet: it's the next step

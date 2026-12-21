@@ -918,10 +918,7 @@ def test_new_user_paths():
         expect(page.locator("#wEmail")).to_be_visible()  # signing up is offered right away
         expect(page.locator("#wNews")).not_to_be_checked()  # feature emails: only if they tick it
         expect(page.locator("#wGoogleBox")).to_be_hidden()  # no server to offer Google here: the email code only
-        page.fill("#wEmail", "someone@example.org")
-        page.click("#wSend")  # the terms come first
-        expect(page.locator("#wMsg")).to_contain_text("I agree to the terms")
-        expect(page.locator("#wCode")).to_be_hidden()
+        expect(w).to_contain_text("By continuing, you agree to Citrello’s terms and privacy policy")  # no tick to click first
         page.click("#wWebStart")  # "Try it first"
         expect(w).to_be_hidden()
         tab(page, "home")
