@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("CITRELLO_BRIDGE_E2E") != "1" or 
                                 reason="needs a running bridge and the site served locally")
 
 import test_bridge_e2e as B  # noqa: E402
-from test_web_app import LOAD  # noqa: E402
+from test_web_app import skip_welcome, LOAD  # noqa: E402
 
 BASE = os.environ.get("CITRELLO_WEB_CHECK", "").rstrip("/")
 MOCK = os.path.join(os.path.dirname(__file__), "office_mock.js")
@@ -477,7 +477,7 @@ def test_word_fetch_uses_the_citrello_tab_already_open(tmp_path):
             web.on("dialog", lambda d: d.accept())
             web.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
             web.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-            web.click("#wWebStart")
+            skip_welcome(web)
             web.click("#acctBtn"); web.click("#acctSettings")
             web.fill("#acctEmail", email)
             web.click("#acctSend")

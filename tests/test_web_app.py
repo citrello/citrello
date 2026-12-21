@@ -41,6 +41,20 @@ def open_app(page):
     page.wait_for_timeout(150)  # the sign-up screen settles (its email box takes the focus)
 
 
+def skip_welcome(page):
+    """'Just looking? Try it without an account'. If the screen is still open (the web fonts arriving can move the
+    button just as it's clicked, on slow machines), click again, as a person would."""
+    from playwright.sync_api import expect
+    for _ in range(3):
+        page.click("#wWebStart")
+        try:
+            expect(page.locator("#welcome")).to_be_hidden(timeout=3000)
+            return
+        except AssertionError:
+            pass
+    expect(page.locator("#welcome")).to_be_hidden()
+
+
 def tab(page, name):
     if name == "settings":  # Settings is in the account menu at the bottom of the sidebar
         page.click("#acctBtn")
@@ -72,7 +86,7 @@ def test_web_app(browser_name, tmp_path):
         expect(page.locator("#welcome")).to_be_visible()
         expect(page.locator("#welcome")).to_contain_text("stays only in this browser")  # trying it without an account
         shot(page, "welcome")
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         expect(page.locator("#quit")).to_be_hidden()
         tab(page, "settings")
@@ -100,7 +114,7 @@ def test_web_app(browser_name, tmp_path):
         page.click("#qAddBtn")
         expect(page.locator("#libRows")).to_contain_text("Sustainable decommissioning", timeout=90000)
         # the reminder: sign in for the cloud copy when Citrello's server has it switched on, else a backup file
-        expect(page.locator("#webBackupNag")).to_be_visible()
+        expect(page.locator("#webBackupNag")).to_be_visible(timeout=20000)  # (it asks Citrello's server first)
         if "Sign in" in page.locator("#webBackupNag").inner_text():
             expect(page.locator("#webBackupNag")).to_contain_text("Sign in so you don't lose it")
             page.click("#webNagSignIn")
@@ -223,7 +237,7 @@ def test_web_app_documents_and_styles(browser_name, tmp_path):
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
 
         # a PDF: read with pypdf in the browser
@@ -339,7 +353,7 @@ def test_web_app_browser_button_and_zotero(browser_name, tmp_path):
         errors = []
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         tab(page, "settings")
         # the extension card: an install button for this browser (Chrome) or, without one (Safari), the bookmark button
@@ -445,7 +459,7 @@ def test_web_app_mendeley_import(browser_name, tmp_path):
             page.goto(BASE.rstrip("/") + "/app/?" + urllib.parse.urlencode(
                 {"mendeley_auth": "https://mendeley.test/oauth/authorize", "mendeley_api": api}))
             page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-            page.click("#wWebStart")
+            skip_welcome(page)
             page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
             page.click("#openImport")
             page.fill("#importProject", "From Mendeley")
@@ -475,7 +489,7 @@ def test_web_app_connection_guides(browser_name, tmp_path):
         errors = []
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         tab(page, "settings")
         expect(page.locator("#webDocsBox")).to_be_hidden()  # nothing to download yet: not shown
@@ -528,7 +542,7 @@ def test_web_app_import_endnote_xml(browser_name, tmp_path):
         errors = []
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         page.click("#openImport")
         page.click('[data-guide="imp-endnote"]')
@@ -556,7 +570,7 @@ def test_web_app_home_and_tours(browser_name, tmp_path):
         errors = []
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         expect(page.locator("#tab-home")).to_be_visible(timeout=30000)
         expect(page.locator(".cap")).to_have_count(6)  # what Citrello does; the how-to guides are on citrello.app
         expect(page.locator(".howto a")).to_have_count(7)
@@ -671,7 +685,7 @@ def test_web_app_full_texts(browser_name, tmp_path):
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -782,7 +796,7 @@ def test_web_app_browser_button_takes_the_full_text(browser_name, tmp_path):
             errors = []
             page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
             open_app(page)
-            page.click("#wWebStart")
+            skip_welcome(page)
             page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
             tab(page, "settings")
             code = urllib.parse.unquote(page.get_attribute("#bookmarklet", "href")[len("javascript:"):])
@@ -841,7 +855,7 @@ def test_full_texts_correct_wrong_dois_first(browser_name, tmp_path):
         errors = []
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -888,7 +902,7 @@ def test_web_app_installs_as_an_app():
         cdp = page.context.new_cdp_session(page)
         problems = cdp.send("Page.getInstallabilityErrors")["installabilityErrors"]
         assert problems == [], problems
-        page.click("#wWebStart")
+        skip_welcome(page)
         tab(page, "settings")
         expect(page.locator("#webInstallBox")).to_be_hidden()  # only when the browser offers it
         page.evaluate("""() => { const e = new Event('beforeinstallprompt'); window.__asked = 0;
@@ -922,7 +936,7 @@ def test_new_user_paths():
         # either way there is no tick to click first, so it is never locked
         expect(page.locator("#wGoogleWrap.locked")).to_have_count(0)
         expect(w).to_contain_text("By continuing, you agree to Citrello’s terms and privacy policy")  # no tick to click first
-        page.click("#wWebStart")  # "Try it first"
+        skip_welcome(page)  # "Try it first"
         expect(w).to_be_hidden()
         tab(page, "home")
         page.evaluate("startTour('aicheck')")
@@ -957,7 +971,7 @@ def test_web_app_extension_card_in_edge(tmp_path):
         errors = []
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         open_app(page)
-        page.click("#wWebStart")
+        skip_welcome(page)
         tab(page, "settings")
         expect(page.locator("#extAdd")).to_have_text("Add to Edge")
         expect(page.locator("#extAdd")).to_have_attribute("href", re.compile("chromewebstore.google.com"))
@@ -997,7 +1011,7 @@ def test_research_map_page(browser_name, tmp_path):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(BASE + "/app/")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -1068,7 +1082,7 @@ def test_arriving_from_the_extension_store_and_full_texts_without_it():
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         expect(page.locator("#wTitle")).to_have_text("The extension is installed")
         expect(page.locator("#wLead")).to_contain_text("100 free credits")
-        page.click("#wWebStart")
+        skip_welcome(page)
         tab(page, "papers")
         expect(page.locator("#ftExt")).to_be_visible()
         expect(page.locator("#ftExt")).to_have_attribute("href", re.compile(r"chromewebstore\.google\.com|citrello\.app/extension"))
@@ -1089,7 +1103,7 @@ def test_check_results_grouped_by_problem():
         page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         page.goto(BASE.rstrip("/") + "/app/")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.evaluate("useSample()")
         expect(page.locator("#chkFixPanel")).to_be_visible(timeout=240000)
         if not page.locator('.rgrp[data-grp="retracted"]').count():

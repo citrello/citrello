@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("CITRELLO_BRIDGE_E2E") != "1" or 
                                 reason="needs a running bridge and the site served locally")
 
 import test_bridge_e2e as B  # noqa: E402  (its OAuth helpers)
-from test_web_app import BROWSERS, LOAD, LATEX_BIB  # noqa: E402
+from test_web_app import skip_welcome, BROWSERS, LOAD, LATEX_BIB  # noqa: E402
 
 BASE = os.environ.get("CITRELLO_WEB_CHECK", "").rstrip("/")
 
@@ -64,7 +64,7 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         expect(page.locator("#welcome")).to_contain_text("ChatGPT and Claude")
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         expect(page.locator("#connText")).to_have_text("Web connectors: not signed in")
         page.click("#openImport")
@@ -161,7 +161,7 @@ def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')  # a new library opens on Home
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -223,7 +223,7 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
             page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-            page.click("#wWebStart")
+            skip_welcome(page)
             page.click('.side button.navb[data-tab="library"]')
             page.click("#openImport")
             page.click('[data-guide="imp-file"]')
@@ -357,7 +357,7 @@ def test_cloud_copy_keeps_the_library(browser_name, tmp_path):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(url)
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        skip_welcome(page)
         return page
 
     def sign_in(page):
@@ -446,7 +446,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         if page.locator("#wWebStart").is_visible():
-            page.click("#wWebStart")
+            skip_welcome(page)
 
     def sign_in(page, email):
         page.click("#acctBtn"); page.click("#acctSettings")
@@ -548,7 +548,7 @@ def test_bib_link_in_the_web_app(browser_name, tmp_path):
         page.on("dialog", lambda d: d.accept())
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -607,7 +607,7 @@ def test_fix_a_paper_signed_in(browser_name, tmp_path):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="home"]')
         page.set_input_files("#chkFile", paper)
         res = page.locator("#chkResult")
@@ -666,7 +666,7 @@ def test_claude_adds_while_no_tab_is_open(browser_name, tmp_path):
         # someone with a library in the web app, saved to the cloud copy; then the tab is closed
         ctx = b.new_context(viewport={"width": 1280, "height": 900})
         page = open_app(ctx)
-        page.click("#wWebStart")
+        skip_welcome(page)
         page.click('.side button.navb[data-tab="library"]')
         page.click("#openImport")
         page.click('[data-guide="imp-file"]')
@@ -706,7 +706,7 @@ def test_claude_adds_while_no_tab_is_open(browser_name, tmp_path):
         assert out["total_in_library"] == 0 and "next_step" in out
         assert not tool(token, "add_reference", {"reference": f"https://doi.org/{doi}"})["isError"]
         page = open_app(b.new_context(viewport={"width": 1280, "height": 900}))
-        page.click("#wWebStart")
+        skip_welcome(page)
         sign_in(page, new)
         page.click('.side button.navb[data-tab="library"]')
         expect(page.locator("#libRows .ref")).to_have_count(1, timeout=60000)
@@ -738,7 +738,7 @@ def test_paper_cards(browser_name, tmp_path):
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
             page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
-            page.click("#wWebStart")
+            skip_welcome(page)
             page.click('.side button.navb[data-tab="library"]')
             page.click("#openImport")
             page.click('[data-guide="imp-file"]')
