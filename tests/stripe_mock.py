@@ -53,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, s) if s else self.reply(404, {"error": {"message": "No such session"}})
         if u.path.startswith("/v1/subscriptions/"):
             s = STATE["subs"].get(u.path.rsplit("/", 1)[1])
+            if s and "customer" in [v[0] for k, v in q.items() if k.startswith("expand")]:  # the name given at checkout
+                s = dict(s, customer={"id": s["customer"], "object": "customer", "name": "sam taylor"})
             return self.reply(200, s) if s else self.reply(404, {"error": {"message": "No such subscription"}})
         if u.path == "/v1/balance_transactions":
             since = int((q.get("created[gte]") or ["0"])[0])

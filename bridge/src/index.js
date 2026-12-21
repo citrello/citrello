@@ -14,6 +14,7 @@ import { Relay } from "./relay.js";
 import { noteActive, placeOf, countUsage, aiOf, AI_SQL } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
 import { isReviewer, reviewerCode } from "./reviewer.js";
+import { thanksEmail, welcomeEmail } from "./emails.js";
 import * as pages from "./pages.js";
 import { noteFeatures } from "./features.js";
 import * as ai from "./ai.js";
@@ -132,35 +133,35 @@ async function sendEmails(env, messages) {
   }
 }
 
-// The welcome email, once, to a new account: how to get started (half the accounts connected Claude and never got
-// further). A service email about the account, so it goes to everyone; switched on with WELCOME_EMAILS = "1".
-// A failure never stops the sign-in.
-export const WELCOME = {
-  subject: "Welcome to Citrello: three things to try",
-  text: `Hi,
-
-Thanks for signing up for Citrello. Here's how to get going in a couple of minutes.
-
-1. Bring your references in. Open https://citrello.app/app and import your Zotero, Mendeley or EndNote library, or a .bib or .ris file. Or just ask Claude or ChatGPT: "Add these DOIs to my Citrello library."
-
-2. Let your AI cite from your library. In Claude or ChatGPT, with Citrello switched on, ask: "Write a paragraph about ... and cite only papers from my Citrello library." The citations come from your own references, so none are made up.
-
-3. Check a paper before you submit it. Drop your draft on https://citrello.app/check. It finds made-up, retracted and mistyped references for free, and your paper never leaves your computer.
-
-Tip: with a Citrello tab open (or the app), Claude and ChatGPT can also format references in any style and write Word files with live citations.
-
-Questions or ideas? Just reply to this email.
-
-Armin
-Citrello · https://citrello.app`,
-};
-
-async function sendWelcome(env, email) {
+// The welcome email (src/emails.js), once, to a new account. A service email about the account, so it goes to
+// everyone; switched on with WELCOME_EMAILS = "1". A failure never stops the sign-in.
+async function sendWelcome(env, email, name) {
   if (env.WELCOME_EMAILS !== "1" || isReviewer(env, email)) return;
   try {
-    await sendEmails(env, [{ to: email, subject: WELCOME.subject, text: WELCOME.text,
+    await sendEmails(env, [{ to: email, ...welcomeEmail(name),
                              ...(env.WELCOME_REPLY_TO ? { reply_to: env.WELCOME_REPLY_TO } : {}) }]);
   } catch (e) { console.error("welcome email", e && e.message); }
+}
+
+// The thank-you email (src/emails.js), once per account, when its first paid plan starts. From hello@citrello.app,
+// replies to Armin (WELCOME_REPLY_TO). Switched on with THANKS_EMAILS = "1". Claimed in the database before it's
+// sent, so Stripe's several events for one payment send it once; a failed send is unclaimed, so a later event tries
+// again. Accounts that had a plan before migration 0014 are marked as thanked and never get it.
+async function sendPlanThanks(env, r) {
+  if (env.THANKS_EMAILS !== "1" || !r || !r.user || !r.plan || !["active", "trialing"].includes(r.status)) return false;
+  const u = await env.DB.prepare("UPDATE users SET plan_thanked_at = ? WHERE id = ? AND plan_thanked_at IS NULL RETURNING email")
+    .bind(now(), r.user).first();
+  if (!u || isReviewer(env, u.email)) return false;
+  const m = thanksEmail(r.plan, r.name);
+  try {
+    await sendEmails(env, [{ to: u.email, subject: m.subject, text: m.text,
+                             ...(env.WELCOME_REPLY_TO ? { reply_to: env.WELCOME_REPLY_TO } : {}) }]);
+    return true;
+  } catch (e) {
+    console.error("thank-you email", e && e.message);
+    await env.DB.prepare("UPDATE users SET plan_thanked_at = NULL WHERE id = ?").bind(r.user).run();
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -240,12 +241,12 @@ async function checkLoginCode(env, rawEmail, rawCode) {
 }
 
 // The account for an email whose owner has proved it (a code, or Google): made the first time.
-async function userFor(env, email) {
+async function userFor(env, email, name) {
   const t = now();
   const made = await env.DB.prepare("INSERT INTO users (id, email, created_at, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
     .bind("u_" + randomToken(12), email, t, t).run();
   await env.DB.prepare("UPDATE users SET last_seen = ? WHERE email = ?").bind(t, email).run();
-  if (made.meta && made.meta.changes === 1) await sendWelcome(env, email);
+  if (made.meta && made.meta.changes === 1) await sendWelcome(env, email, name);
   return env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
 }
 
@@ -285,7 +286,7 @@ async function googleEmail(env, credential) {
   if (!(claims.email_verified === true || claims.email_verified === "true") || !claims.email) {
     throw new HttpError(400, "google_email", "Google didn't confirm this email. Please sign in with your email instead.");
   }
-  return normEmail(claims.email);
+  return { email: normEmail(claims.email), name: claims.given_name || claims.name || "" };  // the name: for the welcome email
 }
 
 async function setNewsletter(env, userId, on) {
@@ -340,7 +341,8 @@ async function apiAuthVerify(request, env) {
 
 async function apiAuthGoogle(request, env) {
   const b = await readBody(request);
-  return newDevice(env, await userFor(env, await googleEmail(env, b.credential)), b);
+  const g = await googleEmail(env, b.credential);
+  return newDevice(env, await userFor(env, g.email, g.name), b);
 }
 
 // What the sign-up screen can offer (the Google client ID is public: it is in every Google button).
@@ -848,7 +850,10 @@ async function stripeWebhook(request, env) {
   let event;
   try { event = await request.json(); } catch { throw new HttpError(400, "invalid_request", "Not JSON."); }
   try {
-    return json({ ok: true, ...(await billing.webhook(env, event)) });
+    const r = await billing.webhook(env, event);
+    const thanked = await sendPlanThanks(env, r);
+    const { name, ...said } = r || {};  // the name stays here: Stripe doesn't need it back
+    return json({ ok: true, ...said, ...(thanked ? { thanked: true } : {}) });
   } catch (e) {
     if (e instanceof credits.CreditError) return json({ ok: false, error: e.message }, 502);  // Stripe retries later
     throw e;

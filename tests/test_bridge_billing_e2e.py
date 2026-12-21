@@ -61,6 +61,11 @@ def test_plans_and_credits(mocks):
     assert q()["plan"] is None
     st, _, raw = webhook("checkout.session.completed", sid)
     assert st == 200 and json.loads(raw)["plan"] == "student", raw
+    assert "name" not in json.loads(raw)  # read from Stripe for the greeting ("Hi Sam,"), not sent back
+    assert any(m == "GET" and pth.startswith("/v1/subscriptions/") and q.get("expand[0]") == ["customer"] for m, pth, q, *_ in mocks["seen"])
+    assert json.loads(raw).get("thanked") is True  # the thank-you email, once: Stripe's next events don't send it again
+    st, _, raw = webhook("customer.subscription.created", mocks["sessions"][sid]["subscription"])
+    assert st == 200 and "thanked" not in json.loads(raw), raw
     b = q()
     assert b["plan"]["id"] == "student" and b["plan"]["left"] == 1000 and b["credits"] == 1100  # the month's + the free 100
 
@@ -78,7 +83,8 @@ def test_plans_and_credits(mocks):
     # switched to Researcher: Stripe says so, the bridge reads it back
     sub = mocks["sessions"][sid]["subscription"]
     stripe_mock.set_plan(sub, key="citrello_researcher_monthly")
-    assert webhook("customer.subscription.updated", sub)[0] == 200
+    st, _, raw = webhook("customer.subscription.updated", sub)
+    assert st == 200 and "thanked" not in json.loads(raw), raw
     b = q()
     assert b["plan"]["id"] == "researcher" and b["plan"]["left"] == 3994
 
