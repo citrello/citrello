@@ -37,3 +37,13 @@ def test_no_page_sends_people_to_the_download():
     dl = open(os.path.join(PUBLIC, "download.html"), encoding="utf-8").read()
     assert 'content="noindex"' in dl and 'href="/app/"' in dl
     assert "citrello.app/download" not in open(os.path.join(PUBLIC, "sitemap.xml"), encoding="utf-8").read()
+
+
+def test_home_page_checks_come_first_then_the_ai():
+    """The home page opens with the box and its two checks (references free, claims with the free credits); the AI
+    part comes after them."""
+    s = open(os.path.join(PUBLIC, "index.html"), encoding="utf-8").read()
+    order = [s.index(x) for x in ("<h1>", 'id="homeFile"', "Check references</b>", "Check claims</b>", "100 free credits",
+                                  'id="in-your-ai"', 'id="ai"')]
+    assert order == sorted(order)
+    assert 'href="/claim-checker"' in s
