@@ -234,7 +234,21 @@ def forget_check(cid):
         CHECKS.pop(cid, None)
 
 
-def start_check(name, data):
+def use_report(cid, report):
+    """Results already found for this paper (citrello.app's checker ran the same check in this browser): kept as
+    they are, without checking the paper again. False if they don't look like a complete check."""
+    c = CHECKS.get(cid)
+    ok = (c and c.get("state") == "waiting" and isinstance(report, dict) and report.get("online")
+          and isinstance(report.get("refs"), list) and all(isinstance(r, dict) and "csl" in r and "number" in r for r in report["refs"])
+          and all(k in report for k in ("source", "manager", "references", "counts", "duplicates", "citation_issues")))
+    if not ok:
+        return False
+    c.update(state="done", report=report)
+    save_check(cid)
+    return True
+
+
+def start_check(name, data, run_now=True):
     cid = secrets.token_hex(6)
     folder = os.path.join(checks_dir(), cid)
     os.makedirs(folder, exist_ok=True)
@@ -259,7 +273,11 @@ def start_check(name, data):
             traceback.print_exc()
             state.update(state="error", error=str(e))
             shutil.rmtree(folder, ignore_errors=True)
-    threading.Thread(target=run, daemon=True).start()
+    state["run"] = run
+    if run_now:
+        threading.Thread(target=run, daemon=True).start()
+    else:
+        state["state"] = "waiting"  # its results come next (use_report), or it's checked after all
     return cid
 
 
@@ -1488,7 +1506,19 @@ class Handler(BaseHTTPRequestHandler):
                 name = os.path.splitext(name)[0] + ".pdf"
             elif not data.startswith(b"PK"):
                 return self.send(400, {"error": "Choose a Word document (.docx) or a PDF. For LaTeX, use LaTeX and Overleaf below."})
-            return self.send(200, {"id": start_check(name, data)})
+            # from citrello.app's checker: its results come next (/report), so the paper isn't checked twice
+            return self.send(200, {"id": start_check(name, data, self.headers.get("X-Results-Follow") != "1")})
+        m = re.fullmatch(r"/api/doccheck/(\w+)/report", path)
+        if m and m.group(1) in CHECKS:
+            c = CHECKS[m.group(1)]
+            if c.get("state") != "waiting":
+                return self.send(409, {"error": "Already checked."})
+            if not use_report(m.group(1), self.json_body().get("report")):  # not usable: checked here after all
+                c["state"] = "checking"
+                threading.Thread(target=c.pop("run"), daemon=True).start()
+                return self.send(200, {**check_public(m.group(1)), "reused": False})
+            c.pop("run", None)
+            return self.send(200, {**check_public(m.group(1)), "reused": True})
         m = re.fullmatch(r"/api/doccheck/(\w+)/forget", path)
         if m:
             forget_check(m.group(1))

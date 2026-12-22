@@ -3363,7 +3363,8 @@ async function useSample() {  // the sample paper: six typical mistakes planted 
     await checkFile(new File([await r.blob()], "Citrello sample paper.docx"));
   } catch (e) { notice("chkResult", "err", esc(e.message)); }
 }
-async function checkFile(file) {
+let checkReused = false;  // the last paper's results came from citrello.app's checker (for the tests)
+async function checkFile(file, found) {  // found: citrello.app's checker's results for this paper (JSON text), if any
   $("chkResult").innerHTML = ""; $("texResult").innerHTML = ""; texJob = null;
   srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {}; chkOpen.clear();
   if (/\.(tex|ltx|zip|bib)$/i.test(file.name)) return texUpload(file);
@@ -3371,8 +3372,15 @@ async function checkFile(file) {
   $("chkDropText").innerHTML = `<strong>${esc(file.name)}</strong> · drop another to switch`;
   notice("chkResult", "warn", "Reading the document…");
   try {
-    const {id} = await api("/api/doccheck", {method: "POST", body: await file.arrayBuffer(), headers: {"X-Filename": encodeURIComponent(file.name)}});
-    chk = {id}; pollCheck();
+    let report = null; try { report = found && JSON.parse(found); } catch { /* checked here instead */ }
+    const {id} = await api("/api/doccheck", {method: "POST", body: await file.arrayBuffer(),
+      headers: {"X-Filename": encodeURIComponent(file.name), ...(report ? {"X-Results-Follow": "1"} : {})}});
+    chk = {id};
+    if (report) {  // the website already checked it, in this browser: its results, without checking again
+      const r = await post(`/api/doccheck/${id}/report`, {report}).catch(() => null);
+      checkReused = !!(r && r.reused); if (checkReused) track("checker_results_reused");
+    }
+    pollCheck();
   } catch (e) { notice("chkResult", "err", esc(e.message)); }
 }
 function pollCheck() {
@@ -4523,12 +4531,12 @@ async function fixAfterCheck() {
   if (!acctEmail) openSignIn(null, "Create your free account to fix your paper. You also get 100 free credits to check your claims.");
 }
 if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's checker: the same paper, all the results
-  window.citrelloHandoff.get().then((file) => {
+  Promise.all([window.citrelloHandoff.get(), (window.citrelloHandoff.report || (async () => null))().catch(() => null)]).then(([file, found]) => {
     history.replaceState(null, "", location.pathname);
     if (!file) return;
     show("welcome", false);  // the welcome comes another time
     goTab("home");
-    checkFile(file);
+    checkFile(file, found);
     window.citrelloHandoff.clear();
     if (claimsNext) claimsAfterCheck();
     else if (fixNext) fixAfterCheck();

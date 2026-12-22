@@ -36,6 +36,9 @@ def run_check(path):
     REPORT = doccheck.check(path, False, None, lambda i, n, step: postProgress(i, n, step))
     return json.dumps(_public(REPORT))
 
+def full_report():  # everything the check found, for the app (so it doesn't check the same paper again)
+    return json.dumps(REPORT)
+
 def run_fix(path, style):
     res = doccheck.fix(path, REPORT, "/tmp/fixed.docx", style)
     return json.dumps(res)
@@ -78,7 +81,7 @@ self.onmessage = async (ev) => {
       py.FS.writeFile(path, new Uint8Array(m.data));
       self.path = path;
       const report = JSON.parse(py.globals.get("run_check")(path));
-      post({ type: "report", report });
+      post({ type: "report", report, full: py.globals.get("full_report")() });
     } else if (m.type === "fix") {
       const res = JSON.parse(py.globals.get("run_fix")(self.path, m.style));
       const bytes = py.FS.readFile("/tmp/fixed.docx");

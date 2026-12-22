@@ -55,6 +55,8 @@ def test_check_from_the_home_page_to_the_app(tmp_path):
         page.wait_for_url("**/app/**", timeout=30000)
         page.wait_for_selector("#webCover", state="detached", timeout=300000)
         expect(page.locator("#chkFix")).to_be_visible(timeout=300000)  # the same paper, all the results, at "Fix my document"
+        # the website's results came with it: shown at once, the paper isn't checked a second time
+        assert page.evaluate("checkReused") is True
         expect(page.locator("#tab-home")).to_contain_text("listed more than once")
         expect(page.locator("#welcome")).to_be_hidden()
         expect(page.locator("#signinDlg")).to_be_visible()  # fixing the paper: a free account first

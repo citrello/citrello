@@ -16,7 +16,12 @@ window.citrelloHandoff = (() => {
     });
   };
   return {
-    put: (file) => run("readwrite", (s) => s.put({ name: file.name, type: file.type, blob: file, at: Date.now() }, "paper")),
+    // report: the website checker's full results for this paper (JSON text), so the app shows them without checking again
+    put: (file, report) => run("readwrite", (s) => s.put({ name: file.name, type: file.type, blob: file, at: Date.now(), report: report || null }, "paper")),
+    report: async () => {
+      const x = await run("readonly", (s) => s.get("paper")).catch(() => null);
+      return x && Date.now() - x.at <= 86400000 ? x.report || null : null;
+    },
     get: async () => {  // a File again, or null (older than a day: forgotten)
       const x = await run("readonly", (s) => s.get("paper")).catch(() => null);
       if (!x || Date.now() - x.at > 86400000) return null;

@@ -16,7 +16,7 @@ export const FEATURE_GROUPS = [
     browser_button_fulltext: "Saved a text with the browser button", pdf_attach: "Added a PDF",
   }],
   ["Documents", {
-    doc_check: "Checked a document", sample_paper: "Tried the sample paper", doc_fix: "Made a fixed copy",
+    doc_check: "Checked a document", checker_results_reused: "Opened the website checker's results in the app (no second check)", sample_paper: "Tried the sample paper", doc_fix: "Made a fixed copy",
     doc_fixed_download: "Downloaded the fixed copy", sources_view: "Opened “What your sources say”",
     claim_check: "Checked a claim with Claude (app)", paper_card: "Made a paper card",
     research_map: "Made their research map",

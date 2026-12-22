@@ -323,7 +323,7 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const worker = new Worker("/check-worker.js");
-  let ready = false, styles = [], fileName = "", busy = false, paper = null;
+  let ready = false, styles = [], fileName = "", busy = false, paper = null, full = null;
 
   function status(text, i, n) {
     $("status").innerHTML = text ? `${esc(text)}${n ? `: ${i} of ${n}` : ""}${n ? `<div class="bar"><div style="width:${Math.round(100 * i / n)}%"></div></div>` : ""}` : "";
@@ -335,12 +335,12 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
     if (m.type === "ready") { ready = true; styles = m.styles; status(busy ? "Reading your paper…" : ""); }
     if (m.type === "progress") status(m.step, m.i, m.n);
     if (m.type === "error") { busy = false; status(""); $("result").innerHTML = `<div class="notice err">${esc(m.text)}</div>`; }
-    if (m.type === "report") { busy = false; status(""); render(m.report); }
+    if (m.type === "report") { busy = false; status(""); full = m.full || null; render(m.report); }
   };
 
   async function choose(file) {
     if (!/\.(docx|pdf)$/i.test(file.name)) { $("result").innerHTML = `<div class="notice err">Please choose a Word document (.docx) or a PDF.</div>`; return; }
-    fileName = file.name; busy = true; paper = file;
+    fileName = file.name; busy = true; paper = file; full = null;
     $("dropText").textContent = `${file.name} · choose another paper to check it`;
     $("result").innerHTML = "";
     status(ready ? "Reading your paper…" : "Loading the checker into your browser… (the first time takes 10–30 seconds)");
@@ -390,7 +390,7 @@ td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
   // the paper goes with them into the app (kept in this browser only), checked there again with everything shown
   async function toApp(url, btn) {
     if (btn) btn.disabled = true;
-    if (paper) { try { await window.citrelloHandoff.put(paper); } catch (e) { /* the app opens anyway: choose the paper there */ } }
+    if (paper) { try { await window.citrelloHandoff.put(paper, full); } catch (e) { /* the app opens anyway: choose the paper there */ } }
     location.href = paper ? url : "/app/";
   }
   $("claimsGo").onclick = (e) => { e.preventDefault(); toApp("/app/?check=1&claims=1", $("claimsGo")); };
