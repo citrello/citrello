@@ -159,7 +159,7 @@ footer{background:var(--cobalt);color:#fff}
 .res .why{margin:0;color:var(--muted);font-size:14px}
 @media (max-width:900px){.check-hero{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:4px;padding-bottom:48px}
   .check-hero .lead{font-size:18px;margin-bottom:16px}.check-hero .tool{padding:14px 14px 10px;box-shadow:7px 7px 0 var(--lemon)}.check-hero .drop{padding:26px 12px}}
-@media (max-width:640px){.ch-steps{grid-template-columns:1fr;gap:18px}}
+@media (max-width:640px){.check-hero h1 span{display:inline}.ch-steps{grid-template-columns:1fr;gap:18px}}
 .where{padding:64px 24px}.where h2{font-size:clamp(30px,4vw,46px);margin-bottom:18px}
 .where-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .where-card{display:block;border:2px solid var(--line);border-radius:22px;padding:24px;background:#fff;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
