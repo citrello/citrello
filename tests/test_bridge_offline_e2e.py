@@ -124,7 +124,7 @@ def test_new_user_with_nothing_open_gets_started_in_the_chat():
     is kept in the cloud copy (the web app brings it back when it opens); the rest asks for Citrello to be opened."""
     email, device, token = _account()
     err, out = _tool(token, "search_references", {"query": "wind"})
-    assert not err and out["total_in_library"] == 0 and "add_reference" in out["next_step"] and "citrello.app/app" in out["next_step"]
+    assert not err and out["total_in_library"] == 0 and "citrello.app/app/?import" in out["next_step"]
     err, out = _tool(token, "add_reference", {"reference": "https://doi.org/10.1016/j.renene.2017.01.001", "project": "My thesis"})
     assert not err and out["status"] == "added" and out["key"] == "Ostergaard2017" and out["projects"] == ["My thesis"]
     assert "cloud library" in out["saved_to"]
@@ -181,7 +181,7 @@ def test_library_answers_from_the_cloud_copy():
     err, out = _tool(token, "read_paper", {"key": "Topham2017", "max_chars": 2500})
     assert out["text"] == PAPER[:2500] and out["truncated"] is True
     err, out = _tool(token, "read_paper", {"key": "Burton2011"})
-    assert out["full_text"] is False and "browser button" in out["message"]
+    assert out["full_text"] is False and "citrello.app/extension" in out["message"]
     err, out = _tool(token, "find_in_papers", {"query": "foundations removal takes longer"})
     assert out["searched"] == 1 and out["without_full_text"] == 1 and out["results"][0]["key"] == "Topham2017"
     err, out = _tool(token, "add_to_project", {"keys": ["Burton2011"], "project": "Wind review"})

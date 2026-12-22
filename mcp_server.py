@@ -53,8 +53,14 @@ How to cite:
 
 Seeing the library:
 - The first time in a chat that you add references to the library, tell the user once, in one short sentence, that
-  they can see, check and organise their library in Citrello: citrello.app/app in the browser, or the Citrello
-  desktop app if they use it (that's also where they check a whole document and cite in Word). Don't repeat it.
+  they can see, check and organise their library in Citrello: https://citrello.app/app in the browser (that's also
+  where they check a whole document, and import the rest of their library: https://citrello.app/app/?import). Don't
+  repeat it. When a result has "tell_user" or "next_step", pass it on to the user.
+
+Checking claims:
+- The first time in a chat that you check whether a paper supports a sentence (read_paper), also tell the user once,
+  in one short sentence: Citrello can check every claim in their paper at once: they drop the Word file at
+  https://citrello.app/app/?paper, and the first 100 credits are free. Don't repeat it.
 
 Full texts:
 - Citrello keeps the text of papers the user added (search_references shows full_text: true). To check whether a
@@ -145,15 +151,31 @@ def _default_doc_path(title):
 # Tools
 # --------------------------------------------------------------------------
 
+# What to tell the user at the moments they could get more out of Citrello (the AI passes them on in its own words).
+# The links open the right place in the web app: ?import the Import window, ?paper the paper drop box.
+EMPTY_TIP = ("The user's Citrello library is empty, so there is nothing to cite yet. Tell the user, in these words or "
+             "close to them: \"Your Citrello library is empty. Bring your references in, it takes about a minute: open "
+             "https://citrello.app/app/?import to import from Zotero, Mendeley, EndNote, or a .bib or .ris file. Or send "
+             "me DOIs or links here and I'll add the papers for you.\"")
+FIRST_ADDED_TIP = ("These are the first papers in the user's library. Tell the user once, in one short sentence close to: "
+                   "\"They're in your Citrello library: see and organise them at https://citrello.app/app, and import the "
+                   "rest from Zotero, Mendeley or EndNote (https://citrello.app/app/?import) so I can cite all your papers.\"")
+
+
 def t_search(query="", project=None, limit=25):
     data = library.load()
     hits = library.search(data, query, project)
-    return {"total_in_library": len(data["items"]), "matches": len(hits),
-            "references": [_summary(it) for it in hits[:max(1, min(int(limit or 25), 200))]]}
+    out = {"total_in_library": len(data["items"]), "matches": len(hits),
+           "references": [_summary(it) for it in hits[:max(1, min(int(limit or 25), 200))]]}
+    if not data["items"]:
+        out["next_step"] = EMPTY_TIP
+    return out
 
 
-NO_TEXT = ("Citrello doesn't have the full text of {ref} yet. The user can add it: open the paper in their browser and "
-           "click the Citrello browser button, or drop the PDF on the reference in Citrello (only the text is kept).")
+NO_TEXT = ("Citrello doesn't have the full text of {ref} yet, so this claim can't be checked against the paper. Tell the "
+           "user, close to: \"I can't check this yet: Citrello doesn't have the paper's text. Add the free Citrello browser "
+           "extension (https://citrello.app/extension): it saves the text of the papers you open, with your university "
+           "access. Or drop the PDF on the reference in https://citrello.app/app (only the text is kept).\"")
 
 
 def t_read_paper(key, query=None, max_chars=12000):
@@ -231,21 +253,28 @@ def t_get(key, style=None):
     return out
 
 
-def t_add(reference, project=None):
+def t_add(reference, project=None, _tip=True):
+    was_empty = _tip and not library.load()["items"]
     it, created, how = library.add_reference(reference, project, email=_email())
     out = _summary(it)
     out["status"] = "added" if created else f"already in the library ({how})"
+    if was_empty and created:
+        out["tell_user"] = FIRST_ADDED_TIP
     return out
 
 
 def t_add_many(references, project=None):
+    was_empty = not library.load()["items"]
     results = []
     for ref in references:
         try:
-            results.append(t_add(ref, project))
+            results.append(t_add(ref, project, _tip=False))
         except Exception as e:  # keep going; report per reference
             results.append({"reference_text": ref[:120], "error": str(e)})
-    return {"results": results}
+    out = {"results": results}
+    if was_empty and any(r.get("status") == "added" for r in results):
+        out["tell_user"] = FIRST_ADDED_TIP
+    return out
 
 
 def t_update(key, changes):

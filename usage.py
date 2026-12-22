@@ -107,7 +107,7 @@ def start(bridge, enabled, signed_in, store):
 # ---------- feature counts ----------
 # The features counted, in plain words (the dashboard's names are in bridge/src/features.js: keep them the same).
 FEATURES = (
-    "app_open", "welcome_finish", "sign_in", "signup_shown", "signup_done", "signin_google", "signup_extension", "sample_library", "tour_start", "tour_finish",
+    "app_open", "from_ai_import", "from_ai_paper", "welcome_finish", "sign_in", "signup_shown", "signup_done", "signin_google", "signup_extension", "sample_library", "tour_start", "tour_finish",
     "add_reference", "browser_button_add", "browser_button_fulltext",
     "import_file", "import_zotero", "import_mendeley", "verify_online", "export", "web_backup",
     "free_fulltexts", "extension_fetch", "pdf_attach",

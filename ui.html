@@ -4542,6 +4542,19 @@ if (params.get("check") && window.citrelloHandoff) {  // from citrello.app's che
     else if (fixNext) fixAfterCheck();
   }).catch(() => {});
 }
+// From ChatGPT or Claude (the connector's replies): ?import opens Import, ?paper the paper drop box; after the
+// sign-up screen, if it shows
+if (params.has("import") || params.has("paper")) {
+  const where = params.has("import") ? "import" : "paper";
+  history.replaceState(null, "", location.pathname);
+  track(where === "import" ? "from_ai_import" : "from_ai_paper");
+  (async () => {
+    for (let i = 0; i < 600 && !$("welcome").classList.contains("hidden"); i++) await sleep(500);
+    if (where === "import") { goTab("library"); $("openImport").click(); return; }
+    goTab("home"); $("chkCard").scrollIntoView({behavior: "smooth", block: "center"});
+    $("chkCard").classList.add("flash"); setTimeout(() => $("chkCard").classList.remove("flash"), 2400);
+  })();
+}
 if (["claude", "chatgpt"].includes(params.get("connect"))) setTimeout(() => {  // from Word's Settings: the connector guide
   goTab("settings"); $("connCard").scrollIntoView({block: "start"});
   const t = document.querySelector(`#connCard [data-guide="${params.get("connect")}"]`); if (t) t.click();

@@ -100,7 +100,7 @@ def test_ai_reads_papers(lib, tmp_path):
     key = lib[TOPHAM["title"]]["key"]
     burton = lib[BURTON["title"]]["key"]
     out = mcp_server.t_read_paper(burton)
-    assert out["full_text"] is False and "browser button" in out["message"]
+    assert out["full_text"] is False and "citrello.app/extension" in out["message"]
     fulltext.attach_pdf(pdf_bytes(tmp_path))
     out = mcp_server.t_read_paper(key, query="Is steel from monopiles recycled?")
     assert out["full_text"] and any("monopiles" in p["text"] for p in out["passages"])

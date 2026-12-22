@@ -165,12 +165,18 @@ const emptyBundle = () => ({ citrello_cloud: 1, library: { items: [], projects: 
 
 // ---------- the tools ----------
 const textOf = (bundle, it) => (it.fulltext && bundle.fulltext[`${it.id}.txt`]) || null;
-const EMPTY_TIP =
-  "The user's Citrello library is empty. To get started: give me DOIs or links of papers and I'll add them (add_reference), " +
-  `or the user can open ${WEB_APP} to import their Zotero, Mendeley or EndNote library or a .bib/.ris file, ` +
-  "or check a paper they're writing (it collects the references from the document).";
-const NO_TEXT = (ref) => `Citrello doesn't have the full text of ${ref} yet. The user can add it: open the paper in their browser ` +
-  `and click the Citrello browser button, or drop the PDF on the reference in Citrello (${WEB_APP}; only the text is kept).`;
+// the same words as mcp_server.py (EMPTY_TIP, FIRST_ADDED_TIP, NO_TEXT), for when Citrello is closed
+const EMPTY_TIP = "The user's Citrello library is empty, so there is nothing to cite yet. Tell the user, in these words or " +
+  "close to them: \"Your Citrello library is empty. Bring your references in, it takes about a minute: open " +
+  `https://${WEB_APP}/?import to import from Zotero, Mendeley, EndNote, or a .bib or .ris file. Or send ` +
+  "me DOIs or links here and I'll add the papers for you.\"";
+const FIRST_ADDED_TIP = "These are the first papers in the user's library. Tell the user once, in one short sentence close to: " +
+  `\"They're in your Citrello library: see and organise them at https://${WEB_APP}, and import the ` +
+  `rest from Zotero, Mendeley or EndNote (https://${WEB_APP}/?import) so I can cite all your papers.\"`;
+const NO_TEXT = (ref) => `Citrello doesn't have the full text of ${ref} yet, so this claim can't be checked against the paper. Tell the ` +
+  "user, close to: \"I can't check this yet: Citrello doesn't have the paper's text. Add the free Citrello browser " +
+  "extension (https://citrello.app/extension): it saves the text of the papers you open, with your university " +
+  `access. Or drop the PDF on the reference in https://${WEB_APP} (only the text is kept).\"`;
 
 const READ_TOOLS = new Set(["search_references", "get_reference", "list_projects", "read_paper", "find_in_papers", "research_map"]);
 const WRITE_TOOLS = new Set(["add_reference", "add_references", "add_to_project", "update_reference", "delete_references"]);
@@ -403,6 +409,7 @@ export async function offlineCall(env, userId, email, params, { lock, hasDesktop
       const again = await loadBundle(env, userId);
       if (again.state === "too_big") return err(openText(email, "This library is too big to be changed while Citrello is closed."));
       const bundle = again.state === "ok" ? again.bundle : emptyBundle();
+      const wasEmpty = !bundle.library.items.length;
       let out;
       if (name === "add_reference") out = await addOne(env, bundle, String(a.reference || ""), a.project);
       else if (name === "add_references") {
@@ -425,6 +432,8 @@ export async function offlineCall(env, userId, email, params, { lock, hasDesktop
         }
         out = { project: a.project, added: done };
       }
+      const added = (r) => r && r.status === "added";
+      if (wasEmpty && (added(out) || (out.results || []).some(added))) out.tell_user = FIRST_ADDED_TIP;  // the first papers
       await saveBundle(env, userId, bundle);
       out.saved_to = `the user's Citrello cloud library (Citrello isn't open right now); it shows in ${WEB_APP} next time it opens`;
       return ok(out);

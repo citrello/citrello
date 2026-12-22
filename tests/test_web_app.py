@@ -1160,3 +1160,27 @@ def test_recent_documents_and_the_overleaf_window():
         expect(page.locator("#recentDocs")).to_be_hidden()
         assert not errors, errors
         b.close()
+
+
+
+def test_links_from_chatgpt_and_claude():
+    """The connector's replies link to /app/?import (the Import window) and /app/?paper (the paper drop box), after
+    the sign-up screen if it shows."""
+    from playwright.sync_api import expect, sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/app/?import")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        skip_welcome(page)
+        expect(page.locator("#importPanel")).to_be_visible(timeout=10000)  # Import, opened by itself
+        expect(page.locator("#importPanel")).to_contain_text("Zotero")
+        assert "?import" not in page.url
+        page.goto(BASE.rstrip("/") + "/app/?paper")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        expect(page.locator("#tab-home")).to_be_visible(timeout=10000)
+        expect(page.locator("#chkDrop")).to_be_in_viewport()
+        assert not errors, errors
+        b.close()
