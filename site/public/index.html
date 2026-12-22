@@ -87,40 +87,39 @@
 
 <main id="main">
 
-<!-- 1. Your AI-friendly reference manager, and every citation proved -->
-<section class="wrap hero hero-solo">
-  <h1>References used to be the bitter end. Now they're dessert.</h1>
-  <p class="tagline">Your AI-friendly reference manager</p>
-  <p class="lead">Check that every citation says what you wrote: in Citrello, or in Claude or ChatGPT.</p>
-  <div class="ctas">
-    <a class="btn" href="/claim-checker">Check my claims</a>
-    <a class="btn-link" href="#check">Check my references free</a>
-  </div>
-  <p class="credits"><span class="gift">100 free credits</span> with every account, enough to check about 33 cited papers. No card needed.</p>
-</section>
-
-<section class="wrap prove" aria-label="Check a citation, in Citrello or in your AI">
-  <figure class="chat prove-card" aria-label="In Citrello: Check the claim">
-    <div class="chat-who">In Citrello</div>
-    <p class="claim">Decommissioning plans underestimate the costs <span class="live">(Topham &amp; McMillan, 2017)</span>.</p>
-    <span class="fake-btn">Check the claim</span>
-    <div class="chat-file verdict on">
-      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e3f1e6" stroke="#3e7b4f" stroke-width="1.6"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#3e7b4f" stroke-width="2"/></svg>
-      <div><b>Supports it</b><br><span>“The predicted duration and costs of this process are not being adequately captured in site decommissioning plans.”</span></div>
+<!-- 1. What it does, and the box to do it: references first (free), then claims (credits). The box opens /check -->
+<section class="wrap check-hero" id="check">
+  <div class="ch-main">
+    <p class="ch-tag">References used to be the bitter end. Now they're dessert.</p>
+    <h1><span>Is every reference real?</span> <span>Does it say what you wrote?</span></h1>
+    <p class="lead">Drop in your paper and find out before your reviewer does.</p>
+    <div class="tool">
+      <label class="drop" id="homeDrop"><input type="file" id="homeFile" accept=".docx,.pdf" hidden>
+        <strong>Choose your paper or drag it here</strong>
+        <div class="hint">Word (.docx) for both checks, PDF for references only</div></label>
+      <p class="ch-private">Your paper never leaves your computer.</p>
     </div>
-  </figure>
-  <figure class="chat prove-card" aria-label="In Claude or ChatGPT, with the Citrello connector">
-    <div class="chat-who">In Claude or ChatGPT</div>
-    <p class="chat-prompt" id="prompt" data-text="Does Topham 2017 really say decommissioning plans underestimate the costs?"></p>
-    <ol class="chat-steps" id="steps">
-      <li><b>Read</b> Topham &amp; McMillan (2017) from your Citrello library</li>
-      <li><b>Found</b> the passage</li>
+    <ol class="ch-steps">
+      <li><b>Check references</b> <span class="gift free">Free</span>
+        <span class="d">Made-up and retracted papers, wrong DOIs, duplicates. No account needed.</span></li>
+      <li><b>Check claims</b> <span class="gift">100 free credits</span>
+        <span class="d">Does each paper support your sentence? The credits cover about 33 cited papers. No card needed. Claude sees only your sentence and short passages of the paper. <a href="/claim-checker">How it works</a></span></li>
     </ol>
-    <div class="chat-file verdict" id="file">
-      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e3f1e6" stroke="#3e7b4f" stroke-width="1.6"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#3e7b4f" stroke-width="2"/></svg>
-      <div><b>Supports it</b><br><span>“The predicted duration and costs of this process are not being adequately captured in site decommissioning plans.”</span></div>
+  </div>
+  <figure class="ch-sample" aria-label="An example of the results">
+    <figcaption>Example</figcaption>
+    <div class="res">
+      <div class="res-k"><i>1</i> Reference check</div>
+      <p>Smith, J. (2021). Deep learning for coastal erosion. <em>J. Coast. Eng.</em> 14, 220–231.</p>
+      <span class="pill bad">Doesn't exist</span>
     </div>
-    <button class="replay" id="replay" type="button">Play again</button>
+    <div class="res">
+      <div class="res-k"><i>2</i> Claim check</div>
+      <p>Addiction is rare in patients who take opioids long term for chronic pain <span class="live">(Porter &amp; Jick, 1980)</span>.</p>
+      <span class="pill warn">Doesn't clearly say this</span>
+      <blockquote>“…the development of addiction is rare in medical patients with no history of addiction.”</blockquote>
+      <p class="why">A real letter, but it's about patients in hospital. It doesn't mention long-term use or chronic pain.</p>
+    </div>
   </figure>
 </section>
 
@@ -131,30 +130,26 @@
   </div>
 </section>
 
-<!-- 2. Check a paper -->
-<section class="wrap home-check" id="check">
-  <h2>Check your paper's references, free.</h2>
-  <p class="lead">References that don't exist, retracted papers, wrong DOIs and duplicates. <span class="private">Free. Your paper never leaves your computer.</span></p>
-  <div class="tool">
-    <label class="drop" id="homeDrop"><input type="file" id="homeFile" accept=".docx,.pdf" hidden>
-      <strong>Choose your paper or drag it here</strong>
-      <div class="hint">Word (.docx) or PDF</div></label>
-  </div>
-  <p class="note"><a href="/check">What the reference checker finds, and how it works</a></p>
-</section>
-
-<!-- Then its claims: the free credits -->
-<section class="wrap" id="claims">
-  <div class="home-claims">
-    <div>
-      <h2>Then check your claims.</h2>
-      <p>A reference can be real and still not say what you wrote. Claude reads each paper you cite and tells you whether it supports your sentence, with the passage.</p>
-      <p>Every free account comes with <span class="gift">100 free credits</span>. Each cited paper uses 3, and the credits don't expire.</p>
+<!-- 2. The same check in your own AI -->
+<section class="pain alt" id="in-your-ai">
+  <div class="wrap pain-grid">
+    <div class="pain-text">
+      <h2>Or ask your own Claude or ChatGPT.</h2>
+      <p class="after">Connect Citrello and ask whether a paper in your library says what you wrote. It uses your Claude or ChatGPT plan, not credits. <a href="/connect">Connect in a minute</a>.</p>
     </div>
-    <div class="go">
-      <a class="btn" href="/claim-checker">Check my claims</a>
-      <p class="small">For Word files. Claude sees only the sentence and short passages of the papers it cites.</p>
-    </div>
+    <figure class="chat" aria-label="In Claude or ChatGPT, with the Citrello connector">
+      <div class="chat-who">In Claude or ChatGPT</div>
+      <p class="chat-prompt" id="prompt" data-text="Does Topham 2017 really say decommissioning plans underestimate the costs?"></p>
+      <ol class="chat-steps" id="steps">
+        <li><b>Read</b> Topham &amp; McMillan (2017) from your Citrello library</li>
+        <li><b>Found</b> the passage</li>
+      </ol>
+      <div class="chat-file verdict" id="file">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e3f1e6" stroke="#3e7b4f" stroke-width="1.6"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#3e7b4f" stroke-width="2"/></svg>
+        <div><b>Supports it</b><br><span>“The predicted duration and costs of this process are not being adequately captured in site decommissioning plans.”</span></div>
+      </div>
+      <button class="replay" id="replay" type="button">Play again</button>
+    </figure>
   </div>
 </section>
 
