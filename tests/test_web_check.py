@@ -139,3 +139,23 @@ def test_three_cases_three_buttons():
         expect(page.locator("#openApp")).to_have_text("Check my claims for free")
         expect(page.locator("#result .blurred")).to_have_count(0)
         b.close()
+
+
+def test_claim_checker_page_carries_the_paper_to_its_claims(tmp_path):
+    """citrello.app/claim-checker: a PDF is told to use Word; a Word file opens in the app, at its claims."""
+    from playwright.sync_api import expect, sync_playwright
+    path, pdf = make_papers(tmp_path)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(BASE.rstrip("/") + "/claim-checker.html")
+        page.set_input_files("#file", pdf)
+        expect(page.locator("#dropMsg")).to_contain_text("Claims are checked in Word files")
+        page.set_input_files("#file", path)
+        page.wait_for_url("**/app/**", timeout=30000)
+        expect(page.locator("#chkSrcPanel")).to_be_visible(timeout=300000)
+        expect(page.locator("#signinDlg")).to_be_visible(timeout=60000)
+        assert not errors, errors
+        b.close()
