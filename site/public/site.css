@@ -138,6 +138,12 @@ footer{background:var(--cobalt);color:#fff}
 .home-check{padding:56px 24px 8px}.home-check h2{font-size:clamp(30px,4vw,46px);margin-bottom:10px}
 .home-check .lead{font-size:19px;margin:0}.home-check .private{margin-left:6px}
 .home-check .tool{margin:22px 0 0}
+.gift{background:var(--lemon);color:var(--cobalt);font-weight:800;padding:2px 10px;border-radius:9px;white-space:nowrap}
+.hero-solo .credits{margin:18px 0 0;font-size:16px;line-height:1.7}
+.home-claims{background:var(--cobalt);color:#fff;border-radius:22px;padding:30px 32px;margin:36px 0 56px;display:grid;grid-template-columns:1.7fr 1fr;gap:32px;align-items:center}
+.home-claims h2{color:#fff;margin:0 0 8px;font-size:clamp(28px,3.4vw,40px)}.home-claims p{margin:0 0 12px;font-size:17px}
+.home-claims .btn{background:var(--lemon);color:var(--cobalt)}.home-claims .small{font-size:14px;opacity:.88;margin:14px 0 0}
+@media (max-width:900px){.home-claims{grid-template-columns:1fr;padding:24px 20px;gap:12px}}
 .where{padding:64px 24px}.where h2{font-size:clamp(30px,4vw,46px);margin-bottom:18px}
 .where-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .where-card{display:block;border:2px solid var(--line);border-radius:22px;padding:24px;background:#fff;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
