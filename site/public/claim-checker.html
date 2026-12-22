@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Citation Checker: Does the Paper Say What You Wrote? · Citrello</title>
+<meta name="description" content="Check that each paper you cite supports your sentence. Claude reads the paper and shows you the passage, then finds a better reference in your library. 100 free credits.">
+<meta property="og:title" content="Does the paper say what you wrote?">
+<meta property="og:description" content="Check that each paper you cite supports your sentence. Claude reads the paper and shows you the passage, then finds a better reference in your library. 100 free credits.">
+<meta property="og:url" content="https://citrello.app/claim-checker">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://citrello.app/claim-checker">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.art{padding:40px 24px 24px}
+.art .crumb{font-size:14px;color:var(--muted);margin:0 0 10px}.art .crumb a{color:var(--muted)}
+.art h1{font-size:clamp(38px,5vw,58px);margin-bottom:14px}
+.art .lead{font-size:20px;max-width:36em;margin:0 0 22px}
+.art section{max-width:46em;padding:28px 0 4px}
+.art h2{font-size:clamp(28px,3.4vw,38px);margin:0 0 12px}
+.art h3{font:700 19px Figtree,sans-serif;color:var(--ink);margin:18px 0 6px}
+.art p,.art li{font-size:17px}
+.art .box{background:var(--sky);border-radius:18px;padding:16px 20px;margin:14px 0}
+.art .ex{font-size:16px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--lemon);border-radius:10px;padding:10px 14px;margin:8px 0}
+.art table{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}
+.art th,.art td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+.art th{color:var(--cobalt)}
+.art .tablewrap{overflow-x:auto;max-width:100%}
+.art .wide{max-width:none}
+.art .tool{background:var(--sky);border:3px solid var(--cobalt);border-radius:24px;padding:22px 24px;box-shadow:10px 10px 0 var(--lemon);margin:8px 0 18px;max-width:52em}
+.art .tool label{font-weight:700;display:block;margin-bottom:6px}
+.art textarea,.art input[type=text],.art select{font:inherit;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.art textarea{min-height:130px}
+.art .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.art .row select{width:auto}
+.art button.btn{border:0;cursor:pointer;font:700 16px Figtree,sans-serif}
+.art .btn.ghost{background:#fff;color:var(--cobalt);border:2px solid var(--cobalt)}
+.art .muted{color:var(--muted)}.art .small{font-size:14px}
+.art .notice{padding:12px 16px;border-radius:12px;margin-top:12px;font-size:15px}
+.art .notice.err{background:var(--bad-soft);color:var(--bad)}.art .notice.warn{background:var(--warn-soft);color:var(--warn)}
+.art .ref{background:#fff;border-radius:12px;padding:14px 16px;margin-top:12px;font-size:16px}
+.art ul.picks{list-style:none;padding:0;margin:8px 0}.art ul.picks li{margin:8px 0}
+.art ul.picks button{display:block;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px;font:600 16px Figtree,sans-serif;color:var(--cobalt);cursor:pointer;width:100%}
+.art ul.picks span{display:block;font-size:14px;color:var(--muted);padding:2px 14px}
+.art ul.res{list-style:none;padding:0;margin:14px 0 0}
+.art ul.res li{background:#fff;border-radius:12px;padding:12px 14px;margin:8px 0;border-left:5px solid var(--line)}
+.art ul.res li.problem{border-left-color:var(--bad)}.art ul.res li.check{border-left-color:var(--warn)}.art ul.res li.ok{border-left-color:var(--leaf)}
+.art ul.res .src{font-size:14px;color:var(--muted)}.art ul.res .rec{font-size:15px;margin:4px 0}
+.art .flag{font-size:15px;font-weight:700}.art .flag.problem{color:var(--bad)}.art .flag.check{color:var(--warn)}.art .flag.ok{color:var(--leaf)}.art .flag.info{color:var(--muted)}
+.art .cards{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;max-width:none}
+.art .cards li{background:var(--sky);border-radius:16px;padding:14px 18px}.art .cards a{font-weight:700}
+.art dl dt{font:700 19px Figtree,sans-serif;color:var(--cobalt);margin-top:22px}.art dl dd{margin:4px 0 0;font-size:17px}
+.art .cta{background:var(--sky);border-radius:22px;padding:24px 28px;margin:36px 0 64px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;max-width:none}
+.art .cta h2{font-size:28px;margin:0 0 4px}.art .cta p{margin:0}.art .cta .grow{flex:1;min-width:260px}
+.art .faq{padding:28px 0 8px}
+</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "Is the claim checker free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "You can start free. Every account gets 100 free credits, and each cited paper checked uses 3. In your own Claude or ChatGPT, connected to Citrello, claim checks use no Citrello credits. The reference checker is always free."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "What's the difference between a reference checker and a claim checker?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "A reference checker tells you whether the paper exists, whether its DOI is right and whether it was retracted. A claim checker tells you whether that paper supports the sentence you cite it for. You need both."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can AI tell me if a source supports my claim?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "It can help you find the problems faster, as long as it reads the paper. Citrello gives Claude passages from the paper's own text, so the answer doesn't rest on the title or on memory. It can still be wrong, so read the passage before you change your sentence."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is my paper uploaded?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. Your paper stays on your computer. To check a claim, Citrello sends Claude that sentence and short passages of the papers it cites."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does it work inside Word?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. In Citrello for Word, click a citation and press \"Check the claim\"."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Will it rewrite my sentences?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. It shows you what the paper says. You decide whether to change the sentence, change the reference or leave it."
+   }
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="tiles" aria-hidden="true"></div>
+<header class="wrap nav"><a class="logo" href="/">citr<span>ello</span></a>
+  <nav aria-label="Main">
+    <a href="/check">Check a paper</a>
+    <a href="/research-map">Research map</a>
+    <a href="/word/">Word</a>
+    <a href="/connect">ChatGPT &amp; Claude</a>
+    <a href="/extension">Extension</a>
+    <a class="nav-cta" href="/app/">Open app</a>
+  </nav></header>
+<main class="wrap art" id="main">
+<p class="crumb"><a href="/check">Reference checker</a> › Claim checker</p>
+<h1>Does the paper say what you wrote?</h1>
+<p class="lead">Drop in your paper. For each sentence with a citation, Claude reads the paper you cite and tells you whether it backs you up. If it doesn't, find one in your library that does.</p>
+<style>
+.cl-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:44px;align-items:start;margin:4px 0 20px}
+.cl-top .drop{margin:0;position:relative}.cl-top .drop input{position:absolute;opacity:0;width:1px;height:1px}.cl-top .drop:focus-within{outline:3px solid var(--leaf);outline-offset:3px}.cl-top .private{margin-top:14px}
+.cl-top .go{margin:16px 0 0;font-size:16px}
+.cl-top .notice{margin-top:12px}
+.cl{background:#fff;border:2px solid var(--cobalt);border-radius:20px;padding:20px 22px;box-shadow:8px 8px 0 var(--lemon);margin:0}
+.cl figcaption{font-size:14px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.art .cl p{font-size:16px;margin:0 0 10px}
+.cl .one{padding:0 0 14px;margin:0 0 14px;border-bottom:1px solid var(--line)}.cl .one:last-of-type{border:0;margin:0;padding:0}
+.art .cl .s{font-weight:700}
+.cl .c{background:var(--sky);color:var(--cobalt);border-radius:6px;padding:0 4px}
+.cl blockquote{margin:10px 0;padding:2px 0 2px 12px;border-left:4px solid var(--line);font-size:15px}
+.cl blockquote.ok{border-color:var(--leaf)}.cl blockquote.bad{border-color:var(--bad)}.cl blockquote.warn{border-color:var(--warn)}
+.art .cl .why{font-size:15px;color:var(--muted);margin:0}
+.cl .src{display:block;font-size:13px;color:var(--muted)}
+.cl .fake{display:inline-block;font-weight:700;font-size:14px;border-radius:10px;padding:7px 13px;margin:12px 8px 0 0;border:2px solid var(--cobalt);color:var(--cobalt)}
+.cl .fake.on{background:var(--cobalt);color:#fff}
+.art td .pill{white-space:normal}
+.art .refs{font-size:15px;color:var(--muted)}
+@media (max-width:860px){.cl-top{grid-template-columns:minmax(0,1fr);gap:28px}}
+</style>
+<div class="cl-top">
+<div>
+  <label class="drop" id="drop"><input type="file" id="file" accept=".docx">
+    <strong id="dropText">Choose your paper or drag it here</strong>
+    <div class="hint">Word (.docx)</div></label>
+  <div class="notice warn" id="dropMsg" role="status" hidden></div>
+  <p class="go">A free account comes with <b>100 credits</b>, enough to check about 33 cited papers. No card needed.</p>
+  <div class="private">Your paper never leaves your computer. Claude sees only the sentence and short passages of the papers it cites.</div>
+</div>
+<figure class="cl" aria-label="Example of a claim check">
+  <p class="s">Addiction is rare in patients who take opioids long term for chronic pain <span class="c">(Porter &amp; Jick, 1980)</span>.</p>
+  <span class="pill warn">Doesn't clearly say this</span>
+  <blockquote class="warn">“We conclude that despite widespread use of narcotic drugs in hospitals, the development of addiction is rare in medical patients with no history of addiction.”</blockquote>
+  <p class="why">The letter counts addiction recorded in hospital patients. It doesn't mention long-term use or chronic pain.</p>
+  <figcaption>An example we wrote from a real paper, to show the kind of answer you get.</figcaption>
+</figure>
+</div>
+
+<section aria-labelledby="real"><h2 id="real">A real reference can still be wrong</h2>
+<p>The letter in that example exists, and its DOI works. It's five sentences long and covers patients in hospital. A 2017 analysis found 608 papers citing it, and 439 of them (72%) used it as evidence that addiction was rare in patients treated with opioids.<sup><a href="#r1">1</a></sup> The journal later added a note to say the letter had been “heavily and uncritically cited”.</p>
+<p>Smaller versions of this are common. A 2025 review of 46 studies, covering about 32,000 places where a medical paper cites another, found that 16.9% were wrong: the paper cited didn't support what the authors wrote. That's about one in six.<sup><a href="#r2">2</a></sup></p>
+<p>A reference checker can't see this. It tells you the paper exists, not that it says what you wrote.</p></section>
+
+<section aria-labelledby="how"><h2 id="how">How to check your claims</h2>
+<ol><li><b>Drop in your Word file.</b> Citrello finds every sentence with a citation. It works with Zotero, Mendeley, EndNote and Word citations, and with citations typed by hand.</li>
+<li><b>Click Check on a sentence, or Check all.</b> Citrello looks for a free copy of each cited paper. If there isn't one, the <a href="/extension">browser extension</a> can get the text with your own library access, or you can add the PDF.</li>
+<li><b>Read the answer.</b> Claude compares your sentence with the closest passages in the paper, then tells you whether they support it and why.</li></ol>
+<p>You decide what to change. Nothing in your paper is rewritten for you.</p></section>
+
+<section aria-labelledby="answers"><h2 id="answers">The four answers, and what to do</h2>
+<div class="tablewrap"><table>
+<tr><th>Answer</th><th>What it means</th><th>What to do</th></tr>
+<tr><td><span class="pill ok">Supports this</span></td><td>A passage in the paper says what you wrote.</td><td>Read the passage and move on.</td></tr>
+<tr><td><span class="pill warn">Partly supports this</span></td><td>The paper says something close, but not all of it. Your number or your wording may go further.</td><td>Soften the sentence or correct the number.</td></tr>
+<tr><td><span class="pill warn">Doesn't clearly say this</span></td><td>The passages Claude read don't make your point.</td><td>Open the full text and look. If it isn't there, cite another paper.</td></tr>
+<tr><td><span class="pill bad">Seems to contradict this</span></td><td>The paper appears to say the opposite.</td><td>Read this one first.</td></tr>
+</table></div>
+<figure class="cl" aria-label="Example: one paper, two sentences">
+  <div class="one"><p class="s">About one in six quotations in medical papers is wrong <span class="c">(Baethge &amp; Jergas, 2025)</span>.</p>
+  <span class="pill ok">✓ Supports this</span>
+  <blockquote class="ok">“16.9% (95% CI: 14.1%-20.0%) of quotations were incorrect”</blockquote></div>
+  <div class="one"><p class="s">Quotations in medical papers have become more accurate in recent years <span class="c">(Baethge &amp; Jergas, 2025)</span>.</p>
+  <span class="pill bad">Seems to contradict this</span>
+  <blockquote class="bad">“Meta-regression showed no significant improvement in quotation accuracy over recent years”</blockquote></div>
+  <figcaption>The same paper can support one sentence and contradict the next. Example written from the paper's abstract.</figcaption>
+</figure></section>
+
+<section aria-labelledby="find"><h2 id="find">Then find a paper that does support it</h2>
+<p>When a paper doesn't back your sentence, click <b>Find another reference in my library</b>. Claude reads the closest papers you already have and shows up to three that support it fully or partly, each with the passage. You can swap the citation or add the new paper next to it.</p>
+<figure class="cl" aria-label="Example: another reference found in the library">
+  <p class="s">Quotation errors are common in medical journal articles.</p>
+  <p style="margin-bottom:6px"><b>Found in your library</b></p>
+  <span class="pill ok">Supports this</span> <b>Jergas &amp; Baethge 2015</b> Quotation accuracy in medical journal articles
+  <blockquote class="ok">“Readers of medical journal articles should be aware of the fact that quotation errors are common.”</blockquote>
+  <span class="fake on" aria-hidden="true">Use this instead</span><span class="fake" aria-hidden="true">Add to this citation</span>
+  <figcaption>Example. It searches your library only, so every suggestion is a paper you saved.</figcaption>
+</figure>
+<p>If nothing in your library supports the sentence, it says so.</p></section>
+
+<section aria-labelledby="cost"><h2 id="cost">What it costs</h2>
+<ul><li><b>In your own Claude or ChatGPT: no credits.</b> <a href="/connect">Connect Citrello</a> and ask whether a paper in your library supports your sentence. It uses your Claude or ChatGPT plan.</li>
+<li><b>Inside Citrello: 3 credits for each cited paper</b>, and 8 to find another reference. Every account starts with 100 free credits, and they don't expire. The Check button shows the cost before you click.</li>
+<li><b>If you need more:</b> <a href="/pricing">plans</a> start at £6 a month for 1,000 credits.</li></ul>
+<p>Checking that your references are real is free, with no account: use the <a href="/check">reference checker</a>.</p></section>
+
+<section aria-labelledby="limits"><h2 id="limits">What it can't do</h2>
+<ul><li><b>It can be wrong.</b> Claude reads the passages closest to your sentence, not every page. Use the answer to decide where to look, then read the paper.</li>
+<li><b>It needs the paper's text.</b> If there's no free copy and you have no access, it says so instead of guessing.</li>
+<li><b>It checks Word files.</b> For a PDF, use the <a href="/check">reference checker</a>.</li>
+<li><b>It doesn't judge the paper.</b> A weak study can still say exactly what you wrote.</li></ul></section>
+
+<section aria-labelledby="hand"><h2 id="hand">How to check a citation by hand</h2>
+<ol><li>Open the paper, not just the abstract, and search for the key words in your sentence.</li>
+<li>Find the one passage you'd show a reviewer. If you can't, don't cite the paper for that point.</li>
+<li>Compare the details: who was studied, how many, what was measured, and how sure the authors are.</li>
+<li>Check whether the paper found it, or is citing someone else. If it's citing someone else, cite the original.</li></ol></section>
+<section class="refs" aria-label="Sources"><ol>
+<li id="r1">Leung, P. T. M., Macdonald, E. M., Stanbrook, M. B., Dhalla, I. A., &amp; Juurlink, D. N. (2017). A 1980 letter on the risk of opioid addiction. <i>New England Journal of Medicine, 376</i>(22), 2194–2195. <a href="https://doi.org/10.1056/NEJMc1700150">doi.org/10.1056/NEJMc1700150</a>. The letter: <a href="https://doi.org/10.1056/NEJM198001103020221">Porter &amp; Jick (1980)</a>.</li>
+<li id="r2">Baethge, C., &amp; Jergas, H. (2025). Systematic review and meta-analysis of quotation inaccuracy in medicine. <i>Research Integrity and Peer Review</i>. <a href="https://doi.org/10.1186/s41073-025-00173-z">doi.org/10.1186/s41073-025-00173-z</a>. The earlier review: <a href="https://doi.org/10.7717/peerj.1364">Jergas &amp; Baethge (2015)</a>.</li>
+</ol></section>
+<section class="faq" aria-labelledby="faq"><h2 id="faq">Questions</h2>
+<details><summary>Is the claim checker free?</summary><p>You can start free. Every account gets 100 free credits, and each cited paper checked uses 3. In your own Claude or ChatGPT, connected to Citrello, claim checks use no Citrello credits. The <a href="/check">reference checker</a> is always free.</p></details>
+<details><summary>What's the difference between a reference checker and a claim checker?</summary><p>A reference checker tells you whether the paper exists, whether its DOI is right and whether it was retracted. A claim checker tells you whether that paper supports the sentence you cite it for. You need both.</p></details>
+<details><summary>Can AI tell me if a source supports my claim?</summary><p>It can help you find the problems faster, as long as it reads the paper. Citrello gives Claude passages from the paper's own text, so the answer doesn't rest on the title or on memory. It can still be wrong, so read the passage before you change your sentence.</p></details>
+<details><summary>Is my paper uploaded?</summary><p>No. Your paper stays on your computer. To check a claim, Citrello sends Claude that sentence and short passages of the papers it cites.</p></details>
+<details><summary>Does it work inside Word?</summary><p>Yes. In <a href="/word/">Citrello for Word</a>, click a citation and press "Check the claim".</p></details>
+<details><summary>Will it rewrite my sentences?</summary><p>No. It shows you what the paper says. You decide whether to change the sentence, change the reference or leave it.</p></details>
+</section>
+<section class="cta"><div class="grow"><h2>Check your paper before your reviewer does</h2><p>Start with the free reference check: made-up references, wrong DOIs and retracted papers. Then check your claims.</p></div><a class="btn" href="/check">Check my references</a></section>
+</main>
+<footer>
+  <div class="tiles" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <a class="logo" href="/">citr<span>ello</span></a>
+    <p>References, the sweet part.</p>
+    <nav aria-label="Footer">
+      <a href="/check">Check a paper</a>
+      <a href="/research-map">Research map</a>
+      <a href="/word/">Word</a>
+      <a href="/connect">ChatGPT and Claude</a>
+      <a href="/extension">Extension</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/guides/">Free tools and guides</a>
+      <a href="https://github.com/citrello/citrello">GitHub</a>
+      <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
+      <a href="https://github.com/citrello/citrello/blob/main/LICENSE">Licence (AGPL)</a>
+    </nav>
+    <p class="small">© 2026 Armin Hosseinghorbani. Citrello™ is a trademark of Armin Hosseinghorbani.</p>
+  </div>
+</footer>
+
+<script src="/handoff.js"></script>
+<script>
+// The paper goes to the app inside this browser (handoff.js), which reads it and opens "Check my claims"
+(() => {
+  const $ = (id) => document.getElementById(id), drop = $("drop"), file = $("file"), msg = $("dropMsg");
+  const go = async (f) => {
+    if (!f) return;
+    if (!/\.docx$/i.test(f.name)) {
+      msg.hidden = false;
+      msg.innerHTML = /\.pdf$/i.test(f.name)
+        ? 'Claims are checked in Word files, so choose the .docx version. For a PDF, you can still <a href="/check">check its references</a>.'
+        : "Choose a Word file (.docx).";
+      file.value = "";
+      return;
+    }
+    msg.hidden = true;
+    $("dropText").textContent = "Opening Citrello…";
+    try { await window.citrelloHandoff.put(f); } catch (e) { /* the app opens anyway: choose the paper there */ }
+    location.href = "/app/?check=1&claims=1";
+  };
+  file.onchange = () => go(file.files[0]);
+  ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (ev) => go(ev.dataTransfer.files[0]));
+  addEventListener("pageshow", () => { $("dropText").textContent = "Choose your paper or drag it here"; file.value = ""; });
+})();
+</script>
+</body>
+</html>

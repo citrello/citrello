@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://citrello.app/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://citrello.app/check</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://citrello.app/claim-checker</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://citrello.app/fake-reference-checker</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://citrello.app/doi-checker</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://citrello.app/retraction-checker</loc><lastmod>2026-12-19</lastmod></url>
