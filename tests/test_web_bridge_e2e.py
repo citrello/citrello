@@ -32,7 +32,7 @@ def access_token(email):
     client, p, verifier = B.oauth_sign_in()
     _, _, html = B.call("POST", "/authorize", {**p, "step": "send", "email": email}, form=True)
     code = re.search(r"your code is (\d{6})", html).group(1)
-    _, h, _ = B.call("POST", "/authorize", {**p, "step": "verify", "email": email, "code": code}, form=True)
+    _, h, _ = B.allow(p, email, code)
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h["Location"]).query))
     st, _, raw = B.call("POST", "/token", {"grant_type": "authorization_code", "code": q["code"],
                                            "redirect_uri": p["redirect_uri"], "client_id": client["client_id"],
@@ -834,4 +834,78 @@ def test_sign_up_with_google():
         assert acc["signed_in"] and acc["email"] == email
         r = urllib.request.Request(B.bc.BRIDGE + "/admin/stats", headers={"Authorization": "Bearer testadmin"})
         assert any(x["source"] == "tiktok" for x in json.load(urllib.request.urlopen(r))["signup_sources"])
+        b.close()
+
+
+GSI = ("window.google={accounts:{id:{initialize(o){window.__gsi=o},"
+       "renderButton(el){el.innerHTML='<button id=gbtn>Continue with Google</button>'}}}}")
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
+def test_connecting_claude_opens_the_app_signed_in(browser_name, tmp_path):
+    """Claude's sign-in page: Google (or a code), one button, and both Claude's page and the app are ready."""
+    google_mock = pytest.importorskip("google_mock")
+    from playwright.sync_api import expect, sync_playwright
+    google_mock.start()
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    email = f"conn-{browser_name}-{int(time.time())}@example.com"
+    B.EMAIL = email
+
+    def link():
+        _, p, _ = B.oauth_sign_in(BASE + "/privacy.html", "Claude")  # a page here stands in for Claude's
+        return os.environ["CITRELLO_BRIDGE"].rstrip("/") + "/authorize?" + urllib.parse.urlencode(p)
+    with sync_playwright() as pw:
+        b = getattr(pw, browser_name).launch()
+        ctx = b.new_context(viewport={"width": 1280, "height": 900})
+        ctx.route("https://accounts.google.com/**", lambda r: r.fulfill(status=200, content_type="text/javascript", body=GSI))
+        page = ctx.new_page()
+        wrong = []
+        page.on("console", lambda m: wrong.append(m.text) if m.type == "error" and "Content Security" in m.text else None)
+        page.goto(link())
+        expect(page.locator("#gbtn")).to_be_visible()
+        assert not page.is_checked("#news")
+        page.screenshot(path=f"{shots}/connect-1-{browser_name}.png")
+        page.check("#news")
+        page.evaluate("t => window.__gsi.callback({credential: t})", google_mock.id_token(email))
+        expect(page.get_by_role("heading", name="Let Claude use your library?")).to_be_visible()
+        expect(page.locator(".card")).to_contain_text(email)
+        page.screenshot(path=f"{shots}/connect-2-{browser_name}.png")
+        with ctx.expect_page() as opened:
+            page.click("#go")
+        page.wait_for_url("**/privacy**code=cac_**")                    # Claude's side is finished
+        app = opened.value
+        expect(app.locator("#connLine")).to_contain_text("Claude is connected", timeout=LOAD)
+        expect(app.locator("#connImport")).to_be_visible()
+        expect(app.locator("#welcome")).to_be_hidden()                          # no second sign-up
+        expect(app.locator("#chkDrop")).to_be_visible()                         # Home as always
+        expect(app.locator("#amWho")).to_have_text(email)
+        expect(app.locator("#setupCard")).to_contain_text("Claude connected")
+        assert "cct_" not in app.url
+        app.screenshot(path=f"{shots}/connect-3-{browser_name}.png")
+        app.click("#connImport")
+        expect(app.locator("#importPanel")).to_be_visible()
+        app.close()
+        # connecting again, with a code: the browser is signed in already and stays so
+        page.goto(link())
+        page.fill("#email", email)
+        page.get_by_role("button", name="Email me a code").click()
+        page.fill("#code", re.search(r"your code is (\d{6})", page.content()).group(1))
+        page.get_by_role("button", name="Continue").click()
+        with ctx.expect_page() as opened:
+            page.click("#go")
+        expect(opened.value.locator("#connLine")).to_contain_text("Claude is connected", timeout=LOAD)
+        assert not wrong, wrong
+        ctx.close()
+        # on a phone a second page could take the place of the sign-in: the button only allows
+        ctx = b.new_context(**pw.devices["iPhone 13"])
+        ctx.route("https://accounts.google.com/**", lambda r: r.fulfill(status=200, content_type="text/javascript", body=GSI))
+        page = ctx.new_page()
+        page.goto(link())
+        expect(page.locator("#gbtn")).to_be_visible()
+        page.screenshot(path=f"{shots}/connect-phone-{browser_name}.png")
+        page.evaluate("t => window.__gsi.callback({credential: t})", google_mock.id_token(email))
+        expect(page.locator("#go")).to_have_text("Allow")
+        page.click("#go")
+        page.wait_for_url("**/privacy**code=cac_**")
+        assert len(ctx.pages) == 1
         b.close()

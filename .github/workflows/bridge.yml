@@ -83,7 +83,7 @@ jobs:
             --var ANTHROPIC_BASE_URL:http://127.0.0.1:8799 --var ANTHROPIC_API_KEY:test-key \
             --var STRIPE_API_BASE:http://127.0.0.1:8798 --var STRIPE_SECRET_KEY:rk_test_mock \
             --var REVIEWER_CODE:24681357 --var OPENAI_APPS_CHALLENGE:tok123 --var DOI_ORG_BASE:http://127.0.0.1:8797 \
-            --var GOOGLE_CLIENT_ID:test-client.apps.googleusercontent.com --var GOOGLE_CERTS_URL:http://127.0.0.1:8796/certs > wrangler.log 2>&1 &
+            --var GOOGLE_CLIENT_ID:test-client.apps.googleusercontent.com --var GOOGLE_CERTS_URL:http://127.0.0.1:8796/certs --var GOOGLE_BUTTON_URL:http://127.0.0.1:8796/button --var 'APP_URL:http://localhost:8099/app/?bridge=http://localhost:8787' > wrangler.log 2>&1 &
           for i in $(seq 60); do curl -sf http://localhost:8787/ > /dev/null && break; sleep 1; done
           (cd ../site/public && python -m http.server 8099 > /dev/null 2>&1 &)
           sleep 1

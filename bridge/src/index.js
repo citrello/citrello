@@ -30,6 +30,7 @@ const ACCESS_TTL = 3600;               // 1 hour
 const REFRESH_TTL = 180 * 86400;       // 180 days
 const LOGIN_CODE_TTL = 600;            // 10 minutes
 const AUTH_CODE_TTL = 300;             // 5 minutes
+const TICKET_TTL = 600;                // 10 minutes: the connecting page's tickets
 const MAX_CODES_PER_HOUR = 5;
 const MAX_CODE_ATTEMPTS = 5;
 const SCOPE = "citrello";
@@ -379,14 +380,15 @@ function apiAuthConfig(env) {
   return json({ google_client_id: env.GOOGLE_CLIENT_ID || null });
 }
 
+// What they agreed to on a sign-up screen (the app's or the connecting page): the terms, and the emails if ticked.
+async function noteAgreed(env, user, b) {
+  const yes = (v) => v === true || v === "true" || v === "1";
+  if (yes(b.terms)) await env.DB.prepare("UPDATE users SET terms_at = ? WHERE id = ? AND terms_at IS NULL").bind(now(), user.id).run();
+  if (yes(b.newsletter)) { await setNewsletter(env, user.id, true); user.newsletter = 1; }
+}
+
 async function newDevice(env, user, b) {
-  if (b.terms === true || b.terms === "true" || b.terms === "1") {  // when they ticked "I agree to the terms"
-    await env.DB.prepare("UPDATE users SET terms_at = ? WHERE id = ? AND terms_at IS NULL").bind(now(), user.id).run();
-  }
-  if (b.newsletter === true || b.newsletter === "true" || b.newsletter === "1") {
-    await setNewsletter(env, user.id, true);
-    user.newsletter = 1;
-  }
+  await noteAgreed(env, user, b);
   const token = "cdt_" + randomToken(32);
   const deviceId = "d_" + randomToken(12);
   const t = now();
@@ -396,6 +398,34 @@ async function newDevice(env, user, b) {
     .bind(deviceId, user.id, clip(b.device_name, 80), clip(b.platform, 80), clip(b.app_version, 40),
           await hashHex(token), t, t).run();
   return json({ token, device_id: deviceId, user: userPublic(user) });
+}
+
+// Single-use tickets of the connecting page (see migrations/0016_connect_tickets.sql).
+async function newTicket(env, kind, userId, clientId) {
+  const t = "cct_" + randomToken(32);
+  await env.DB.prepare("INSERT INTO connect_tickets (token_hash, kind, user_id, client_id, expires_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(await hashHex(t), kind, userId, clientId, now() + TICKET_TTL).run();
+  return t;
+}
+async function useTicket(env, kind, ticket) {
+  const row = await env.DB.prepare("DELETE FROM connect_tickets WHERE token_hash = ? AND kind = ? RETURNING *")
+    .bind(await hashHex(String(ticket || "")), kind).first();
+  if (!row || row.expires_at < now()) return null;
+  const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(row.user_id).first();
+  return user && { user, client_id: row.client_id };
+}
+
+// The web app, opened by "Allow and open Citrello": signed in with the page's ticket. `current`: the account already
+// signed in in that browser; it stays, and the answer says whether it is the same one.
+async function apiAuthTicket(request, env) {
+  const b = await readBody(request);
+  const t = await useTicket(env, "app", b.ticket);
+  if (!t) throw new HttpError(400, "ticket_expired", "This link has expired. Please sign in.");
+  if (b.current) {
+    const same = String(b.current).toLowerCase() === t.user.email.toLowerCase();
+    return json({ already: true, same, ...(same ? {} : { email: t.user.email }) });
+  }
+  return newDevice(env, t.user, b);
 }
 
 async function apiMe(request, env) {
@@ -444,6 +474,7 @@ async function apiDeleteAccount(request, env) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM oauth_tokens WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM oauth_codes WHERE user_id = ?").bind(d.user_id),
+    env.DB.prepare("DELETE FROM connect_tickets WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM devices WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM activity_days WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM login_codes WHERE email = ?").bind(user ? user.email : ""),
@@ -532,6 +563,25 @@ async function getClient(env, id) {
 const AUTH_PARAMS = ["response_type", "client_id", "redirect_uri", "state", "code_challenge",
                      "code_challenge_method", "scope", "resource"];
 
+// Google's button works only on addresses listed for our client ID ("Authorised JavaScript origins"). Ask Google
+// whether it draws it for this one, so the page never shows a button that doesn't work (remembered for ten minutes).
+let googleHere = null, googleHereAt = 0;
+async function googleReady(env, origin) {
+  if (!env.GOOGLE_CLIENT_ID) return "";
+  if (googleHere === null || env.GOOGLE_BUTTON_URL || now() - googleHereAt > 600) {
+    try {
+      const r = await fetch((env.GOOGLE_BUTTON_URL || "https://accounts.google.com/gsi/button") +
+        `?type=standard&client_id=${encodeURIComponent(env.GOOGLE_CLIENT_ID)}&iframe_id=c&cas=c`,
+        { headers: { Referer: origin + "/" }, signal: AbortSignal.timeout(2500) });
+      googleHere = r.status === 200;
+      await r.body?.cancel();
+    } catch { googleHere = false; }
+    googleHereAt = now();
+  }
+  return googleHere ? env.GOOGLE_CLIENT_ID : "";
+}
+
+// Sign in (Google or an emailed code), then one button that allows the connection and opens the web app, signed in.
 async function authorize(request, env) {
   const input = request.method === "POST" ? await readBody(request)
     : Object.fromEntries(new URL(request.url).searchParams);
@@ -556,33 +606,59 @@ async function authorize(request, env) {
   }
 
   const step = request.method === "POST" ? input.step : "start";
+  const origin = new URL(request.url).origin;
+  const ai = aiOf({ name: client.name, redirect_uris: client.redirect_uris });
+  const known = ai === "claude" || ai === "chatgpt" ? ai : "";
+  const news = input.newsletter === "1";
+  const show = async (o) => pages.authorize({ params, client, ai: known, news,
+    ...(o.step === "start" ? { google: await googleReady(env, origin) } : {}), ...o });
+  const from = known ? "connect_" + known : "other_ai";  // signed up while connecting their AI
+  const signedIn = async (user) => {
+    await noteAgreed(env, user, { terms: true, newsletter: news });  // "By continuing, you agree" is above the buttons
+    const app = env.APP_URL || "https://citrello.app/app/";
+    return show({ step: "allow", email: user.email, ticket: await newTicket(env, "allow", user.id, client.id),
+      app: `${app}#connected=${known || "ai"}.${await newTicket(env, "app", user.id, client.id)}` });
+  };
   if (step === "send") {
     try {
-      const res = await sendLoginCode(env, input.email, `connector_${aiOf(client)}`);
-      return pages.authorize({ params, client, step: "code", email: res.email,
-        info: res.code ? `Development mode: your code is ${res.code}` : "" });
+      const res = await sendLoginCode(env, input.email, `connector_${ai}`);
+      return show({ step: "code", email: res.email, info: res.code ? `Development mode: your code is ${res.code}` : "" });
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
-      return pages.authorize({ params, client, step: "start", email: input.email, error: e.message });
+      return show({ step: "start", email: input.email, error: e.message });
     }
   }
   if (step === "verify") {
     let user;
+    try { user = await checkLoginCode(env, input.email, input.code, from); }
+    catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+      return show({ step: "code", email: input.email, error: e.message });
+    }
+    return signedIn(user);
+  }
+  if (step === "google") {
+    let user;
     try {
-      const ai = aiOf({ name: client.name, redirect_uris: client.redirect_uris });  // signed up while connecting their AI
-      user = await checkLoginCode(env, input.email, input.code, ai === "claude" || ai === "chatgpt" ? "connect_" + ai : "other_ai");
+      const g = await googleEmail(env, input.credential);
+      user = await userFor(env, g.email, g.name, from);
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
-      return pages.authorize({ params, client, step: "code", email: input.email, error: e.message });
+      return show({ step: "start", error: e.message });
     }
+    return signedIn(user);
+  }
+  if (step === "allow") {
+    const t = await useTicket(env, "allow", input.ticket);
+    if (!t || t.client_id !== client.id) return show({ step: "start", error: "That took too long. Please sign in again." });
     const code = "cac_" + randomToken(32);
     await env.DB.prepare(`INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, challenge, scope, expires_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .bind(await hashHex(code), client.id, user.id, params.redirect_uri, params.code_challenge,
+      .bind(await hashHex(code), client.id, t.user.id, params.redirect_uri, params.code_challenge,
             params.scope || SCOPE, now() + AUTH_CODE_TTL).run();
-    return back({ code, iss: new URL(request.url).origin });
+    return back({ code, iss: origin });
   }
-  return pages.authorize({ params, client, step: "start" });
+  return show({ step: "start" });
 }
 
 async function clientFromTokenRequest(request, env, b) {
@@ -1300,6 +1376,7 @@ async function route(request, env, ctx) {
   if (path === "/api/auth/verify" && m === "POST") return apiAuthVerify(request, env);
   if (path === "/api/auth/google" && m === "POST") return apiAuthGoogle(request, env);
   if (path === "/api/auth/config" && m === "GET") return apiAuthConfig(env);
+  if (path === "/api/auth/ticket" && m === "POST") return apiAuthTicket(request, env);
   if (path === "/api/me" && (m === "GET" || m === "POST")) return apiMe(request, env);
   if (path === "/api/signout" && m === "POST") return apiSignOut(request, env);
   if (path === "/api/account/delete" && m === "POST") return apiDeleteAccount(request, env);
@@ -1375,6 +1452,7 @@ export default {
     const t = now();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM oauth_codes WHERE expires_at < ?").bind(t),
+      env.DB.prepare("DELETE FROM connect_tickets WHERE expires_at < ?").bind(t),
       env.DB.prepare("DELETE FROM oauth_tokens WHERE expires_at < ?").bind(t),
       env.DB.prepare("DELETE FROM login_codes WHERE window_start < ? AND expires_at < ?").bind(t - 86400, t),
       // installs not seen for two years are forgotten

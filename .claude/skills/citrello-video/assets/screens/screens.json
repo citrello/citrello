@@ -202,210 +202,6 @@
     ]
    }
   },
-  "word-sign-in": {
-   "group": "word",
-   "shows": "The panel's first screen: sign in, or try it with sample papers",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "email": [
-     75,
-     298,
-     930,
-     115
-    ],
-    "try": [
-     75,
-     817,
-     569,
-     103
-    ]
-   }
-  },
-  "word-search-cite": {
-   "group": "word",
-   "shows": "Search your library and press Cite",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "search": [
-     36,
-     132,
-     1008,
-     114
-    ],
-    "cite": [
-     885,
-     290,
-     159,
-     87
-    ],
-    "settings": [
-     954,
-     15,
-     102,
-     102
-    ]
-   }
-  },
-  "word-suggest": {
-   "group": "word",
-   "shows": "Type an author's name: Citrello offers the paper",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "suggestion": [
-     36,
-     276,
-     1008,
-     248
-    ],
-    "cite": [
-     849,
-     393,
-     159,
-     87
-    ]
-   }
-  },
-  "word-papers": {
-   "group": "word",
-   "shows": "The papers this document cites come first; the line suggests the next step",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "document": [
-     36,
-     451,
-     1008,
-     309
-    ],
-    "tip": [
-     36,
-     270,
-     1008,
-     99
-    ]
-   }
-  },
-  "word-citation": {
-   "group": "word",
-   "shows": "Click a citation: page number, check the claim, find another",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "paper": [
-     36,
-     132,
-     1008,
-     226
-    ],
-    "find": [
-     36,
-     388,
-     1008,
-     114
-    ]
-   }
-  },
-  "word-settings": {
-   "group": "word",
-   "shows": "Settings: the style, the reference list, credits",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "style": [
-     36,
-     226,
-     1008,
-     111
-    ],
-    "list": [
-     844,
-     516,
-     200,
-     103
-    ],
-    "document": [
-     849,
-     694,
-     195,
-     103
-    ]
-   }
-  },
-  "word-open-existing": {
-   "group": "word",
-   "shows": "A document with other citations: Citrello offers to bring them in",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "bring": [
-     36,
-     1020,
-     1008,
-     121
-    ],
-    "later": [
-     36,
-     1165,
-     1008,
-     121
-    ],
-    "numbers": [
-     36,
-     325,
-     1008,
-     130
-    ]
-   }
-  },
-  "word-brought-in": {
-   "group": "word",
-   "shows": "Done: live citations, and every change is tracked",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "done": [
-     36,
-     132,
-     1008,
-     454
-    ]
-   }
-  },
-  "word-document-check": {
-   "group": "word",
-   "shows": "This document: what was found and fixed",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "document": [
-     36,
-     150,
-     1008,
-     212
-    ]
-   }
-  },
   "app-sign-up": {
    "group": "app",
    "shows": "First visit: Google, an email code, or just looking",
@@ -959,6 +755,246 @@
      45
     ]
    }
+  },
+  "word-sign-in": {
+   "group": "word",
+   "shows": "The panel's first screen: sign in, or try it with sample papers",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "email": [
+     75,
+     298,
+     930,
+     115
+    ],
+    "try": [
+     75,
+     817,
+     569,
+     103
+    ]
+   }
+  },
+  "word-search-cite": {
+   "group": "word",
+   "shows": "Search your library and press Cite",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "search": [
+     36,
+     132,
+     1008,
+     114
+    ],
+    "cite": [
+     885,
+     290,
+     159,
+     87
+    ],
+    "settings": [
+     954,
+     15,
+     102,
+     102
+    ]
+   }
+  },
+  "word-suggest": {
+   "group": "word",
+   "shows": "Type an author's name: Citrello offers the paper",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "suggestion": [
+     36,
+     276,
+     1008,
+     248
+    ],
+    "cite": [
+     849,
+     393,
+     159,
+     87
+    ]
+   }
+  },
+  "word-papers": {
+   "group": "word",
+   "shows": "The papers this document cites come first; the line suggests the next step",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "document": [
+     36,
+     451,
+     1008,
+     309
+    ],
+    "tip": [
+     36,
+     270,
+     1008,
+     99
+    ]
+   }
+  },
+  "word-citation": {
+   "group": "word",
+   "shows": "Click a citation: page number, check the claim, find another",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "paper": [
+     36,
+     132,
+     1008,
+     226
+    ],
+    "find": [
+     36,
+     388,
+     1008,
+     114
+    ]
+   }
+  },
+  "word-settings": {
+   "group": "word",
+   "shows": "Settings: the style, the reference list, credits",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "style": [
+     36,
+     226,
+     1008,
+     111
+    ],
+    "list": [
+     844,
+     516,
+     200,
+     103
+    ],
+    "document": [
+     849,
+     694,
+     195,
+     103
+    ]
+   }
+  },
+  "word-open-existing": {
+   "group": "word",
+   "shows": "A document with other citations: Citrello offers to bring them in",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "bring": [
+     36,
+     1020,
+     1008,
+     121
+    ],
+    "later": [
+     36,
+     1165,
+     1008,
+     121
+    ],
+    "numbers": [
+     36,
+     325,
+     1008,
+     130
+    ]
+   }
+  },
+  "word-brought-in": {
+   "group": "word",
+   "shows": "Done: live citations, and every change is tracked",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "done": [
+     36,
+     132,
+     1008,
+     454
+    ]
+   }
+  },
+  "word-document-check": {
+   "group": "word",
+   "shows": "This document: what was found and fixed",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "document": [
+     36,
+     150,
+     1008,
+     212
+    ]
+   }
+  },
+  "word-checking": {
+   "group": "word",
+   "shows": "The moment the panel opens: it says it is checking the document",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {}
+  },
+  "word-found-problems": {
+   "group": "word",
+   "shows": "What the check found, by kind, with Show me",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {}
+  },
+  "app-connect-allow": {
+   "group": "app",
+   "shows": "Connecting Claude: one button allows it and opens Citrello, signed in",
+   "size": [
+    2560,
+    1800
+   ],
+   "spots": {}
+  },
+  "app-connected": {
+   "group": "app",
+   "shows": "Home right after connecting Claude: import your library to check your claims",
+   "size": [
+    2560,
+    1800
+   ],
+   "spots": {}
   }
  }
 }

@@ -333,7 +333,7 @@
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || "The cloud copy couldn't be restored.");
     if (typeof loadLibrary === "function") loadLibrary();
-    if (typeof toast === "function") toast(`Your library is back: ${d.items} references from your cloud copy`);
+    if (d.items && typeof toast === "function") toast(`Your library is back: ${d.items} references from your cloud copy`);
     return d;
   }
   async function cloudSync(why) {

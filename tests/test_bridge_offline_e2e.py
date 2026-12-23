@@ -77,7 +77,7 @@ def _account(device_name="Chrome on Mac (web app)"):
         e2e.EMAIL = old
     _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": email}, form=True)
     c = re.search(r"your code is (\d{6})", html).group(1)
-    _, h, _ = call("POST", "/authorize", {**p, "step": "verify", "email": email, "code": c}, form=True)
+    _, h, _ = e2e.allow(p, email, c)
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h["Location"]).query))
     tok = json.loads(call("POST", "/token", {"grant_type": "authorization_code", "code": q["code"], "redirect_uri": p["redirect_uri"],
                                              "client_id": client["client_id"], "code_verifier": verifier}, form=True)[2])

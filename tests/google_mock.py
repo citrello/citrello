@@ -45,7 +45,7 @@ def other_key():
 class _H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         data = json.dumps(jwks()).encode()
-        self.send_response(200 if self.path.startswith("/certs") else 404)
+        self.send_response(200 if self.path.startswith(("/certs", "/button")) else 404)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
