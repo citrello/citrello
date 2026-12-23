@@ -66,7 +66,9 @@
     return i;
   }
   const cursorPos = () => (inCC ? startOf(inCC) : startOf(anchor.seg) + anchor.off);
+  let picked = null;          // text selected by the add-in: [start, end], until the cursor moves
   function setCursor(pos, cc) {
+    picked = null;
     inCC = cc || null;
     if (cc) return;
     const i = splitAt(pos), seg = { k: "t", t: "" };
@@ -123,7 +125,7 @@
       segs.splice(i, 0, seg);
       return new CC(seg);
     }
-    select() { setCursor(this.s, this.inCC); fire(); }
+    select() { setCursor(this.s, this.inCC); if (this.e > this.s && !this.inCC) picked = [this.s, this.e]; fire(); }
     insertComment(text) { const c = { text, on: flat().slice(this.s, this.e) }; comments.push(c); return { content: text }; }
   }
 
@@ -181,7 +183,7 @@
         },
         getComments() { return { items: comments.map((c) => ({ content: c.text })), load() { return this; } }; },
         get paragraphs() { return { items: paraSpans().map(([a, b], k) => new Para(a, b, k)), load() { return this; } }; } },
-      getSelection: () => { const p = cursorPos(); return new Range(p, p, inCC); },
+      getSelection: () => { const p = cursorPos(); if (picked) return new Range(picked[0], picked[1]); return new Range(p, p, inCC); },
       get contentControls() {
         return { items: segs.filter((s) => s.k === "cc").map((s) => new CC(s)), load() { return this; } };
       },
@@ -216,6 +218,8 @@
     text: flat,
     before: () => flat().slice(0, cursorPos()),
     end() { setCursor(flat().length); fire(); },
+    pick(t) { const i = flat().indexOf(t); new Range(i, i + t.length).select(); },
+    clickText(t, off = 1) { setCursor(flat().indexOf(t) + off); fire(); },
     clickControl(n) { setCursor(0, segs.filter((s) => s.k === "cc")[n]); fire(); },
     controls: () => segs.filter((s) => s.k === "cc").map((s) => ({ tag: s.tag, title: s.title, text: ccText(s),
       runs: s.runs.map((r) => ({ t: r.t, ...r.font })) })),
@@ -227,6 +231,7 @@
     tracking: () => tracking,
     load(doc) {  // a real document: its .docx (base64) and each paragraph's text and XML, as Word would give them
       segs.length = 0;
+      window.Office.context.document.url = doc.url || "";
       fileBytes = Uint8Array.from(atob(doc.file), (c) => c.charCodeAt(0));
       paraXml = doc.paragraphs.map((p) => p.xml);
       doc.paragraphs.forEach((p, k) => {  // content controls in the document stay content controls

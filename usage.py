@@ -149,7 +149,6 @@ REQUESTS = [(re.compile(rx), name) for rx, name in (
     (r"POST /api/word/install$", "word_tab_install"),
     (r"POST /api/word/cite$", "word_tab_cite"),
     (r"POST /api/doc/update(-file)?$", "word_doc_update"),
-    (r"POST /api/word-addin/(plan|convert)$", "word_convert"),
     (r"POST /api/word-addin/suggest$", "word_suggest"),
     (r"POST /api/account/verify$", "sign_in"),
 )]

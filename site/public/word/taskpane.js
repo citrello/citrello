@@ -30,6 +30,7 @@
 
   // ---------- the panel's pages: your papers (home), the citation clicked, the document, settings, plans ----------
   const TITLES = { cite: "This citation", doc: "This document", settings: "Settings", plans: "Plans" };
+  let stayHome = false;  // the next look at the cursor doesn't open its citation: something at home comes first
   let page = "home", before = "home", leftCitation = null;  // leftCitation: Back was pressed while in that citation
   function go(to) {
     if (to === "plans" && page !== "plans") before = page;
@@ -37,7 +38,7 @@
     page = to;
     for (const [id, name] of [["pgHome", "home"], ["pgCite", "cite"], ["pgDoc", "doc"], ["pgSettings", "settings"], ["pgPlans", "plans"]]) show(id, name === to);
     $("top").classList.toggle("home", to === "home");
-    show("back", to !== "home"); show("pageTitle", to !== "home");
+    show("back", to !== "home"); show("pageTitle", to !== "home"); show("logo", to === "home");
     $("pageTitle").textContent = TITLES[to] || "";
     show("refresh", to === "home"); show("gear", to === "home");
     drawCredits();
@@ -50,6 +51,7 @@
         show("aboveList", to === "home");
         search();
       }
+      show("homeFind", !["found", "busy"].includes(opening));
     }
     if (moved) window.scrollTo(0, 0);
   }
@@ -190,7 +192,7 @@
     drawCredits();
     await readDocument().catch(() => {});
     search();
-    checkDocument().catch((e) => { docBusy = false; docSay(esc(e.message), "err"); });
+    openDocument();
     if (!demo) loadQuota();
     if (!demo && !pulling) pulling = setInterval(() => pullLibrary(true), 5 * 60 * 1000);  // new references arrive by themselves
   }
@@ -281,7 +283,7 @@
   }
   function who(it) { return `${esc(it.authors || "No author")}${it.year ? " (" + esc(it.year) + ")" : ""}`; }
   function renderResults(ul, items, opts = {}) {
-    const verb = current ? "Add" : "Cite";
+    const verb = current && !current.foreign ? "Add" : "Cite";
     ul.innerHTML = items.map((it) => `<li title="${esc(titleText(it.title))}"><div><span class="who">${who(it)}</span><span class="t">${titleHtml(it.title)}</span></div>` +
       `<button data-key="${esc(it.key)}" title="${verb === "Add" ? "Add this paper to the citation you're in" : "Insert a citation at the cursor"}">${verb}</button></li>`).join("");
     ul.querySelectorAll("button[data-key]").forEach((b) => { b.onclick = () => cite([b.dataset.key], opts); });
@@ -312,10 +314,10 @@
   function drawTip() {
     show("demoBar", demo);
     $("demoText").textContent = citedNow ? "Like it? Sign in free to cite your own papers" : "Sample papers. Sign in to use your own";
-    const n = docProblems, p = docPlan;
+    const n = opening === "done" ? docIssues.filter((i) => !i.un).length : docProblems, p = docPlan;
     const tips = [
       citedNow && docCount && !docHasList && { id: "list", text: "Add the reference list at the end", run: addList },
-      p && p.citations && { id: "convert", text: `${p.citations} citation${p.citations === 1 ? "" : "s"} from ${Object.keys(p.by).join(", ")}: make ${p.citations === 1 ? "it" : "them"} Citrello's`, run: () => go("doc") },
+      p && p.citations && !later() && { id: "convert", text: p.citations === 1 ? "1 citation isn't Citrello's: bring it in" : `${p.citations} citations aren't Citrello's: bring them in`, run: askBringIn },
       n && { id: "problems", warn: true, text: `${n} thing${n === 1 ? "" : "s"} to check in this document`, run: () => go("doc") },
     ];
     tipNow = tips.find((t) => t && !hiddenTips.has(t.id)) || null;
@@ -346,6 +348,8 @@
   // Insert a citation at the cursor, or add the papers to the citation the cursor is in
   async function cite(keys, opts = {}) {
     say("");
+    if (current && current.foreign && current.strict) return say("The cursor is inside a citation that isn't Citrello's. Click next to it first, or bring the document into Citrello.");
+    let placed = null;
     const items = await itemsFor(keys);
     keys.forEach((k) => { if (!items.some((it) => it.key === k) && docCsl.has(k)) items.push({ key: k, csl: docCsl.get(k) }); });  // cited here, not in the library
     if (!items.length) return say("That reference isn't in your library any more.");
@@ -355,6 +359,7 @@
         const sel = ctx.document.getSelection();
         const inside = sel.parentContentControlOrNullObject;
         inside.load("tag");
+        sel.load("text");
         await ctx.sync();
         const p = !inside.isNullObject && payloadOf(inside.tag);
         if (p) {  // add to this citation (no duplicates)
@@ -362,7 +367,9 @@
           items.filter((it) => !have.has(it.key)).forEach((it) => p.citationItems.push({ id: it.key, itemData: it.csl }));
           inside.tag = TAG + b64(p);
         } else {
-          let at = sel;
+          // text that is selected stays, unless it's the typed citation this paper is for ("Find it")
+          placed = fixing && (sel.text || "").trim() === fixing.text ? fixing : null;
+          let at = placed ? sel : sel.getRange("End");
           if (opts.replaceTail) {  // "Wang et al. (" typed: the citation takes the "(" and what follows
             const hits = opts.replaceTail.range.search("(", { matchCase: true });
             hits.load("items");
@@ -384,6 +391,10 @@
       });
       items.forEach((it) => { const i = justCited.indexOf(it.key); if (i >= 0) justCited.splice(i, 1); justCited.push(it.key); });
       citedNow = true;
+      if (placed) { docPlan.unmatched = docPlan.unmatched.filter((u) => u !== placed); docIssues = docIssues.filter((i) => i.un !== placed); }
+      fixing = null;
+      if (opening === "done" && !docPlan.unmatched.length) opening = null;
+      drawOpening();
       $("q").value = "";  // the next paper is another search
       await refresh();
       await updateContext();
@@ -508,17 +519,21 @@
         inside.load("tag");
         const para = sel.paragraphs.getFirst();
         const before = para.getRange("Start").expandTo(sel.getRange("Start"));
-        before.load("text"); para.load("text");
+        before.load("text"); para.load("text"); sel.load("text");
         await ctx.sync();
         ctxInfo = { tag: inside.isNullObject ? null : inside.tag, before: before.text || "", range: before };
-        const p = ctxInfo.tag && payloadOf(ctxInfo.tag);
+        const own = ctxInfo.tag && payloadOf(ctxInfo.tag), at = (before.text || "").length;
+        const other = own ? null : foreignAt(ctxInfo.tag || "", para.text || "", at, !!(sel.text || "").trim());
+        const p = own || (other && other.payload);
         const same = current && p && current.payload.citationID === p.citationID;
-        current = p ? { tag: ctxInfo.tag, payload: p, paragraph: para.text || "", at: (before.text || "").length } : null;
+        current = p ? { tag: ctxInfo.tag, payload: p, paragraph: para.text || "", at, ...(other ? { foreign: true, strict: other.strict } : {}) } : null;
         if (!same) claimShown = null;
       });
     } catch { current = null; }
+    if (stayHome && current) leftCitation = current.payload.citationID;
+    stayHome = false;
     if (!current || current.payload.citationID !== leftCitation) leftCitation = null;
-    if (page === "home" || page === "cite") go(papersPage());  // settings and the document page stay until Back
+    if (opening !== "busy" && (page === "home" || page === "cite")) go(papersPage());  // settings and the document page stay until Back
     renderCurrent();
     drawPapers();
     if (!current && ctxInfo) await suggest(ctxInfo);
@@ -526,25 +541,56 @@
     drawTip();
   }
 
+  // A citation that isn't Citrello's, at the cursor: the last check of the document says where they are and what they
+  // cite (docconvert.py). Its papers are shown and can be checked; editing it needs the document brought in first.
+  function foreignAt(tag, text, at, selected) {
+    const mine = (c, strict) => ({ strict, payload: { citationID: `other:${c.s}:${c.text}`, citationItems: c.items.map((ci) =>
+      ({ ...ci, itemData: ((docPlan.papers || {})[ci.id] || {}).csl || {} })) } });
+    if (docPlan && docPlan.paragraphs.length && text) {
+      const sig = sigOf(text), here = docPlan.paragraphs.filter((t) => t.sig === sig);
+      const known = here.length ? here.slice(0, 1) : docPlan.paragraphs;  // edited since the check: by the citation's own text
+      for (const c of known.flatMap((t) => t.cites || [])) {
+        const n = c.text.length;
+        if (!n || (!here.length && n < 4)) continue;
+        let seen = false;
+        for (let i = text.indexOf(c.text); i >= 0; i = text.indexOf(c.text, i + 1)) {
+          if (here.length && sigOf(text.slice(0, i)).length !== c.s) continue;  // the same words elsewhere in it
+          seen = true;
+          const strict = i < at && at < i + n;
+          if (strict || (n < 3 && at >= i && at <= i + n) || (selected && at >= i && at < i + n)) return mine(c, strict);
+        }
+        const pos = sigOf(text.slice(0, at)).length;
+        if (here.length && !seen && c.s < pos && pos < c.e) return mine(c, true);
+      }
+    }
+    const m = /^MENDELEY_CITATION(?:_v\d+)?_(.+)$/i.exec(tag);  // these carry their papers' details themselves
+    const p = m && unb64(m[1]), items = ((p && p.citationItems) || []).filter((ci) => ci.itemData);
+    return items.length ? { strict: true, payload: { citationID: "other:" + (p.citationID || tag.slice(-24)), citationItems: items.map((ci) =>
+      ({ id: String(ci.id || ci.itemData.id || ""), itemData: ci.itemData, ...(ci.locator ? { locator: ci.locator } : {}) })) } } : null;
+  }
+
   async function renderCurrent() {
     if (!current) return;
     renderClaim();
-    const its = current.payload.citationItems;
+    const its = current.payload.citationItems, foreign = !!current.foreign;
+    show("foreignBadge", foreign); show("citeFind", !foreign);
+    show("foreignBox", foreign && !!(docPlan && docPlan.citations));
     $("claimCost").textContent = `${its.length * ((quota && quota.costs && quota.costs.claim) || 3)} credits`;  // 3 for each paper
     $("curList").innerHTML = its.map((ci, i) => {
       const c = ci.itemData || {}, ny = nameYear(c);
       const names = (c.author || []).map((x) => x.literal || [x.given, x.family].filter(Boolean).join(" ")).filter(Boolean);
       const link = c.DOI ? "https://doi.org/" + c.DOI : /^https?:/.test(c.URL || "") ? c.URL : "";
       return `<li><div><span class="who">${who(ny)}</span><span class="t">${titleHtml(c.title)}</span>` +
-        `<div class="links"><button class="link" data-edit="${i}" aria-expanded="false">${ci.locator ? `Page ${esc(ci.locator)}` : "Add page"}</button>` +
-        `<button class="link" data-rm="${i}" title="Remove this paper from the citation">Remove</button>` +
+        `<div class="links">` + (foreign ? inLibraryHtml(ci.id) : `<button class="link" data-edit="${i}" aria-expanded="false">${ci.locator ? `Page ${esc(ci.locator)}` : "Add page"}</button>` +
+        `<button class="link" data-rm="${i}" title="Remove this paper from the citation">Remove</button>`) +
         `${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Open paper</a>` : ""}</div>` +
-        `<div class="edit small hidden" id="edit${i}">` +
+        (foreign ? "</div></li>" : `<div class="edit small hidden" id="edit${i}">` +
         `<label>Page <input type="text" data-loc="${i}" value="${esc(ci.locator || "")}" placeholder="e.g. 12–14" style="width:110px"></label>` +
         `<label class="chk"><input type="checkbox" data-sup="${i}" ${ci["suppress-author"] ? "checked" : ""}> Leave the author's name out (I wrote it in the sentence)</label>` +
         `<p class="muted">${names.length ? esc(names.join(", ")) + "<br>" : ""}${c["container-title"] ? "<i>" + esc(c["container-title"]) + "</i>" : ""}` +
-        `${c.volume ? ", " + esc(c.volume) : ""}${c.issue ? "(" + esc(c.issue) + ")" : ""}${c.page ? ", " + esc(c.page) : ""}</p></div></div></li>`;
+        `${c.volume ? ", " + esc(c.volume) : ""}${c.issue ? "(" + esc(c.issue) + ")" : ""}${c.page ? ", " + esc(c.page) : ""}</p></div></div></li>`);
     }).join("");
+    $("curList").querySelectorAll("[data-lib]").forEach((b) => { b.onclick = () => { b.disabled = true; addPapers([b.dataset.lib]).then(() => { say("Added to your library."); renderCurrent(); }).catch((e) => { b.disabled = false; say(e.message); }); }; });
     $("curList").querySelectorAll("[data-edit]").forEach((b) => { b.onclick = () => {
       const box = $("edit" + b.dataset.edit), open = box.classList.toggle("hidden") === false;
       b.setAttribute("aria-expanded", String(open));
@@ -575,6 +621,13 @@
       await updateContext();
     } catch (e) { say("Couldn't change the citation: " + e.message); }
   }
+
+  function inLibraryHtml(key) {
+    const p = docPlan && (docPlan.papers || {})[key];
+    if (!p || demo) return "";
+    return p.lib ? '<span class="muted">In your library</span>' : `<button class="link" data-lib="${esc(key)}">Add to my library</button>`;
+  }
+  $("foreignIn").onclick = () => askBringIn();
 
   let lastSuggestFor = "";
   async function suggest(info) {
@@ -610,6 +663,7 @@
     if (!docBusy || path !== "/api/doccheck/" + docCheck) return;
     try {
       const st = JSON.parse(body);
+      if (st.step) drawReading(st);
       if (st.step) docSay(`<p class="small"><span class="spinner"></span>${esc(st.step)}${st.n ? ` (${st.i} of ${st.n})` : ""}…</p>`);
     } catch {}
   }
@@ -633,18 +687,219 @@
     });
   }
   function wireAgain() { $("docAgain").onclick = () => checkDocument().catch((e) => docSay(esc(e.message), "err")); }
-  async function checkDocument() {
+  // ----- opening a document whose citations aren't Citrello's (another program's, or typed by hand) -----
+  // "reading" (the check runs; citing already works), "found" (what's in it, and the offer to bring it in), "busy",
+  // "done" (what still needs the writer), "failed", or null. "Not now" is kept in the document: it isn't asked again.
+  let opening = null, broughtIn = null, fixing = null;
+  const later = () => settings().get("citrelloOpening") === "later";
+  const many = (n, one, more) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : more || one + "s"}`;
+  async function openDocument() {
+    opening = null; broughtIn = fixing = texts = null;
+    drawOpening();
+    try { await checkDocument(true); }
+    catch (e) { docBusy = false; docSay(esc(e.message), "err"); opening = "failed"; drawOpening(); }
+    updateContext().catch(() => {});  // the cursor may be in one of them already
+  }
+  function drawReading(st) {
+    if (opening !== "reading") return;
+    if (!$("opBar")) {
+      $("opening").innerHTML = '<h2>Reading your document</h2><p>Citrello is finding its citations and checking its papers.</p>' +
+        '<div class="bar"><i id="opBar"></i></div><p class="small" id="opStep">You can cite while it reads.</p>';
+    }
+    if (st && st.n) { $("opBar").style.width = Math.max(4, Math.round(100 * st.i / st.n)) + "%"; $("opStep").textContent = `${st.step}: ${st.i} of ${st.n}`; }
+  }
+  function drawOpening() {
+    const box = $("opening"), p = docPlan;
+    show("opening", !!opening);
+    show("homeFind", !["found", "busy"].includes(opening));
+    box.className = "op" + (opening === "done" ? " done" : opening ? "" : " hidden");
+    if (opening === "reading") { box.innerHTML = ""; return drawReading(); }
+    if (opening === "failed") {
+      box.innerHTML = '<div class="notice warn">Citrello couldn\'t read this document. You can still cite. <button class="link" id="opRetry">Try again</button></div>';
+      $("opRetry").onclick = openDocument;
+      return;
+    }
+    if (opening === "found") return drawFound(p);
+    if (opening === "done") return drawDone(p);
+    box.innerHTML = "";
+  }
+  function drawFound(p) {
+    const all = Object.values(p.papers || {}), fresh = all.filter((x) => !x.lib).length, n = p.citations, project = docName();
+    const tick = (id, title, sub, on, off) => `<label class="tick"><input type="checkbox" id="${id}" ${on ? "checked" : ""} ${off ? "disabled" : ""}><span><b>${title}</b><span class="small">${sub}</span></span></label>`;
+    const there = all.length - fresh;
+    $("opening").innerHTML = `<h2>${p.already ? (n === 1 ? "1 citation isn't Citrello's" : `${n} citations aren't Citrello's`) : "Not Citrello citations yet"}</h2>` +
+      `<p>Bring them in to edit them and change the style here.</p>` +
+      `<div class="nums"><div><b>${n.toLocaleString("en-GB")}</b>citation${n === 1 ? "" : "s"}</div><div><b>${all.length.toLocaleString("en-GB")}</b>paper${all.length === 1 ? "" : "s"}</div>` +
+      `${docProblems ? `<div class="w"><b>${docProblems}</b>to check</div>` : ""}</div>` +
+      (demo ? tick("opLib", "Add the papers to your library", "Sign in first: these are sample papers", false, true)
+        : fresh ? tick("opLib", `Add ${many(fresh, "new paper")} to my library`, (there ? `${there} ${there === 1 ? "is" : "are"} there already. ` : "") + (project ? `Project: “${esc(project)}”` : ""), true)
+        : `<p class="small" style="padding:8px 0;border-top:1px solid var(--line)">✓ All its papers are in your library.</p>`) +
+      tick("opConvert", "Make the citations Citrello's", "The reference list too", true) +
+      tick("opTrack", "Track the changes", "Accept or reject them in Word's Review tab", true) +
+      '<div class="wide"><button class="primary" id="opGo">Bring it into Citrello</button><button id="opLater">Not now</button></div>' +
+      '<p class="small" style="margin-top:8px">Do your co-authors edit it with another reference manager? Choose “Not now”: clicking a citation still shows and checks its papers.</p>';
+    const ready = () => { $("opGo").disabled = !(($("opLib") && $("opLib").checked) || $("opConvert").checked); $("opTrack").disabled = !$("opConvert").checked; };
+    if ($("opLib")) $("opLib").onchange = ready;
+    $("opConvert").onchange = ready;
+    $("opGo").onclick = () => bringIn(!!($("opLib") && $("opLib").checked), $("opConvert").checked, $("opTrack").checked);
+    $("opLater").onclick = notNow;
+  }
+  function notNow() {
+    settings().set("citrelloOpening", "later");
+    settings().saveAsync(() => {});
+    opening = null; drawOpening(); drawTip();
+    say("OK. It's in Settings → Check the document when you want it.");
+  }
+  function askBringIn() {
+    if (current) leftCitation = current.payload.citationID;
+    opening = "found"; drawOpening(); go("home");
+  }
+  function docName() {  // the document's file name: the project its papers go to
+    let u = "";
+    try { u = Office.context.document.url || ""; } catch {}
+    u = u.split(/[?#]/)[0].split(/[\\/]/).pop();
+    try { u = decodeURIComponent(u); } catch {}
+    return /\.do[ct]x?m?$/i.test(u) ? u.replace(/\.\w+$/, "").trim().slice(0, 120) : "";
+  }
+  async function addPapers(keys, project) {
+    if (!demo) await pullLibrary(true);  // the newest library first: this one goes back to the cloud copy
+    const r = await post("/api/word-addin/add-papers", { id: docCheck, ...(keys ? { keys } : {}), project: project || "" });
+    for (const [old, key] of Object.entries(r.keys)) {  // in the library by now, under another key
+      docPlan.papers[key] = docPlan.papers[old]; delete docPlan.papers[old];
+      docPlan.paragraphs.forEach((t) => t.cites.forEach((c) => c.items.forEach((ci) => { if (ci.id === old) ci.id = key; })));
+      if (keys) keys = keys.map((k) => (k === old ? key : k));
+    }
+    Object.entries(docPlan.papers).forEach(([k, x]) => { if (!keys || keys.includes(k)) x.lib = true; });
+    libChanged = true;
+    pushLibrary().catch(() => { libChanged = true; });
+    search();
+    return r.added;
+  }
+  async function bringIn(lib, convert, tracked) {
+    opening = "busy"; drawOpening();
+    const step = (t) => { $("opening").innerHTML = `<h2>Bringing it into Citrello</h2>${spin(t)}`; };
+    const out = { added: 0, done: 0, missing: 0, convert };
+    try {
+      if (lib) { step("Adding the papers to your library…"); out.added = await addPapers(null, docName()); }
+      if (convert) Object.assign(out, await convertDoc(tracked, step));
+      broughtIn = out; opening = "done";
+    } catch (e) {
+      docBusy = false; opening = "found";
+      say("Couldn't finish: " + e.message);
+    }
+    drawOpening(); renderDoc();
+    stayHome = true;  // the result shows, also when the cursor is in a citation
+    await updateContext().catch(() => {});
+    if (opening === "done") getTexts().catch(() => {});  // on its own time: citing goes on meanwhile
+  }
+  function drawDone(p) {
+    const r = broughtIn || {}, left = p.unmatched || [];
+    const bits = [r.done && `${many(r.done, "citation is", "citations are")} now Citrello's`, r.added && `${many(r.added, "paper was", "papers were")} added to your library`].filter(Boolean);
+    const text = bits.length ? bits.join(" and ") + "." : "Its papers are in your library.";
+    $("opening").innerHTML = '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button>' +
+      `<h2>${!r.convert ? "Papers added" : left.length || r.missing ? "Your document is in Citrello" : "It's all in Citrello"}</h2><p>${text}` +
+      `${r.addedList ? " A reference list was added at the end." : ""}${r.tracked ? " The changes are tracked: Review → Accept or Reject." : ""}</p>` +
+      (r.missing ? `<div class="notice warn">${many(r.missing, "citation")} couldn't be found again in the text. Was it edited meanwhile? <button class="link" id="opAgain">Check again</button></div>` : "") +
+      (r.convert && left.length ? `<h3>${many(left.length, "citation needs", "citations need")} you</h3>` + left.map((u, i) =>
+        `<div class="line"><div><b>${esc(u.text)}</b><span class="small">${esc(u.why)}</span></div><button data-need="${i}">${/;/.test(u.text) ? "Show me" : "Find it"}</button></div>`).join("") : "") + '<div id="opTexts"></div>';
+    drawTexts();
+    $("opClose").onclick = () => { opening = null; fixing = null; drawOpening(); drawTip(); };
+    if ($("opAgain")) $("opAgain").onclick = openDocument;
+    $("opening").querySelectorAll("[data-need]").forEach((b) => { b.onclick = () => findFor(left[+b.dataset.need]).catch(() => say("Word couldn't go to it.")); });
+  }
+  // The papers' full texts, which claim checks read: free copies are looked for one paper at a time, in the background;
+  // the rest open in the person's browser, with their own access (the web app and the extension), and come back here.
+  let texts = null;  // { state: "looking" | "ready" | "waiting", at, all, have, left: [keys] }
+  async function getTexts() {
+    if (demo || !session || !session.signed_in) return;
+    const job = docCheck, keys = Object.keys(docPlan.papers).filter((k) => docPlan.papers[k].lib);
+    if (!keys.length) return;
+    texts = { state: "looking", at: 0, all: keys.length, have: 0, left: [] };
+    for (const key of keys) {
+      while (claimBusy) await new Promise((r) => setTimeout(r, 1000));  // a claim being checked goes first
+      if (job !== docCheck || !docPlan) return;  // another check of the document started
+      texts.at++; drawTexts();
+      let status = "none";
+      try {
+        const t = await post("/api/word-addin/paper-text", { key, csl: docPlan.papers[key].csl });
+        if (t.changed) libChanged = true;
+        status = t.status;
+      } catch {}
+      if (status === "text") texts.have++; else texts.left.push(key);
+    }
+    texts.state = "ready";
+    drawTexts();
+    if (libChanged) await pushLibrary().catch(() => { libChanged = true; });
+  }
+  function textsLine() {  // [what's there, the button]
+    const n = texts.left.length;
+    if (texts.state === "looking") return [`Looking for free copies: ${texts.at} of ${texts.all}`, ""];
+    if (texts.state === "waiting") return [`Waiting for ${many(n, "paper")} from your browser`, "Stop"];
+    return n ? [`${n} of ${many(texts.all, "paper")} ${n === 1 ? "has" : "have"} none yet. Get ${n === 1 ? "it" : "them"} with your access`, "Get"] : ["✓ Every paper has one", ""];
+  }
+  function drawTexts() {
+    const box = $("opTexts");
+    if (!box || !texts) return;
+    const [text, button] = textsLine();
+    box.innerHTML = `<div class="line"><div><b>Full texts for claim checks</b><span class="small">${text}</span></div>${button ? `<button id="opTextsGo">${button}</button>` : ""}</div>`;
+    if (button) $("opTextsGo").onclick = () => {
+      if (texts.state === "waiting") { texts.state = "ready"; return drawTexts(); }
+      textsWithAccess().catch((e) => { texts.state = "ready"; drawTexts(); say(e.message); });
+    };
+  }
+  async function textsWithAccess() {
+    const mine = texts, until = Date.now() + 30 * 60 * 1000;
+    mine.state = "waiting"; drawTexts();
+    libChanged = true;
+    await pushLibrary();  // the web app finds the papers in the cloud copy
+    openOutside(fetchUrl(mine.left));
+    while (mine === texts && mine.state === "waiting" && mine.left.length && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 8000));
+      if (mine !== texts || mine.state !== "waiting") return;
+      await pullLibrary(true);
+      const left = [];
+      for (const key of mine.left) if ((await post("/api/word-addin/paper-text", { key, csl: {}, search: false })).status !== "text") left.push(key);
+      mine.have += mine.left.length - left.length; mine.left = left;
+      drawTexts();
+    }
+    if (mine.state === "waiting") mine.state = "ready";
+    drawTexts();
+  }
+  const fetchUrl = (keys) => `${location.origin}/app/?word_fetch=${encodeURIComponent(keys.join(","))}` + (bridgeParam ? `&bridge=${encodeURIComponent(bridgeParam)}` : "");
+
+  // a typed citation Citrello couldn't match: it's selected in the text, and the paper picked in the search takes its place
+  async function findFor(u) {
+    let there = false;
+    await Word.run(async (ctx) => {
+      const hits = ctx.document.body.search(u.text.slice(0, 250), { matchCase: true });
+      hits.load("items");
+      await ctx.sync();
+      if (hits.items.length) { hits.items[0].select(); there = true; }
+      await ctx.sync();
+    });
+    if (!there) return say("Citrello couldn't find it in the text. Was the document edited since?");
+    if (/;/.test(u.text)) return;
+    fixing = u;
+    $("q").value = u.q || "";
+    await search();
+    say(`Pick the paper: it takes the place of ${u.text}.`);
+  }
+
+  async function checkDocument(opened) {
     if (docBusy) return;
     docBusy = true; docPlan = docReport = null; docProblems = 0;
     drawTip();
     docSay('<p class="small"><span class="spinner"></span>Reading this document…</p>');
     try {
       const file = await readFile();
-      docCheck = (await api("POST", "/api/doccheck", file, { "X-Filename": "document.docx" })).id;
+      const started = await api("POST", "/api/doccheck", file, { "X-Filename": "document.docx", "X-Look": "1" });
+      docCheck = started.id;
+      if (opened && started.look && started.look.foreign && !started.look.own && !later()) { opening = "reading"; drawOpening(); }
       let st = await get("/api/doccheck/" + docCheck);  // answered once the check has run
       while (st.state === "checking") { await new Promise((r) => setTimeout(r, 1000)); st = await get("/api/doccheck/" + docCheck); }
       if (st.state === "error") {
         docBusy = false;
+        if (opening === "reading") { opening = /No references found/.test(st.error || "") ? null : "failed"; drawOpening(); }
         if (/No references found/.test(st.error || "")) return void (docSay('<p class="small muted">No citations in this document yet. Cite from your library, or press Check again after adding some.</p><div class="row"><button class="link" id="docAgain">Check again</button></div>'), wireAgain());
         return docSay(esc(st.error), "err");
       }
@@ -654,6 +909,8 @@
       docNotes = (await post("/api/word-addin/notes", { id: docCheck })).notes;  // what only the writer can fix
     } finally { docBusy = false; }
     renderDoc();
+    // most of the citations aren't Citrello's: the offer has the panel; a few: one line above the papers
+    if (opened) { opening = docPlan.citations && docPlan.citations >= docPlan.already && !later() ? "found" : null; drawOpening(); drawTip(); }
   }
   // what converting fixes by itself: duplicates become one reference, the reference list is rebuilt from the citations
   const FIXED_BY_CONVERTING = /listed more than once|reference list has \d+ entries|Refresh the bibliography|No reference list|Listed twice|^Title differs|^Authors differ|^Year differs|was not found; the paper was found by its title/i;
@@ -691,7 +948,11 @@
     const r = docReport, converted = docPlan && docPlan.converted;
     let fixed = 0;
     const keep = (text) => { if (converted && FIXED_BY_CONVERTING.test(text)) { fixed++; return false; } return true; };
-    const issues = r.citation_issues.filter((i) => i.level !== "info" && keep(i.text)).map((i) => ({ level: i.level, text: i.text, at: noteAt(i.text) }));
+    const issues = r.citation_issues.filter((i) => i.level !== "info" && keep(i.text)).map((i) => {
+      const un = /^(NOT CONVERTED|Citation )/.test(i.text) && (docPlan.unmatched || []).find((u) => i.text.includes(u.text));  // typed, no paper matched
+      const text = un ? `${un.text}: ${un.why}` : i.text.replace(/Refresh the bibliography in .*$/, "Update the reference list.");
+      return { level: i.level, text, un: un || null, at: un ? { kind: "search", text: un.text } : noteAt(i.text) };
+    });
     for (const ref of r.refs) {
       if (ref.reliability !== "problem" && ref.reliability !== "check") continue;
       const left = (ref.checks || []).filter((c) => keep(c.text));
@@ -715,11 +976,8 @@
     let html = "";
     if (done) html += `<div class="notice ok">${done}</div>`;
     if (p.citations) {
-      const by = Object.entries(p.by).map(([k, v]) => `${esc(k)} (${v})`).join(", ");
-      html += `<p class="big"><b>${p.citations} citation${p.citations === 1 ? "" : "s"}</b> made with ${by} can become Citrello citations, so you can edit them here.` +
-        `${p.bibliography && p.bibliography.kind !== "done" ? " The reference list becomes Citrello's too." : ""}</p>` +
-        `<label class="chk"><input type="checkbox" id="docTrack" checked> Show the changes as tracked changes (accept or reject them in Review)</label>` +
-        `<div class="row"><button class="primary" id="docConvert">Make them Citrello citations</button></div>`;
+      html += `<p class="big"><b>${p.citations === 1 ? "1 citation isn't" : `${p.citations} citations aren't`} Citrello's.</b> Bring ${p.citations === 1 ? "it" : "them"} in to edit ${p.citations === 1 ? "it" : "them"} here.</p>` +
+        `<div class="row"><button class="primary" id="docConvert">Bring ${p.citations === 1 ? "it" : "them"} into Citrello</button></div>`;
     } else if (p.already) {
       html += `<p class="small">All ${p.already} citation${p.already === 1 ? " is a Citrello citation" : "s are Citrello citations"}.</p>`;
     }
@@ -735,7 +993,7 @@
     if (docNotes.length && !p.citations) html += `<div class="row"><button id="docNotes">Add what needs you as comments</button></div>`;
     html += '<div class="row"><button class="link" id="docAgain">Check again</button></div>';
     docSay(html);
-    if ($("docConvert")) $("docConvert").onclick = () => convertDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't convert: " + e.message); });
+    if ($("docConvert")) $("docConvert").onclick = askBringIn;
     wireAgain();
     $("docBody").querySelectorAll("[data-where]").forEach((b) => { b.onclick = () => showIssue(docIssues[+b.dataset.where]).catch(() => say("Word couldn't go to it.")); });
     drawTip();
@@ -840,13 +1098,13 @@
       (unplaced ? ` ${unplaced} couldn't be placed in the text (see the list).` : ""));
   }
 
-  async function convertDoc() {
-    if (docBusy || !docPlan) return;
+  async function convertDoc(tracked, step) {
+    if (docBusy || !docPlan) throw new Error("Citrello is still reading the document.");
     docBusy = true;
-    const track = $("docTrack") && $("docTrack").checked;
+    track("word_convert");
     const canTrack = !!(Office.context.requirements && Office.context.requirements.isSetSupported("WordApi", "1.4"));
     let original = null, done = 0, missing = 0, addedList = false;
-    docSay('<p class="small"><span class="spinner"></span>Converting the citations…</p>');
+    step("Making the citations Citrello's…");
     try {
       await Word.run(async (ctx) => {
         const doc = ctx.document;
@@ -875,9 +1133,10 @@
           const ox = p.getOoxml(); await ctx.sync();
           const r = await post("/api/word-addin/convert", { id: docCheck, ooxml: ox.value });
           if (r.count) { p.getRange("Content").insertOoxml(r.ooxml, "Replace"); await ctx.sync(); done += r.count; }
-          docSay(`<p class="small"><span class="spinner"></span>Converting the citations… ${done} of ${docPlan.citations}</p>`);
+          step(`Making the citations Citrello's… ${done} of ${docPlan.citations}`);
         }
-        if (canTrack && track) { doc.changeTrackingMode = "TrackAll"; await ctx.sync(); }
+        step("Updating the citations and the reference list…");
+        if (canTrack && tracked) { doc.changeTrackingMode = "TrackAll"; await ctx.sync(); }
         if (done) addedList = await ensureBibliography(ctx);
       });
       await refresh();  // every citation and the list in the chosen style: these are the visible (tracked) changes
@@ -885,11 +1144,8 @@
       if (canTrack && original !== null) await Word.run(async (ctx) => { ctx.document.changeTrackingMode = original; await ctx.sync(); }).catch(() => {});
       docBusy = false;
     }
-    const notes = (docPlan.notes || []).length ? `<br>Left as they were: ${docPlan.notes.map(esc).join("; ")}` : "";
-    const lost = missing ? `<br>${missing} couldn't be found again in the document (was it edited meanwhile?): press Check again.` : "";
     docPlan = { ...docPlan, citations: 0, already: (docPlan.already || 0) + done, paragraphs: [], converted: true };
-    renderDoc(`Done: ${done} citation${done === 1 ? " is" : "s are"} now Citrello citations` + (addedList ? ", with a reference list added at the end" : "") +
-      (canTrack && track ? ". The changes are tracked: Review → Accept or Reject." : ".") + notes + lost);
+    return { done, missing, addedList, tracked: canTrack && tracked && done > 0 };
   }
 
   // ---------- Claude checks the citation clicked, and finds another (credits: src/credits.js in the bridge) ----------
@@ -916,7 +1172,10 @@
     const known = demo || !!quota;
     show("credits", known && (page === "home" || page === "cite"));
     const n = quota ? quota.credits || 0 : 0;
-    $("creditsText").textContent = demo ? "100 free credits" : `${n.toLocaleString("en-GB")} credit${n === 1 ? "" : "s"}`;
+    const count = demo ? "100" : n.toLocaleString("en-GB");  // next to the logo there's room for the number only
+    $("creditsText").textContent = page === "home" ? count : demo ? "100 free credits" : `${count} credit${n === 1 ? "" : "s"}`;
+    $("credits").title = `${count} ${demo ? "free " : ""}credits for Claude's checks: see your plan`;
+    $("credits").setAttribute("aria-label", `${count} credits. See your plan`);
     $("credits").classList.toggle("low", !demo && !!quota && n < 8);
     $("planName").textContent = !demo && quota && quota.plan ? `${quota.plan.name} plan` : "Free plan";
     $("planLeft").textContent = demo ? "100 free credits when you sign in" : quota ? `${n.toLocaleString("en-GB")} credits left` : "";
@@ -1107,7 +1366,7 @@
     claimSay(spin("Saving the papers to your cloud copy…"));
     libChanged = true;
     await pushLibrary();  // the web app finds the papers in the cloud copy
-    const url = `${location.origin}/app/?word_fetch=${encodeURIComponent(keys.join(","))}` + (bridgeParam ? `&bridge=${encodeURIComponent(bridgeParam)}` : "");
+    const url = fetchUrl(keys);
     try {
       if (Office.context.ui && Office.context.ui.openBrowserWindow) Office.context.ui.openBrowserWindow(url);
       else window.open(url, "_blank", "noopener");
@@ -1178,7 +1437,8 @@
     if (!found.library.length) return claimSay(`<div class="notice">None of the ${cands.length} closest papers in your library clearly says this.</div>` + more);
     claimSay(found.library.map((r) => `<div class="verdict ${r.verdict}"><b>${esc(r.cand.label)}: ${VERDICT[r.verdict]}</b>${titleHtml(r.cand.title)}<br>${esc(r.reason)}` +
       `${r.quote ? `<q>${esc(r.quote)}</q>` : ""}<span class="small muted">${r.cand.full_text ? "From the full text." : "From the abstract only (no full text in Citrello yet)."}</span>` +
-      `<div class="row"><button data-add="${esc(r.cand.key)}">Add to this citation</button><button data-add="${esc(r.cand.key)}" data-how="replace">Use instead</button></div></div>`).join(""));
+      (current && current.foreign ? "" : `<div class="row"><button data-add="${esc(r.cand.key)}">Add to this citation</button><button data-add="${esc(r.cand.key)}" data-how="replace">Use instead</button></div>`) + "</div>").join("") +
+      (current && current.foreign ? '<p class="small muted">To use one of these here, bring the document into Citrello first.</p>' : ""));
     wireClaim();
   }
   async function useFound(key, replace) {

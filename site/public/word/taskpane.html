@@ -25,7 +25,17 @@
   #back { margin-left: -9px; } #refresh.busy svg { animation: spin .8s linear infinite; }
   #credits { border: 0; background: none; border-radius: 9px; padding: 6px 7px; margin-left: -7px; font-size: 13px; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
   #credits i { width: 13px; height: 13px; border-radius: 50%; background: #f6d646; border: 2px solid #d9b51d; }
-  #credits.low { background: var(--warn-soft); color: var(--warn); } header.home #credits { margin-right: auto; }
+  #credits.low { background: var(--warn-soft); color: var(--warn); } header.home #credits { margin-left: 0; gap: 5px; }
+  .logo { display: flex; align-items: center; gap: 7px; margin-right: auto; text-decoration: none; font: 400 21px/1 var(--serif); color: var(--cobalt); }
+  .logo svg { width: 25px; height: 25px; flex: none; } .logo b { font-weight: 400; color: #b98f00; }
+  @media (prefers-color-scheme: dark) { .logo b { color: var(--lemon); } }
+  .op { padding: 4px 0 8px; } .op h2 { font-size: 22px; margin: 2px 0 4px; } .op p { margin: 0; color: var(--muted); font-size: 13px; }
+  .op .bar { height: 7px; border-radius: 9px; background: var(--line); margin: 10px 0 5px; overflow: hidden; } .op .bar i { display: block; height: 100%; width: 4%; border-radius: 9px; background: var(--cobalt); transition: width .3s; }
+  .nums { display: flex; gap: 26px; font-size: 12.5px; color: var(--muted); margin: 9px 0 10px; } .nums b { display: block; font-size: 23px; line-height: 1.1; color: var(--ink); } .nums .w b { color: var(--warn); }
+  .tick { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; } .tick input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--cobalt); }
+  .tick b { display: block; } .tick .small { color: var(--muted); display: block; }
+  .op.done h2 { color: var(--ok); } .op .x { float: right; border: 0; background: none; padding: 2px 6px; font-weight: 400; color: var(--muted); }
+  .badge { display: inline-block; background: var(--sky); color: var(--cobalt); border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
   main { padding: 0 12px 12px; } #loading, #signin { margin-top: 12px; }
   h2 { font: 400 18px/1.2 var(--serif); color: var(--cobalt); margin: 0 0 6px; }
@@ -92,6 +102,7 @@
 <body>
 <header id="top" class="home hidden">
   <button class="icon hidden" id="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="pageTitle" class="hidden"></h1>
+  <a class="logo" id="logo" href="https://citrello.app/app/" target="_blank" rel="noopener" title="Open Citrello in your browser" aria-label="Citrello"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1d3f8f"/><circle cx="32" cy="32" r="18" fill="#f6d646"/><path d="M32 14v36M14 32h36M19 19l26 26M45 19L19 45" stroke="#fff" stroke-width="3"/><circle cx="32" cy="32" r="5" fill="#3e7b4f"/></svg><span>citr<b>ello</b></span></a>
   <button id="credits" class="hidden" title="Credits for Claude's checks: see your plan"><i></i><span id="creditsText"></span></button>
   <button class="icon" id="refresh" title="Update all citations and the reference list" aria-label="Update all citations and the reference list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3 9.5"/><path d="M3 4.5v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4l2.7-2.5"/><path d="M21 19.5v-5h-5"/></svg></button>
   <button class="icon" id="gear" title="Settings: style, reference list, plan, account" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z"/></svg></button>
@@ -119,6 +130,7 @@
 
     <!-- your papers -->
     <div id="pgHome">
+      <div id="opening" class="op hidden" aria-live="polite"></div>
       <div id="homeFind"><div id="find">
         <div class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="q" placeholder="Search your library" aria-label="Search your library" autocomplete="off"></div>
         <div id="aboveList">
@@ -137,10 +149,12 @@
 
     <!-- the citation clicked -->
     <div id="pgCite" class="hidden"><div id="current">
+      <span class="badge hidden" id="foreignBadge">Not a Citrello citation</span>
       <ul class="results" id="curList" aria-label="Papers in this citation"></ul>
       <div id="citeFind" style="margin-top:10px"></div>
       <div id="claimOut" aria-live="polite"></div>
       <div class="wide"><button class="primary" id="claimCheck">Check the claim <span class="cost" id="claimCost">3 credits</span></button><button id="findAnother">Find another reference <span class="cost">8 credits</span></button></div>
+      <div class="card hidden" id="foreignBox" style="margin-top:14px"><b>Want to edit this citation?</b><p class="small muted">Bring the document into Citrello first.</p><button id="foreignIn">Bring it into Citrello</button></div>
     </div></div>
 
     <!-- this document -->
@@ -154,7 +168,7 @@
       <p class="small muted">Changing it updates every citation in this document.</p>
       <h3>This document</h3>
       <div class="line"><div><b>Reference list</b><span class="small">Goes where your cursor is, then updates itself</span></div><button id="bib">Insert</button></div>
-      <div class="line"><div><b>Check the document</b><span class="small" id="docLine">Mistakes, retractions, other programs' citations</span></div><button id="openDoc">Open</button></div>
+      <div class="line"><div><b>Check the document</b><span class="small" id="docLine">Mistakes, retractions, citations that aren't Citrello's</span></div><button id="openDoc">Open</button></div>
       <h3>Your plan</h3>
       <div class="card line" style="margin:4px 0 0;padding:8px 11px"><div><b id="planName">Free</b><span class="small" id="planLeft"></span></div><button class="primary" id="quotaPro">Upgrade</button></div>
       <h3>Account</h3>
