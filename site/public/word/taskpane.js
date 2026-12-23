@@ -120,7 +120,7 @@
   $("siVerify").onclick = async () => {
     $("siVerify").disabled = true; siMsg("");
     try {
-      await post("/api/account/verify", { email: $("siEmail").value.trim(), code: $("siCode").value.trim() });
+      await post("/api/account/verify", { email: $("siEmail").value.trim(), code: $("siCode").value.trim(), from: "word" });
       if (demo) { await post("/api/web/restore", { items: [], projects: [] }); demo = false; }  // the samples go
       await openMain();
     } catch (e) { siMsg(e.message); } finally { $("siVerify").disabled = false; }

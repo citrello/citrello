@@ -25,6 +25,13 @@ export function aiOf(client) {
 export const AI_SQL = `CASE WHEN c.name LIKE '%chatgpt%' OR c.name LIKE '%openai%' OR c.redirect_uris LIKE '%chatgpt%' OR c.redirect_uris LIKE '%openai%' THEN 'chatgpt'
   WHEN c.name LIKE '%claude%' OR c.name LIKE '%anthropic%' OR c.redirect_uris LIKE '%claude%' OR c.redirect_uris LIKE '%anthropic%' THEN 'claude' ELSE 'other' END`;
 
+// Where a new account found Citrello, as the page says it (site/public/from.js); "connect_..." = signed up while
+// connecting their AI. Any other word is "unknown", so nothing else can be stored.
+export const SIGNUP_SOURCES = ["direct", "google", "other_search", "linkedin", "tiktok", "instagram", "facebook", "youtube", "reddit", "x",
+  "whatsapp", "github", "producthunt", "email", "claude", "chatgpt", "other_ai", "connect_claude", "connect_chatgpt", "extension", "word",
+  "other_link", "other_site"];
+export const signupSource = (s) => SIGNUP_SOURCES.includes(s) ? s : "unknown";
+
 export async function noteToolCall(env, tool, outcome, ai) {
   const name = String(tool || "?").slice(0, 40);
   try {

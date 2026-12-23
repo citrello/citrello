@@ -11,7 +11,7 @@
 //   /admin/stats|broadcast     user counts and feature emails (ADMIN_TOKEN)
 //   /admin/money               credits and Claude's cost per person, Stripe's money by month (read key)
 import { Relay } from "./relay.js";
-import { noteActive, placeOf, countUsage, aiOf, AI_SQL } from "./activity.js";
+import { noteActive, placeOf, countUsage, aiOf, AI_SQL, signupSource } from "./activity.js";
 import { ICON_PNG_B64, ICON_SVG } from "./icon.js";
 import { isReviewer, reviewerCode } from "./reviewer.js";
 import { thanksEmail, welcomeEmail } from "./emails.js";
@@ -234,7 +234,7 @@ async function sendCodeEmail(env, email, code) {
 }
 
 // Checks the code; on success returns the user (created on first sign-in).
-async function checkLoginCode(env, rawEmail, rawCode) {
+async function checkLoginCode(env, rawEmail, rawCode, from) {
   const email = normEmail(rawEmail);
   const code = String(rawCode || "").replace(/\D/g, "");
   const t = now();
@@ -262,16 +262,20 @@ async function checkLoginCode(env, rawEmail, rawCode) {
   }
   await env.DB.prepare("UPDATE login_codes SET code_hash = '', expires_at = 0, attempts = 0 WHERE email = ?").bind(email).run();
   await noteSignIn(env, email, "signed_in", row && row.place);
-  return userFor(env, email);
+  return userFor(env, email, "", from);
 }
 
 // The account for an email whose owner has proved it (a code, or Google): made the first time.
-async function userFor(env, email, name) {
+// `from`: where they found Citrello (one word); a new account adds one to that day's total for it, nothing on the account.
+async function userFor(env, email, name, from) {
   const t = now();
   const made = await env.DB.prepare("INSERT INTO users (id, email, created_at, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
     .bind("u_" + randomToken(12), email, t, t).run();
   await env.DB.prepare("UPDATE users SET last_seen = ? WHERE email = ?").bind(t, email).run();
-  if (made.meta && made.meta.changes === 1) await sendWelcome(env, email, name);
+  if (made.meta && made.meta.changes === 1) {
+    await countUsage(env, "signup_from:" + signupSource(from));
+    await sendWelcome(env, email, name);
+  }
   return env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
 }
 
@@ -361,13 +365,13 @@ async function apiAuthStart(request, env) {
 
 async function apiAuthVerify(request, env) {
   const b = await readBody(request);
-  return newDevice(env, await checkLoginCode(env, b.email, b.code), b);
+  return newDevice(env, await checkLoginCode(env, b.email, b.code, b.from), b);
 }
 
 async function apiAuthGoogle(request, env) {
   const b = await readBody(request);
   const g = await googleEmail(env, b.credential);
-  return newDevice(env, await userFor(env, g.email, g.name), b);
+  return newDevice(env, await userFor(env, g.email, g.name, b.from), b);
 }
 
 // What the sign-up screen can offer (the Google client ID is public: it is in every Google button).
@@ -565,7 +569,8 @@ async function authorize(request, env) {
   if (step === "verify") {
     let user;
     try {
-      user = await checkLoginCode(env, input.email, input.code);
+      const ai = aiOf({ name: client.name, redirect_uris: client.redirect_uris });  // signed up while connecting their AI
+      user = await checkLoginCode(env, input.email, input.code, ai === "claude" || ai === "chatgpt" ? "connect_" + ai : "other_ai");
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
       return pages.authorize({ params, client, step: "code", email: input.email, error: e.message });
@@ -990,6 +995,8 @@ async function adminActivity(env, t) {
     },
     tool_use_since: (await env.DB.prepare("SELECT MIN(day) AS d FROM activity_days WHERE via = 'tool'").first() || {}).d || null,
     activity_since: (await env.DB.prepare("SELECT MIN(day) AS d FROM activity_days").first() || {}).d || null,
+    // where new accounts found Citrello (site/public/from.js), counted from 23 Dec 2026
+    signup_sources: await all(`SELECT day, substr(what, 13) AS source, n FROM usage_counts WHERE what LIKE 'signup_from:%' ORDER BY day`).catch(() => []),
     signups_by_day: await all(`SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS n FROM users GROUP BY day ORDER BY day`),
     active_by_day: await all(`SELECT day, via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE day >= ? GROUP BY day, via
         UNION ALL SELECT day, 'all' AS via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE ${REAL} AND day >= ? GROUP BY day ORDER BY day`, d90, d90),

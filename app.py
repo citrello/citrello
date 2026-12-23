@@ -912,11 +912,13 @@ class Handler(BaseHTTPRequestHandler):
             if action == "start":
                 bridge_client.start_sign_in(str(b.get("email", "")).strip())
                 return self.send(200, {"ok": True})
+            # where they found Citrello, one word for the anonymous counts: not sent when those are off
+            found = str(b.get("from") or "") if usage_enabled() else ""
             if action == "verify":
                 bridge_client.finish_sign_in(str(b.get("email", "")).strip(), str(b.get("code", "")),
-                                             bool(b.get("newsletter")), bool(b.get("terms")))
+                                             bool(b.get("newsletter")), bool(b.get("terms")), found)
             elif action == "google":
-                bridge_client.google_sign_in(str(b.get("credential", "")), bool(b.get("newsletter")), bool(b.get("terms")))
+                bridge_client.google_sign_in(str(b.get("credential", "")), bool(b.get("newsletter")), bool(b.get("terms")), found)
             elif action == "options":
                 return self.send(200, bridge_client.sign_in_options())
             elif action == "newsletter":

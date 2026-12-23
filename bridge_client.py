@@ -132,15 +132,15 @@ def _device():
             "app_version": core.VERSION}
 
 
-def finish_sign_in(email, code, newsletter=False, terms=False):
+def finish_sign_in(email, code, newsletter=False, terms=False, found=""):
     return _signed_in(api("POST", "/api/auth/verify", {
-        "email": email, "code": code, "newsletter": bool(newsletter), "terms": bool(terms), **_device()}))
+        "email": email, "code": code, "newsletter": bool(newsletter), "terms": bool(terms), "from": found, **_device()}))
 
 
-def google_sign_in(credential, newsletter=False, terms=False):
+def google_sign_in(credential, newsletter=False, terms=False, found=""):
     """Signs in with the ID token Google gave the page ("Continue with Google")."""
     return _signed_in(api("POST", "/api/auth/google", {
-        "credential": credential, "newsletter": bool(newsletter), "terms": bool(terms), **_device()}))
+        "credential": credential, "newsletter": bool(newsletter), "terms": bool(terms), "from": found, **_device()}))
 
 
 def sign_in_options():

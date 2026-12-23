@@ -11,6 +11,7 @@ import sys
 import re
 import time
 import urllib.parse
+import urllib.request
 import zipfile
 
 import pytest
@@ -808,6 +809,7 @@ def test_sign_up_with_google():
         page = b.new_page(viewport={"width": 1280, "height": 900})
         page.route("https://accounts.google.com/**", lambda r: r.fulfill(status=200, content_type="text/javascript",
             body="window.google={accounts:{id:{initialize(o){window.__gsi=o},renderButton(el){el.innerHTML='<button id=gbtn>Continue with Google</button>'}}}}"))
+        page.goto(f"{BASE}/pricing.html?ref=tiktok")  # a link in a post, then the app: the sign-up counts for it
         page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
         expect(page.locator("#welcome")).to_contain_text("100 free credits")
@@ -822,4 +824,6 @@ def test_sign_up_with_google():
         expect(page.locator("#acctBtn")).to_contain_text(email.split("@")[0][:6], ignore_case=True, timeout=30000)
         acc = page.evaluate("fetch('/api/account').then(r => r.json())")
         assert acc["signed_in"] and acc["email"] == email
+        r = urllib.request.Request(B.bc.BRIDGE + "/admin/stats", headers={"Authorization": "Bearer testadmin"})
+        assert any(x["source"] == "tiktok" for x in json.load(urllib.request.urlopen(r))["signup_sources"])
         b.close()
