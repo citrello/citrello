@@ -393,7 +393,7 @@ def word(b):
     s.take(page, "word-document-check", "See them: each correction, before anything is changed", {"list": "#doc .fixlist", "fix": "#docFix"})
     page.click("#back")
     page.click("#opFix")
-    s.take(page, "word-before-fixing", "Before the text changes: what will happen. The library stays as it is", {"track": "#opTrack", "fix": "#opGo", "back": "#opLater"})
+    s.take(page, "word-before-fixing", "Before the text changes: what will happen. The library stays as it is unless you tick it", {"track": "#opTrack", "fix": "#opGo", "back": "#opLater"})
     page.click("#opGo")
     expect(op).to_contain_text("Fixed", timeout=90000)
     page.wait_for_timeout(3000)
