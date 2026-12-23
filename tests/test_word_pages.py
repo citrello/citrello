@@ -17,6 +17,14 @@ def test_hub_links_the_three_words():
         assert f'href="/word/{slug}"' in html and os.path.exists(os.path.join(WORD, slug + ".html"))
 
 
+def test_the_store_comes_first():
+    """Citrello is in Microsoft's add-in store since 23 Dec 2026: adding it by hand is the way for when that's off."""
+    html = read("index.html")
+    assert "Coming soon" not in html and html.index('id="add"') < html.index('href="/word/web"')
+    for slug in ("web", "windows", "mac"):
+        assert 'href="/word/#add"' in read(slug + ".html")
+
+
 def test_each_word_has_steps_and_help():
     for slug in ("web", "windows", "mac"):
         html = read(slug + ".html")

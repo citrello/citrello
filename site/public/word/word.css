@@ -56,3 +56,9 @@
   .wd-pane { border-left: 0; border-top: 1px solid #d0d0d0; max-width: 380px; margin: 0 auto; }
   .wd-perks3 { grid-template-columns: 1fr; }
 }
+
+/* add it from Microsoft's store, inside Word */
+.wd-store { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px 40px; align-items: start; background: var(--sky); border-radius: 24px; padding: 28px 32px 12px; margin: 26px 0 0; }
+.wd-store h2 { font-size: clamp(26px, 3vw, 34px); margin: 0 0 10px; }
+.wd-store p { margin: 0 0 12px; }
+@media (max-width: 820px) { .wd-store { grid-template-columns: 1fr; padding: 22px 20px 8px; } }
