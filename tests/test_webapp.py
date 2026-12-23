@@ -16,7 +16,9 @@ def web(monkeypatch, tmp_path):
     import webapp
     monkeypatch.setattr(app, "USER_CONFIG", str(tmp_path / "app.json"))
     monkeypatch.setattr(webapp, "BACKUP_FILE", str(tmp_path / "web.json"))
-    saved = library.load()  # the tests share one throw-away library: put it back afterwards
+    saved = library.load()  # the tests share one throw-away library: empty for this test, put back afterwards
+    with library.editing() as data:  # (which other tests ran before depends on how they're spread over processes)
+        data.update(items=[], projects=[])
     yield webapp
     with library.editing() as data:
         data.clear()
