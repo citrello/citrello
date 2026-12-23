@@ -19,6 +19,7 @@ import pytest
 pytestmark = pytest.mark.skipif(os.environ.get("CITRELLO_BRIDGE_E2E") != "1" or not os.environ.get("CITRELLO_WEB_CHECK"),
                                 reason="needs a running bridge and the site served locally")
 
+import saved_lookups  # noqa: E402
 import test_bridge_e2e as B  # noqa: E402  (its OAuth helpers)
 from test_web_app import skip_welcome, BROWSERS, LOAD, LATEX_BIB  # noqa: E402
 
@@ -41,7 +42,7 @@ def access_token(email):
 
 
 def tool(token, name, args):
-    st, _, raw = B.rpc(token, "tools/call", {"name": name, "arguments": args})
+    st, _, raw = saved_lookups.while_answering(lambda: B.rpc(token, "tools/call", {"name": name, "arguments": args}))
     assert st == 200, raw
     return json.loads(raw)["result"]
 
