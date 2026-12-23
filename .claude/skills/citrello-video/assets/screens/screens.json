@@ -1,0 +1,964 @@
+{
+ "taken": "2026-12-23",
+ "screens": {
+  "claims-ready": {
+   "group": "claims",
+   "shows": "Your claims: each cited sentence with its paper, ready to check",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "claims": [
+     610,
+     874,
+     1436,
+     447
+    ],
+    "first": [
+     610,
+     874,
+     1436,
+     175
+    ],
+    "check": [
+     1797,
+     900,
+     249,
+     59
+    ]
+   }
+  },
+  "claims-sign-in": {
+   "group": "claims",
+   "shows": "Claude's checks need an account: an email code or Google",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "window": [
+     1000,
+     300,
+     880,
+     1019
+    ]
+   }
+  },
+  "claims-checked": {
+   "group": "claims",
+   "shows": "A checked claim: the verdict and the paper's own words",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "first": [
+     610,
+     785,
+     1436,
+     263
+    ],
+    "claims": [
+     610,
+     785,
+     1436,
+     535
+    ]
+   },
+   "layout_only": true
+  },
+  "site-home": {
+   "group": "site",
+   "shows": "citrello.app, the first screen",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     308,
+     412,
+     1291,
+     216
+    ]
+   }
+  },
+  "site-check": {
+   "group": "site",
+   "shows": "The free reference checker on the website: no account",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     308,
+     354,
+     2264,
+     122
+    ],
+    "drop": [
+     368,
+     1438,
+     2144,
+     182
+    ]
+   }
+  },
+  "site-word": {
+   "group": "site",
+   "shows": "How to get Citrello for Word",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     308,
+     346,
+     2264,
+     126
+    ]
+   }
+  },
+  "site-connect": {
+   "group": "site",
+   "shows": "Connect Claude and ChatGPT",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     260,
+     362,
+     2360,
+     122
+    ]
+   }
+  },
+  "site-extension": {
+   "group": "site",
+   "shows": "The browser extension",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     260,
+     362,
+     2360,
+     122
+    ]
+   }
+  },
+  "site-overleaf": {
+   "group": "site",
+   "shows": "Citrello with Overleaf",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     308,
+     427,
+     2264,
+     237
+    ]
+   }
+  },
+  "site-research-map": {
+   "group": "site",
+   "shows": "The research map's page",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     260,
+     362,
+     2360,
+     245
+    ]
+   }
+  },
+  "site-pricing": {
+   "group": "site",
+   "shows": "Plans and prices",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "headline": [
+     308,
+     394,
+     2264,
+     114
+    ]
+   }
+  },
+  "word-sign-in": {
+   "group": "word",
+   "shows": "The panel's first screen: sign in, or try it with sample papers",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "email": [
+     75,
+     298,
+     930,
+     115
+    ],
+    "try": [
+     75,
+     817,
+     569,
+     103
+    ]
+   }
+  },
+  "word-search-cite": {
+   "group": "word",
+   "shows": "Search your library and press Cite",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "search": [
+     36,
+     132,
+     1008,
+     114
+    ],
+    "cite": [
+     885,
+     290,
+     159,
+     87
+    ],
+    "settings": [
+     954,
+     15,
+     102,
+     102
+    ]
+   }
+  },
+  "word-suggest": {
+   "group": "word",
+   "shows": "Type an author's name: Citrello offers the paper",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "suggestion": [
+     36,
+     276,
+     1008,
+     248
+    ],
+    "cite": [
+     849,
+     393,
+     159,
+     87
+    ]
+   }
+  },
+  "word-papers": {
+   "group": "word",
+   "shows": "The papers this document cites come first; the line suggests the next step",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "document": [
+     36,
+     451,
+     1008,
+     309
+    ],
+    "tip": [
+     36,
+     270,
+     1008,
+     99
+    ]
+   }
+  },
+  "word-citation": {
+   "group": "word",
+   "shows": "Click a citation: page number, check the claim, find another",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "paper": [
+     36,
+     132,
+     1008,
+     226
+    ],
+    "find": [
+     36,
+     388,
+     1008,
+     114
+    ]
+   }
+  },
+  "word-settings": {
+   "group": "word",
+   "shows": "Settings: the style, the reference list, credits",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "style": [
+     36,
+     226,
+     1008,
+     111
+    ],
+    "list": [
+     844,
+     516,
+     200,
+     103
+    ],
+    "document": [
+     849,
+     694,
+     195,
+     103
+    ]
+   }
+  },
+  "word-open-existing": {
+   "group": "word",
+   "shows": "A document with other citations: Citrello offers to bring them in",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "bring": [
+     36,
+     1020,
+     1008,
+     121
+    ],
+    "later": [
+     36,
+     1165,
+     1008,
+     121
+    ],
+    "numbers": [
+     36,
+     325,
+     1008,
+     130
+    ]
+   }
+  },
+  "word-brought-in": {
+   "group": "word",
+   "shows": "Done: live citations, and every change is tracked",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "done": [
+     36,
+     132,
+     1008,
+     454
+    ]
+   }
+  },
+  "word-document-check": {
+   "group": "word",
+   "shows": "This document: what was found and fixed",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "document": [
+     36,
+     150,
+     1008,
+     212
+    ]
+   }
+  },
+  "app-sign-up": {
+   "group": "app",
+   "shows": "First visit: Google, an email code, or just looking",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "google": [
+     944,
+     744,
+     992,
+     80
+    ],
+    "email": [
+     944,
+     919,
+     686,
+     85
+    ],
+    "just-looking": [
+     944,
+     1271,
+     525,
+     45
+    ]
+   }
+  },
+  "app-home": {
+   "group": "app",
+   "shows": "Home: drop a paper, what Citrello does, setup",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "drop": [
+     572,
+     630,
+     1512,
+     250
+    ],
+    "what-it-does": [
+     520,
+     213,
+     1616,
+     321
+    ],
+    "claims": [
+     1076,
+     374,
+     504,
+     160
+    ],
+    "setup": [
+     2184,
+     44,
+     640,
+     726
+    ],
+    "library": [
+     2184,
+     798,
+     640,
+     360
+    ]
+   }
+  },
+  "app-add-by-doi": {
+   "group": "app",
+   "shows": "Paste a DOI, a link or a reference in the search box",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "search": [
+     552,
+     48,
+     1488,
+     90
+    ],
+    "add": [
+     1085,
+     174,
+     238,
+     82
+    ]
+   }
+  },
+  "app-import": {
+   "group": "app",
+   "shows": "Import: a file, Zotero, Mendeley or EndNote",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "import": [
+     1476,
+     186,
+     156,
+     85
+    ],
+    "zotero": [
+     1051,
+     412,
+     473,
+     184
+    ],
+    "mendeley": [
+     1545,
+     412,
+     473,
+     184
+    ],
+    "endnote": [
+     558,
+     617,
+     473,
+     146
+    ],
+    "file": [
+     558,
+     412,
+     473,
+     184
+    ]
+   }
+  },
+  "app-import-zotero": {
+   "group": "app",
+   "shows": "The Zotero import, step by step",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "window": [
+     720,
+     209,
+     1440,
+     1202
+    ]
+   }
+  },
+  "app-add-several": {
+   "group": "app",
+   "shows": "Add several at once: one DOI, link or reference per line",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "open": [
+     1236,
+     186,
+     223,
+     85
+    ],
+    "text": [
+     558,
+     444,
+     1460,
+     168
+    ],
+    "project": [
+     558,
+     644,
+     394,
+     85
+    ],
+    "add": [
+     972,
+     644,
+     120,
+     85
+    ]
+   }
+  },
+  "app-library": {
+   "group": "app",
+   "shows": "The library: each paper checked online, its details on the right",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "list": [
+     520,
+     550,
+     1536,
+     1070
+    ],
+    "row": [
+     522,
+     820,
+     1532,
+     134
+    ],
+    "details": [
+     2104,
+     44,
+     720,
+     1525
+    ],
+    "filters": [
+     616,
+     488,
+     806,
+     38
+    ],
+    "verify": [
+     1819,
+     374,
+     237,
+     85
+    ],
+    "projects": [
+     28,
+     628,
+     408,
+     243
+    ]
+   }
+  },
+  "app-full-texts": {
+   "group": "app",
+   "shows": "Full texts: which papers have their text, and how to add the rest",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "how-many": [
+     520,
+     320,
+     1960,
+     176
+    ],
+    "ways": [
+     520,
+     591,
+     1960,
+     528
+    ],
+    "missing": [
+     520,
+     1143,
+     1960,
+     477
+    ]
+   }
+  },
+  "app-check-results": {
+   "group": "app",
+   "shows": "A paper checked: problems grouped by kind",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "results": [
+     572,
+     48,
+     1512,
+     1572
+    ],
+    "not-found": [
+     572,
+     412,
+     1512,
+     85
+    ],
+    "retracted": [
+     572,
+     513,
+     1512,
+     85
+    ],
+    "twice": [
+     572,
+     816,
+     1512,
+     85
+    ]
+   }
+  },
+  "app-check-retracted": {
+   "group": "app",
+   "shows": "The details of one problem: a retracted paper",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "retracted": [
+     572,
+     703,
+     1512,
+     212
+    ],
+    "details": [
+     574,
+     786,
+     1508,
+     127
+    ]
+   }
+  },
+  "app-check-citations": {
+   "group": "app",
+   "shows": "Citations against the reference list",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "citations": [
+     572,
+     710,
+     1512,
+     200
+    ]
+   }
+  },
+  "app-check-fix": {
+   "group": "app",
+   "shows": "What Citrello can fix for you, in the style you choose",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "fix": [
+     572,
+     483,
+     1512,
+     655
+    ],
+    "style": [
+     612,
+     904,
+     972,
+     80
+    ],
+    "go": [
+     1604,
+     901,
+     300,
+     85
+    ]
+   }
+  },
+  "app-recent-documents": {
+   "group": "app",
+   "shows": "Recent documents: open a check again without waiting",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "recent": [
+     572,
+     992,
+     1512,
+     167
+    ],
+    "drop": [
+     572,
+     630,
+     1512,
+     250
+    ]
+   }
+  },
+  "app-overleaf": {
+   "group": "app",
+   "shows": "Overleaf: a private .bib link that stays up to date",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "window": [
+     1000,
+     456,
+     880,
+     709
+    ],
+    "make": [
+     1046,
+     707,
+     276,
+     85
+    ]
+   }
+  },
+  "app-connect": {
+   "group": "app",
+   "shows": "Settings: connect Claude and ChatGPT",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "card": [
+     520,
+     47,
+     1640,
+     460
+    ],
+    "claude": [
+     570,
+     158,
+     500,
+     146
+    ],
+    "chatgpt": [
+     1090,
+     158,
+     500,
+     146
+    ]
+   }
+  },
+  "app-map-start": {
+   "group": "app",
+   "shows": "Research map: what it makes, and the button",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "make": [
+     570,
+     562,
+     253,
+     85
+    ]
+   }
+  },
+  "app-map-globe": {
+   "group": "app",
+   "shows": "The people in your field on a globe",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "globe": [
+     556,
+     69,
+     146,
+     69
+    ],
+    "constellation": [
+     702,
+     69,
+     248,
+     69
+    ],
+    "list": [
+     949,
+     69,
+     114,
+     69
+    ],
+    "who": [
+     621,
+     164,
+     1414,
+     54
+    ],
+    "map": [
+     550,
+     385,
+     1900,
+     1120
+    ]
+   }
+  },
+  "app-map-constellation": {
+   "group": "app",
+   "shows": "The same people, by how close their work is to yours",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "globe": [
+     556,
+     69,
+     146,
+     69
+    ],
+    "constellation": [
+     702,
+     69,
+     248,
+     69
+    ],
+    "list": [
+     949,
+     69,
+     114,
+     69
+    ],
+    "who": [
+     621,
+     164,
+     1414,
+     54
+    ],
+    "map": [
+     550,
+     385,
+     1900,
+     1120
+    ]
+   }
+  },
+  "app-map-topics": {
+   "group": "app",
+   "shows": "Your niche, and the papers you're missing",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "niche": [
+     520,
+     33,
+     2304,
+     1587
+    ]
+   }
+  },
+  "app-map-missing": {
+   "group": "app",
+   "shows": "Much-cited papers missing from your library, with an Add button",
+   "size": [
+    2880,
+    1620
+   ],
+   "spots": {
+    "add": [
+     610,
+     788,
+     232,
+     45
+    ]
+   }
+  }
+ }
+}

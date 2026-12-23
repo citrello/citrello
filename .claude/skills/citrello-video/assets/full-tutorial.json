@@ -1,0 +1,477 @@
+{
+ "title": "Everything you can do with Citrello",
+ "captions": true,
+ "scenes": [
+  {
+   "type": "title",
+   "text": "Everything you can do with *Citrello*",
+   "screen": "app-home",
+   "dur": 6,
+   "say": "This is Citrello, a free reference manager. In four minutes I'll show you everything it does."
+  },
+  {
+   "type": "screen",
+   "screen": "app-check-results",
+   "label": "A paper, checked",
+   "say": "It finds references that don't exist, checks that your sources say what you wrote, and works in Word, Overleaf, Claude and ChatGPT.",
+   "steps": [
+    {
+     "t": 1.2,
+     "zoom": "not-found"
+    },
+    {
+     "t": 3.4,
+     "zoom": "retracted"
+    },
+    {
+     "t": 6,
+     "zoom": null
+    }
+   ]
+  },
+  {
+   "type": "chapter",
+   "text": "Get started",
+   "chapter": "Open Citrello and sign up",
+   "color": "cobalt",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "app-sign-up",
+   "label": "citrello.app/app",
+   "say": "Open citrello.app and click Open app. There's nothing to install. Continue with Google, or with a code we email you.",
+   "steps": [
+    {
+     "t": 4.8,
+     "click": "google"
+    },
+    {
+     "t": 6.4,
+     "zoom": "email"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "app-home",
+   "label": "Home",
+   "say": "This is Home. You drop your paper here, and your setup is on the right.",
+   "steps": [
+    {
+     "t": 2.6,
+     "point": "drop"
+    },
+    {
+     "t": 4.2,
+     "zoom": "setup"
+    }
+   ]
+  },
+  {
+   "type": "chapter",
+   "text": "Import",
+   "chapter": "Bring your library in",
+   "color": "leaf",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "app-import",
+   "label": "Library > Import",
+   "say": "Already use Zotero, Mendeley or EndNote? Go to Library, click Import, and choose it. Duplicates are skipped.",
+   "steps": [
+    {
+     "t": 4.2,
+     "click": "import"
+    },
+    {
+     "t": 5.4,
+     "zoom": "zotero"
+    },
+    {
+     "t": 6.6,
+     "click": "zotero"
+    },
+    {
+     "t": 8,
+     "zoom": null
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "app-add-by-doi",
+   "label": "Add one paper",
+   "say": "Or paste a DOI, a link, or a whole reference in the search box, and press Enter.",
+   "steps": [
+    {
+     "t": 1.2,
+     "click": "search"
+    },
+    {
+     "t": 1.8,
+     "zoom": "search"
+    },
+    {
+     "t": 5.2,
+     "click": "add"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "app-library",
+   "label": "Library",
+   "say": "Every paper is checked online. Green means it matches the publisher's record. Click one to see its details.",
+   "steps": [
+    {
+     "t": 2,
+     "zoom": "list"
+    },
+    {
+     "t": 5.6,
+     "click": "row"
+    },
+    {
+     "t": 6.4,
+     "zoom": "details"
+    }
+   ]
+  },
+  {
+   "type": "chapter",
+   "text": "Full texts",
+   "chapter": "Get the papers' full text",
+   "color": "cobalt",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "app-full-texts",
+   "label": "Full texts",
+   "say": "To check what a paper really says, Citrello needs its text. Free copies come by themselves. For the others, use the browser extension or add your PDF.",
+   "steps": [
+    {
+     "t": 2.2,
+     "zoom": "how-many"
+    },
+    {
+     "t": 6,
+     "zoom": "ways"
+    },
+    {
+     "t": 10.5,
+     "zoom": null
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "record": "Browser extension: open a paper you have access to, click the Citrello button, 'Add to Citrello', and the 'text saved' note. Hide other extensions and tabs.",
+   "video": "raw/extension.mp4",
+   "say": "With the extension, open any paper and click Add to Citrello. It keeps the text, using your own university access."
+  },
+  {
+   "type": "chapter",
+   "text": "Check a paper",
+   "chapter": "Check and fix your paper",
+   "color": "lemon",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "app-home",
+   "label": "Home",
+   "say": "Now the main thing. Drop your Word file, PDF or LaTeX project here. The paper never leaves your computer.",
+   "steps": [
+    {
+     "t": 2.6,
+     "click": "drop"
+    },
+    {
+     "t": 3.2,
+     "zoom": "drop"
+    },
+    {
+     "t": 7,
+     "zoom": null
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "app-check-results",
+   "label": "Example paper with six mistakes",
+   "say": "Problems are grouped. This reference isn't found anywhere, so it may be made up. This one was retracted. And this paper is listed twice.",
+   "steps": [
+    {
+     "t": 1.6,
+     "zoom": "not-found"
+    },
+    {
+     "t": 5.2,
+     "zoom": "retracted"
+    },
+    {
+     "t": 7.4,
+     "zoom": "twice"
+    },
+    {
+     "t": 9.8,
+     "zoom": null
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "app-check-fix",
+   "label": "Fix my document",
+   "say": "Choose your journal's style, there are more than ten thousand, and click Fix my document. You get a corrected copy with live citations.",
+   "steps": [
+    {
+     "t": 1.4,
+     "click": "style"
+    },
+    {
+     "t": 2,
+     "zoom": "fix"
+    },
+    {
+     "t": 6,
+     "click": "go"
+    }
+   ]
+  },
+  {
+   "type": "chapter",
+   "text": "Check your claims",
+   "chapter": "Does the paper really say that?",
+   "color": "cobalt",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "claims-ready",
+   "label": "Check my claims",
+   "say": "A real reference can still be wrong for your sentence. Next to each claim, click Check.",
+   "steps": [
+    {
+     "t": 1.8,
+     "zoom": "claims"
+    },
+    {
+     "t": 5.2,
+     "click": "check"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "record": "A real claim check in citrello.app/app: click Check on one claim, wait (we label it 'sped up'), the verdict appears, open More details so the paper's own quote is readable. Use a sentence of your own.",
+   "video": "raw/claim-check.mp4",
+   "say": "Claude reads short passages of the paper and tells you if it supports your sentence, with the exact words from the paper."
+  },
+  {
+   "type": "screen",
+   "record": "Same screen: on a claim that isn't supported, click Find another reference, a better paper appears, click Use this instead.",
+   "video": "raw/find-another.mp4",
+   "say": "If it doesn't, click Find another reference, and use a paper that does."
+  },
+  {
+   "type": "words",
+   "lines": [
+    "100 free credits.",
+    "About 33 papers."
+   ],
+   "color": "lemon",
+   "dur": 4,
+   "say": "You get one hundred free credits, enough for about thirty three papers."
+  },
+  {
+   "type": "chapter",
+   "text": "Word",
+   "chapter": "Cite in Word",
+   "color": "leaf",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "record": "In Word: Home > Add-ins > More Add-ins, search Citrello, click Add, the panel opens. (Personal email in Word if the store is blocked.)",
+   "video": "raw/word-add.mp4",
+   "say": "In Word, go to Home, Add-ins, search Citrello, and click Add."
+  },
+  {
+   "type": "screen",
+   "screen": "word-search-cite",
+   "text": "Search your library. Press Cite.",
+   "say": "Search your library and press Cite. The citation goes where your cursor is.",
+   "steps": [
+    {
+     "t": 0.9,
+     "click": "search"
+    },
+    {
+     "t": 2.8,
+     "click": "cite"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "word-suggest",
+   "text": "Type a name. Get the paper.",
+   "bg": "lemon",
+   "say": "Or just write the author's name. Citrello offers the paper.",
+   "steps": [
+    {
+     "t": 1.4,
+     "zoom": "suggestion"
+    },
+    {
+     "t": 3.2,
+     "click": "cite"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "word-open-existing",
+   "text": "Old document? Bring it in.",
+   "say": "Have a document with citations already? Citrello brings them in, and every change is tracked, so you can accept or reject it.",
+   "steps": [
+    {
+     "t": 3.4,
+     "click": "bring"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "word-citation",
+   "text": "Check a claim without leaving Word.",
+   "say": "Click any citation to check the claim, or to find another reference, right inside Word.",
+   "steps": [
+    {
+     "t": 1.6,
+     "zoom": "paper"
+    },
+    {
+     "t": 3.4,
+     "click": "find"
+    },
+    {
+     "t": 4.6,
+     "zoom": null
+    }
+   ]
+  },
+  {
+   "type": "chapter",
+   "text": "Claude & ChatGPT",
+   "chapter": "Write with Claude and ChatGPT",
+   "color": "cobalt",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "app-connect",
+   "label": "Settings > Connections",
+   "say": "Connect Claude or ChatGPT from Settings. Free accounts work too.",
+   "steps": [
+    {
+     "t": 1,
+     "zoom": "card"
+    },
+    {
+     "t": 2.6,
+     "click": "claude"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "record": "In Claude or ChatGPT with Citrello connected: ask 'Write a short introduction on ... and cite papers from my library'. Show the answer with citations from the library.",
+   "video": "raw/ai-writing.mp4",
+   "say": "Then ask it to write with your library. It looks up your own papers, so you can check every citation it uses."
+  },
+  {
+   "type": "chapter",
+   "text": "Overleaf",
+   "chapter": "LaTeX and Overleaf",
+   "color": "leaf",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "app-overleaf",
+   "label": "Home > Writing in Overleaf?",
+   "say": "For Overleaf, get a private link to your bib file. Add a paper in Citrello, click Refresh in Overleaf, and it's there. No Overleaf Premium.",
+   "steps": [
+    {
+     "t": 1.2,
+     "zoom": "window"
+    },
+    {
+     "t": 3,
+     "click": "make"
+    }
+   ]
+  },
+  {
+   "type": "chapter",
+   "text": "Research map",
+   "chapter": "Your research map",
+   "color": "cobalt",
+   "dur": 1.4
+  },
+  {
+   "type": "screen",
+   "screen": "app-map-start",
+   "label": "Research map",
+   "say": "Last one, and it's my favourite. Click Make my map.",
+   "steps": [
+    {
+     "t": 3,
+     "click": "make"
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "app-map-constellation",
+   "label": "From OpenAlex, public data",
+   "say": "You see the people closest to your work: possible collaborators, supervisors and reviewers, and why each one is there.",
+   "steps": [
+    {
+     "t": 1.4,
+     "zoom": "map"
+    },
+    {
+     "t": 7,
+     "zoom": null
+    }
+   ]
+  },
+  {
+   "type": "screen",
+   "screen": "app-map-missing",
+   "label": "Papers you're missing",
+   "say": "And much cited papers you don't have yet. One click adds them.",
+   "steps": [
+    {
+     "t": 3.2,
+     "click": "add"
+    }
+   ]
+  },
+  {
+   "type": "end",
+   "text": "Try it on *your* paper",
+   "sub": "Free and open source.",
+   "url": "citrello.app",
+   "dur": 8.5,
+   "say": "Citrello is free and open source. Try it on your own paper, and ask me anything in the comments."
+  }
+ ]
+}

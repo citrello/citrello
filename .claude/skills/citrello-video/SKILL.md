@@ -1,9 +1,13 @@
 ---
 name: citrello-video
-description: Plan, script and edit Armin's short videos about Citrello for TikTok, Instagram Reels and LinkedIn - hooks, storylines, shot lists, scripts, captions and post copy based on what the most-viewed research/PhD/citation videos do, then cut his talking recording and screen recordings into vertical videos with word-by-word subtitles, a text hook, screen zooms and an end card. Use when Armin asks for a video idea, a hook, a script or storyline, a video edit, platform versions, a cover, or captions/post text for a video.
+description: Make Citrello's videos - wide YouTube tutorials of its features (full tutorial or one feature, in monday.com's style, from ready screenshots and screen recordings), and Armin's short videos for TikTok, Instagram Reels and LinkedIn - hooks, storylines, shot lists, scripts, captions and post copy based on what the most-viewed research/PhD/citation videos do, then cut his talking recording and screen recordings into vertical videos with word-by-word subtitles, a text hook, screen zooms and an end card. Use when Armin asks for a tutorial, a feature walkthrough or demo, a YouTube video, a video idea, a hook, a script or storyline, a video edit, platform versions, a cover, or captions/post text for a video.
 ---
 
-# Citrello short videos
+# Citrello videos
+
+**A tutorial, walkthrough or YouTube video?** Read `references/product.md`, then `references/tutorial.md` and follow it
+(`scripts/tutorial.py`, `assets/screens/`, `assets/full-tutorial.json`). The hard rules below hold there too.
+**A short vertical video?** Everything below.
 
 Armin (founder, PhD researcher, English is his second language, not a video editor) records himself talking and
 records the app's screen. This skill turns an idea into a plan he can record, and his footage into finished videos
@@ -29,7 +33,7 @@ the evidence and sources behind them.
   for a limited time**: about 33 papers (3 credits per paper). Never "limited time", "today only", "unlimited".
   If Armin wants a real time-limited offer, it has to be built in the bridge first (`bridge/src/credits.js`), with
   his OK; until then the copy says what is true.
-- Privacy wording: "your library stays on your computer" is true; "nothing leaves your laptop" is false for claim
+- Privacy wording: "your paper never leaves your computer" is true for the free paper check; "nothing leaves your laptop" is false for claim
   checks (passages go to Claude) - never say it in a claim-check video.
 - Every verdict, quote, tally and number on screen comes from a real run, and sped-up parts carry a "sped up" label.
 - Never "Refcite". No model names other than the products Claude and ChatGPT. Don't mock real colleagues' papers:
