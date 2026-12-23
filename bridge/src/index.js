@@ -179,7 +179,7 @@ function normEmail(email) {
 
 
 
-async function sendLoginCode(env, rawEmail) {
+async function sendLoginCode(env, rawEmail, place) {
   const email = normEmail(rawEmail);
   const t = now();
   const row = await env.DB.prepare("SELECT sent_count, window_start FROM login_codes WHERE email = ?").bind(email).first();
@@ -196,10 +196,32 @@ async function sendLoginCode(env, rawEmail) {
   }
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
   const code = String(n).padStart(6, "0");
-  await env.DB.prepare(`INSERT INTO login_codes (email, code_hash, expires_at, attempts, sent_count, window_start)
-      VALUES (?1, ?2, ?3, 0, ?4, ?5)
-      ON CONFLICT(email) DO UPDATE SET code_hash = ?2, expires_at = ?3, attempts = 0, sent_count = ?4, window_start = ?5`)
-    .bind(email, await hashHex(`${email}:${code}`), t + LOGIN_CODE_TTL, sent + 1, windowStart).run();
+  await env.DB.prepare(`INSERT INTO login_codes (email, code_hash, expires_at, attempts, sent_count, window_start, place, sent_at, email_ok)
+      VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, 0)
+      ON CONFLICT(email) DO UPDATE SET code_hash = ?2, expires_at = ?3, attempts = 0, sent_count = ?4, window_start = ?5,
+        place = ?6, sent_at = ?7, email_ok = 0`)
+    .bind(email, await hashHex(`${email}:${code}`), t + LOGIN_CODE_TTL, sent + 1, windowStart, place || null, t).run();
+  await noteSignIn(env, email, "asked", place);
+  try {
+    await sendCodeEmail(env, email, code);
+  } catch (e) {
+    await noteSignIn(env, email, "email_failed", place);
+    throw e;
+  }
+  await env.DB.prepare("UPDATE login_codes SET email_ok = 1 WHERE email = ?").bind(email).run();
+  return { email, code: env.DEV_RETURN_CODES === "1" ? code : undefined };
+}
+
+// Sign-in steps, counted per day with no email or account (usage_counts "signin:<step>:<place>"), to see where people
+// stop. Addresses at the domains reserved for tests (example.com...) are not people.
+const TEST_EMAIL = /@(example\.(com|org|net)|[^@]+\.(test|example|invalid))$/i;
+const TEST_EMAIL_SQL = "(l.email LIKE '%@example.com' OR l.email LIKE '%@example.org' OR l.email LIKE '%@example.net' OR l.email LIKE '%.test' OR l.email LIKE '%.invalid')";
+async function noteSignIn(env, email, step, place) {
+  if (TEST_EMAIL.test(email) && env.DEV_RETURN_CODES !== "1") return;
+  await countUsage(env, `signin:${step}:${place || "unknown"}`);
+}
+
+async function sendCodeEmail(env, email, code) {
   await sendEmails(env, [{
     to: email,
     subject: `${code} is your Citrello code`,
@@ -210,7 +232,6 @@ async function sendLoginCode(env, rawEmail) {
 <p style="color:#6f6b60">It expires in 10 minutes. If you didn't ask for it, ignore this email.</p>
 <p style="color:#6f6b60">Citrello · references, the sweet part · <a href="https://citrello.app">citrello.app</a></p></div>`,
   }]);
-  return { email, code: env.DEV_RETURN_CODES === "1" ? code : undefined };
 }
 
 // Checks the code; on success returns the user (created on first sign-in).
@@ -218,7 +239,7 @@ async function checkLoginCode(env, rawEmail, rawCode, from) {
   const email = normEmail(rawEmail);
   const code = String(rawCode || "").replace(/\D/g, "");
   const t = now();
-  const row = await env.DB.prepare("SELECT code_hash, expires_at, attempts FROM login_codes WHERE email = ?")
+  const row = await env.DB.prepare("SELECT code_hash, expires_at, attempts, place FROM login_codes WHERE email = ?")
     .bind(email).first();
   if (isReviewer(env, email)) {
     if (row && row.attempts >= MAX_CODE_ATTEMPTS) {
@@ -230,14 +251,18 @@ async function checkLoginCode(env, rawEmail, rawCode, from) {
       throw new HttpError(400, "wrong_code", "That code isn't right.");
     }
   } else if (!row || !row.code_hash || row.expires_at < t) {
+    await noteSignIn(env, email, "code_expired", row && row.place);
     throw new HttpError(400, "code_expired", "This code has expired. Please ask for a new one.");
   } else if (row.attempts >= MAX_CODE_ATTEMPTS) {
+    await noteSignIn(env, email, "too_many_wrong", row.place);
     throw new HttpError(400, "too_many_attempts", "Too many wrong codes. Please ask for a new one.");
   } else if (!safeEqual(row.code_hash, await hashHex(`${email}:${code}`))) {
     await env.DB.prepare("UPDATE login_codes SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
+    await noteSignIn(env, email, "wrong_code", row.place);
     throw new HttpError(400, "wrong_code", "That code isn't right. Check the latest email from Citrello.");
   }
   await env.DB.prepare("UPDATE login_codes SET code_hash = '', expires_at = 0, attempts = 0 WHERE email = ?").bind(email).run();
+  await noteSignIn(env, email, "signed_in", row && row.place);
   return userFor(env, email, "", from);
 }
 
@@ -335,7 +360,7 @@ function userPublic(u) {
 
 async function apiAuthStart(request, env) {
   const b = await readBody(request);
-  const res = await sendLoginCode(env, b.email);
+  const res = await sendLoginCode(env, b.email, b.device_name ? placeOf(String(b.device_name)) : null);
   return json({ ok: true, email: res.email, ...(res.code ? { dev_code: res.code } : {}) });
 }
 
@@ -596,7 +621,7 @@ async function authorize(request, env) {
   };
   if (step === "send") {
     try {
-      const res = await sendLoginCode(env, input.email);
+      const res = await sendLoginCode(env, input.email, `connector_${ai}`);
       return show({ step: "code", email: res.email, info: res.code ? `Development mode: your code is ${res.code}` : "" });
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
@@ -757,10 +782,12 @@ async function oaPdf(request, env) {
   const d = await up.json();
   const urls = [...new Set([d.best_oa_location, ...(d.oa_locations || [])]
     .filter((l) => l && l.url_for_pdf).map((l) => l.url_for_pdf))].slice(0, 4);
+  const end = AbortSignal.timeout(20000);  // a site that never answers: the app's library waits for this, so not for long
   for (const u of urls) {
+    if (end.aborted) break;
     try {
       if (!/^https?:\/\//.test(u)) continue;
-      const r = await fetch(u, { headers: { "User-Agent": OA_UA, Accept: "application/pdf" }, redirect: "follow" });
+      const r = await fetch(u, { headers: { "User-Agent": OA_UA, Accept: "application/pdf" }, redirect: "follow", signal: end });
       if (!r.ok) continue;
       const buf = await r.arrayBuffer();
       if (buf.byteLength > 40e6 || new TextDecoder().decode(new Uint8Array(buf.slice(0, 5))) !== "%PDF-") continue;
@@ -1053,8 +1080,9 @@ async function adminActivity(env, t) {
         UNION ALL SELECT day, 'all' AS via, COUNT(DISTINCT user_id) AS n FROM activity_days WHERE ${REAL} AND day >= ? GROUP BY day ORDER BY day`, d90, d90),
     // how far people get: each step counts the accounts that got there
     funnel: {
-      // asked for a sign-in code and never got in (codes lost in spam, or people giving up)
-      sign_in_unfinished: await one(`SELECT COUNT(*) AS n FROM login_codes l WHERE l.code_hash != ''
+      // asked for a sign-in code in the last day or so and hasn't got in (older codes are deleted daily, so this is
+      // not a total since the start); test addresses aren't people. Details: /admin/signins
+      sign_in_unfinished: await one(`SELECT COUNT(*) AS n FROM login_codes l WHERE l.code_hash != '' AND NOT ${TEST_EMAIL_SQL}
           AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = l.email)`),
       signed_up: users,
       connected_ai: await one("SELECT COUNT(DISTINCT user_id) AS n FROM oauth_tokens"),
@@ -1113,6 +1141,26 @@ async function byAi(env, all, d1, d7, d30) {
       since: (await env.DB.prepare("SELECT MIN(day) AS d FROM tool_calls_ai").first() || {}).d || null,
     };
   } catch (e) { console.error("by_ai", e && e.message); return null; }
+}
+
+// Sign-ins that didn't finish (the last day or so; older codes are deleted), and each step's count per day (kept). The
+// address is masked: what matters is when, where, whether the email went out, and what happened then.
+async function adminSignins(request, env) {
+  requireReader(request, env);
+  const { results } = await env.DB.prepare(`SELECT l.*, ${TEST_EMAIL_SQL} AS test, EXISTS (SELECT 1 FROM users u WHERE u.email = l.email) AS has_account
+      FROM login_codes l WHERE l.code_hash != '' ORDER BY l.expires_at DESC LIMIT 200`).all();
+  const steps = (await env.DB.prepare("SELECT day, what, n FROM usage_counts WHERE what LIKE 'signin:%' ORDER BY day, what").all()).results;
+  const iso = (t) => t ? new Date(t * 1000).toISOString() : null;
+  return json({
+    unfinished: results.map((r) => {
+      const [who, domain] = String(r.email).split("@");
+      return { who: `${who.slice(0, 2)}…(${who.length})`, domain, test: !!r.test, has_account: !!r.has_account, place: r.place,
+               last_code_at: iso(r.sent_at || r.expires_at - LOGIN_CODE_TTL), first_code_at: iso(r.window_start),
+               codes_that_hour: r.sent_count, wrong_codes: r.attempts, email_sent: r.email_ok === null ? null : !!r.email_ok,
+               still_valid: r.expires_at > now() };
+    }),
+    steps: steps.map((r) => { const [, step, place] = r.what.split(":"); return { day: r.day, step, place, n: r.n }; }),
+  });
 }
 
 // The newest accounts, for the dashboard: who signed up, when, and whether they use Citrello with their AI or a plan.
@@ -1375,6 +1423,7 @@ async function route(request, env, ctx) {
   if (path === "/admin/stats") return adminStats(request, env);
   if (path === "/admin/users") return adminUsers(request, env);
   if (path === "/admin/money") return adminMoney(request, env);
+  if (path === "/admin/signins") return adminSignins(request, env);
   if (path === "/admin/broadcast" && m === "POST") return adminBroadcast(request, env);
   if (path === "/admin/subscribers.csv") return adminSubscribers(request, env);
 
