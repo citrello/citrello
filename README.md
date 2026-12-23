@@ -32,7 +32,7 @@ with ChatGPT, Claude, Word and Overleaf:
   Connectors → Browse connectors). Sign in with a free Citrello account. Any other app (Codex, Claude Code...): add the
   connector `https://mcp.citrello.app/mcp`. Requests go to your open Citrello tab, or to the cloud copy of your
   library when it's closed.
-- **[Citrello for Word](https://citrello.app/word/)** (Word on Windows, Mac and the web): cite from your library,
+- **[Citrello for Word](https://citrello.app/word/)** (in Microsoft's add-in store, for Word on Windows, Mac and the web): cite from your library,
   live citations in any style, the reference list, and converting Zotero / Mendeley / EndNote citations.
 - **[Browser extension](https://citrello.app/extension):** adds the paper you're looking at, with its full text
   through your own access, and fetches the full texts of your whole library.
@@ -114,8 +114,6 @@ python packaging/build_web_check.py         # build the web app into site/public
 The account and connector service is in [`bridge/`](bridge/README.md). It runs on Cloudflare Workers.
 
 ## Limits
-- **Mac:** the Mac version is a beta for Apple silicon, without the Word tab. Use Documents → Update for Word
-  files on a Mac.
 - **Some requests need Citrello open:** with Citrello closed, ChatGPT and Claude can search, read, add references by
   DOI and correct or delete them (from the cloud copy); Word documents, styles and checks need the app or
   citrello.app/app open.
