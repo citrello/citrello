@@ -214,6 +214,7 @@
       new Range(cursorPos(), cursorPos()).insertText(t, "End"); fire();
     },
     text: flat,
+    before: () => flat().slice(0, cursorPos()),
     end() { setCursor(flat().length); fire(); },
     clickControl(n) { setCursor(0, segs.filter((s) => s.k === "cc")[n]); fire(); },
     controls: () => segs.filter((s) => s.k === "cc").map((s) => ({ tag: s.tag, title: s.title, text: ccText(s),

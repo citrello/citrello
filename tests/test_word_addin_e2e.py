@@ -121,6 +121,12 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         expect(card).to_contain_text("2 citations made with Zotero (2) can become Citrello citations", timeout=180000)
         expect(card).to_contain_text("The reference list becomes Citrello's too")
         expect(card).to_contain_text("listed more than once")                     # the problems found
+        # the papers keep the room: the document's news is one line above them, which opens its page
+        expect(card).to_be_hidden()
+        expect(page.locator("#tip")).to_contain_text("2 citations from Zotero")
+        page.screenshot(path=os.path.join(shots, "word-line.png"))
+        page.click("#tipGo")
+        expect(card).to_be_visible()
         page.screenshot(path=os.path.join(shots, "word-document-check.png"))
         page.click("#docConvert")
         expect(card).to_contain_text("Done: 2 citations are now Citrello citations", timeout=60000)
@@ -139,8 +145,10 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         assert page.evaluate("__doc.trackLog") == ["Off", "TrackAll", "Off"]       # restyled with Track Changes on
         page.screenshot(path=os.path.join(shots, "word-document-converted.png"))
         # the converted citations are the add-in's own: click one, its papers are listed
+        page.click("#back")
         page.evaluate("__doc.clickControl(1)")
         expect(page.locator("#curList li")).to_have_count(2, timeout=10000)
+        expect(page.locator("#curList")).to_be_visible()
         assert not errors, errors
         b.close()
 
@@ -156,7 +164,7 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         page = b.new_page(viewport={"width": 360, "height": 900})
         page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("dialog", lambda d: d.accept("Nature"))
+        page.on("dialog", lambda d: errors.append("a pop-up (Word blocks them): " + d.message))
         doc = lambda js: page.evaluate(js)  # noqa: E731
         controls = lambda: doc("__doc.controls()")  # noqa: E731
         page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
@@ -194,8 +202,24 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         page.wait_for_function("__doc.text().includes('Wang et al. (2020)')", timeout=30000)
         expect(page.locator("#suggest")).to_be_hidden(timeout=10000)
 
+        # nothing typed: the papers this document cites come first, the last one cited on top, not twice
+        expect(page.locator("#q")).to_have_value("")
+        expect(page.locator("#docList li")).to_have_count(2, timeout=10000)
+        expect(page.locator("#docList li").first).to_contain_text("Blade recycling")
+        expect(page.locator("#results li")).to_have_count(1)
+        # the line offers the reference list (it can be hidden)
+        expect(page.locator("#tip")).to_contain_text("Add the reference list at the end")
+        page.screenshot(path=os.path.join(shots, "word-home.png"))
+        page.click("#tipX")
+        expect(page.locator("#tip")).to_be_hidden()
+
         # the reference list, where the cursor is
         doc("__doc.type(' found more. References: ')")
+        page.click("#gear")
+        expect(page.locator("#acctEmail")).to_have_text(email)
+        expect(page.locator("#planName")).to_have_text("Free plan")
+        expect(page.locator("#planLeft")).to_contain_text("100 credits left")
+        page.screenshot(path=os.path.join(shots, "word-settings.png"))
         page.click("#bib")
         page.wait_for_function("__doc.controls().some(c => c.tag === 'CITRELLO_BIBLIOGRAPHY' && c.text.includes('Wang'))", timeout=30000)
         bib = [c for c in controls() if c["tag"] == "CITRELLO_BIBLIOGRAPHY"][0]
@@ -203,9 +227,19 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         assert any(r.get("italic") and "Renewable Energy" in r["t"] for r in bib["runs"])  # the journal in italics
 
         # click in the first citation: its papers, add one from the search, take it out again
+        page.click("#back")
+        expect(page.locator("#pgHome")).to_be_visible()
         doc("__doc.clickControl(0)")
         expect(page.locator("#current")).to_be_visible(timeout=10000)
+        expect(page.locator("#pgHome")).to_be_hidden()
         expect(page.locator("#curList li")).to_have_count(1)
+        expect(page.locator("#results li")).to_have_count(0)                       # the citation has the room
+        page.click("#back")                                                        # back to the papers, still in the citation
+        expect(page.locator("#pgHome")).to_be_visible()
+        doc("__doc.end()")
+        page.wait_for_timeout(600)
+        doc("__doc.clickControl(0)")                                               # clicked again: its page again
+        expect(page.locator("#current")).to_be_visible(timeout=10000)
         page.fill("#q", "composite")
         expect(page.locator("#results li")).to_have_count(1)
         expect(page.locator("#results li")).to_contain_text("Composite waste")
@@ -215,18 +249,31 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         expect(page.locator("#curList li")).to_have_count(2)
         page.locator("#curList li").nth(1).locator("button[data-rm]").click()
         page.wait_for_function("!__doc.controls()[0].text.includes('Wang')", timeout=30000)
-        page.locator("#curList details summary").first.click()
+        page.locator("#curList [data-edit]").first.click()
         page.screenshot(path=os.path.join(shots, "word-citation.png"))
+        page.fill("#curList [data-loc]", "12")
+        page.keyboard.press("Tab")
+        page.wait_for_function("__doc.controls()[0].text === '(Topham & McMillan, 2017, p. 12)'", timeout=30000)
+        expect(page.locator("#curList [data-edit]").first).to_have_text("Page 12")
 
         # another style for the whole document (numbers follow the order of citing), kept in the document
+        doc("__doc.end()")                                                         # out of the citation: the papers are back
+        expect(page.locator("#pgHome")).to_be_visible(timeout=10000)
+        page.click("#gear")
         page.select_option("#style", "ieee")
-        page.wait_for_function("__doc.controls()[0].text === '[1]'", timeout=30000)
+        page.wait_for_function("__doc.controls()[0].text.startsWith('[1')", timeout=30000)
         assert controls()[1]["text"] == "[2]" and doc("__doc.settings.citrelloStyle") == "ieee"
         bib = [c for c in controls() if c["tag"] == "CITRELLO_BIBLIOGRAPHY"][0]
         assert bib["text"].startswith("[1]")
         # a style from the full catalogue
         page.select_option("#style", "__other")
-        page.wait_for_function("document.getElementById('style').value !== 'ieee'", timeout=30000)
+        page.fill("#styleQ", "nature")
+        page.locator("#styleHits button").first.click(timeout=30000)
+        page.wait_for_function("document.getElementById('style').value !== 'ieee' && document.getElementById('style').value !== '__other'", timeout=30000)
+        expect(page.locator("#styleFind")).to_be_hidden()
+        page.click("#back")
+        page.click("#refresh")                                                     # the circular arrows
+        expect(page.locator("#status")).to_contain_text("2 citations in", timeout=30000)
         page.screenshot(path=os.path.join(shots, "word-panel.png"), full_page=True)
         assert not errors, errors
         b.close()
@@ -285,16 +332,24 @@ def test_word_addin_checks_a_claim_and_finds_another(tmp_path):
 
             # click the first citation: Check the claim (3 credits)
             doc("__doc.clickControl(0)")
-            page.evaluate("document.getElementById('quotaLine').textContent = ''")
+            page.evaluate("document.getElementById('creditsText').textContent = ''")
             page.click("#claimCheck")
             expect(page.locator("#claimOut .verdict.supports")).to_contain_text("Supports it", timeout=60000)
-            expect(page.locator("#quotaLine")).to_contain_text("6 credits left")
+            expect(page.locator("#credits")).to_have_text("6 credits")
+            expect(page.locator("#credits")).to_have_class("low")
             expect(page.locator("#claimCheck")).to_contain_text("3 credits")           # what each button costs
             expect(page.locator("#findAnother")).to_contain_text("8 credits")
             # Settings: Claude and ChatGPT open the web app's connector guide in the browser
-            page.click("#settings summary")
+            page.click("#back")
+            page.click("#gear")
+            page.click("#pgSettings summary:has-text('Claude or ChatGPT')")
             page.click("#connChatgpt")
             page.wait_for_function("__doc.opened.some((u) => u.endsWith('/app/?connect=chatgpt'))")
+            page.click("#back")
+            doc("__doc.end()")
+            page.wait_for_timeout(600)
+            doc("__doc.clickControl(0)")
+            expect(page.locator("#current")).to_be_visible(timeout=10000)
             sent = anthropic_mock.SEEN[-1]["body"]["messages"][0]["content"]
             assert "Removing the subsea export cables accounted for most of the decommissioning cost" in sent and "42%" in sent
             page.locator("#claimOut summary").first.click()
@@ -316,22 +371,24 @@ def test_word_addin_checks_a_claim_and_finds_another(tmp_path):
             sid = [u for u in page.evaluate("__doc.opened") if "checkout.stripe.test" in u][-1].rsplit("/", 1)[1]
             assert stripe_mock.STATE["sessions"][sid]["params"]["line_items[0][price]"] == "price_sy"
             page.click("#proLater")
+            expect(page.locator("#current")).to_be_visible()                       # back where the writer was
 
             # the second citation: no text anywhere, so its PDF is added from the computer
             doc("__doc.clickControl(1)")
             expect(page.locator("#claimOut")).to_be_empty()
             page.click("#claimCheck")
             expect(page.locator("#claimOut .verdict.none")).to_contain_text("No full text found", timeout=60000)
-            expect(page.locator("#quotaLine")).to_contain_text("6 credits left")     # nothing was sent to Claude
+            expect(page.locator("#credits")).to_have_text("6 credits")     # nothing was sent to Claude
             with page.expect_file_chooser() as fc:
                 page.click("#claimOut button[data-pdf]")
             fc.value.set_files(str(pdf))
             expect(page.locator("#claimOut .verdict:not(.none)")).to_have_count(1, timeout=60000)
-            expect(page.locator("#quotaLine")).to_contain_text("3 credits left")
+            expect(page.locator("#credits")).to_have_text("3 credits")
 
             # Stripe says the payment went through: the Student plan's credits arrive by themselves
             assert B.call("POST", "/api/stripe/webhook", {"type": "checkout.session.completed", "data": {"object": {"id": sid}}})[0] == 200
-            expect(page.locator("#quotaLine")).to_contain_text("Student plan · 1,003 credits left", timeout=30000)
+            expect(page.locator("#credits")).to_have_text("1,003 credits", timeout=30000)
+            expect(page.locator("#planName")).to_have_text("Student plan")
             # with credits: another reference from the library, added to the citation
             doc("__doc.clickControl(0)")
             expect(page.locator("#claimOut .verdict.supports")).to_be_visible(timeout=10000)  # checked before: shown again
@@ -343,8 +400,8 @@ def test_word_addin_checks_a_claim_and_finds_another(tmp_path):
             lee.locator("button[data-add]:has-text('Add to this citation')").click()
             page.wait_for_function("__doc.controls()[0].text.includes('Lee')", timeout=30000)
             expect(page.locator("#curList li")).to_have_count(2)
-            expect(page.locator("#quotaLine")).to_contain_text("Student plan · 995 credits left")
-            page.click("#quotaPro")                                                     # Manage plan: Stripe's portal
+            expect(page.locator("#credits")).to_have_text("995 credits")
+            page.click("#credits")                                                     # Manage plan: Stripe's portal
             expect(page.locator("#planList")).to_contain_text("992 of 1,000 credits left this month")
             page.click("#planManage")
             page.wait_for_function("__doc.opened.some((u) => u.includes('billing.stripe.test/portal'))", timeout=30000)
@@ -441,7 +498,7 @@ def test_word_addin_gets_paywalled_papers_through_the_web_app(tmp_path):
 
             # Word carries on by itself: the paper's text came through the cloud copy
             expect(word.locator("#claimOut .verdict:not(.none)")).to_have_count(1, timeout=120000)
-            expect(word.locator("#quotaLine")).to_contain_text("97 credits left")
+            expect(word.locator("#credits")).to_have_text("97 credits")
             assert "Blade recycling at scale" in anthropic_mock.SEEN[-1]["body"]["messages"][0]["content"]
             word.screenshot(path=os.path.join(shots, "word-after-access.png"))
             assert not errors, errors
@@ -570,8 +627,15 @@ def test_word_addin_fixes_its_own_citations_and_comments_the_rest(tmp_path):
         expect(card).to_contain_text("Citrello can fix", timeout=180000)
         expect(card).to_contain_text("1 duplicate merged into one reference")
         expect(card).to_contain_text("the reference list added at the end of the document")
+        expect(page.locator("#tip")).to_contain_text("to check in this document")
+        page.click("#tipGo")
         expect(page.locator("#docNotes")).to_be_visible()
         page.screenshot(path=os.path.join(shots, "word-fix-them.png"))
+        # "Show me" goes to it in the text
+        page.locator("#docBody li", has_text="Nobody2020").locator("button").click()
+        page.wait_for_timeout(600)
+        assert page.evaluate("__doc.before()").endswith("Claude wrote this ")
+        expect(card).to_be_visible()                                               # the list stays
 
         page.click("#docFix")
         expect(card).to_contain_text("Fixed:", timeout=60000)
@@ -613,7 +677,7 @@ def test_word_addin_try_it_without_an_account(tmp_path):
         page.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
         expect(page.locator("#tryDemo")).to_be_visible(timeout=LOAD)
         page.click("#tryDemo")
-        expect(page.locator("#demoBar")).to_contain_text("six sample papers", timeout=60000)
+        expect(page.locator("#demoBar")).to_contain_text("Sample papers", timeout=60000)
         expect(page.locator("#results li")).to_have_count(6, timeout=30000)
         expect(page.locator("#libInfo")).to_contain_text("6 sample papers")
         expect(page.locator("#doc")).to_contain_text("No citations in this document yet", timeout=60000)
@@ -623,10 +687,13 @@ def test_word_addin_try_it_without_an_account(tmp_path):
         expect(page.locator("#results li")).to_contain_text("Watson")
         page.click("#results button:has-text('Cite')")
         page.wait_for_function("__doc.controls().length === 1 && __doc.controls()[0].text.includes('Watson')", timeout=30000)
+        expect(page.locator("#demoBar")).to_contain_text("Sign in free to cite your own papers")
         page.screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), "word-demo.png"))
+        page.click("#tipGo")                                                         # the reference list, at the end
+        page.wait_for_function("__doc.controls().some(c => c.tag === 'CITRELLO_BIBLIOGRAPHY' && c.text.includes('Watson'))", timeout=30000)
         # Claude's checks need an account
         page.evaluate("__doc.clickControl(0)")
-        expect(page.locator("#quotaLine")).to_contain_text("Sign in for 100 free credits", timeout=10000)
+        expect(page.locator("#credits")).to_have_text("100 free credits", timeout=10000)
         page.click("#claimCheck")
         expect(page.locator("#claimOut")).to_contain_text("needs a free Citrello account")
         # signing in: the person's own library replaces the samples
@@ -638,8 +705,27 @@ def test_word_addin_try_it_without_an_account(tmp_path):
         page.click("#siVerify")
         expect(page.locator("#libInfo")).to_contain_text("3 references in your library", timeout=60000)
         expect(page.locator("#demoBar")).to_be_hidden()
-        page.fill("#q", "")
-        page.fill("#q", " ")
+        expect(page.locator("#pgHome")).to_be_visible()
         expect(page.locator("#results li")).to_have_count(3, timeout=30000)
         assert not errors, errors
+        b.close()
+
+
+def test_word_addin_shows_small_numbers_in_titles(tmp_path):
+    """A title from Crossref ("CsPbI <sub>3</sub>") shows a small 3, not the tags; other markup stays text."""
+    from playwright.sync_api import expect, sync_playwright
+    email = f"wordsub-{int(time.time())}@example.com"
+    save_cloud_copy(email, {"projects": [], "items": [
+        item("cheng2024", "Exchange of CsPbI <sub>3</sub> Dots <img src=x onerror=alert(1)>", [("Cheng", "Li")], 2024, "ACS Nano")]})
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 360, "height": 700})
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
+        sign_in(page, email)
+        t = page.locator("#results li .t")
+        expect(t.locator("sub")).to_have_text("3", timeout=60000)
+        expect(t).to_have_text("Exchange of CsPbI3 Dots <img src=x onerror=alert(1)>")
+        assert page.locator("#results img").count() == 0
         b.close()
