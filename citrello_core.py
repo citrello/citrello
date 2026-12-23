@@ -405,7 +405,7 @@ def trim_csl(csl):
             out[k] = out[k][0] if out[k] else ""
     for k in ("author", "editor"):
         if k in out:
-            out[k] = [{x: str(a[x]) for x in ("family", "given", "literal") if a.get(x)} for a in out[k]
+            out[k] = [{x: str(a[x]) for x in ("family", "given", "literal", *PARTICLES) if a.get(x)} for a in out[k]
                       if isinstance(a, dict)]
     for k in ("issued", "accessed"):
         if k in out:
@@ -496,15 +496,32 @@ def _is_org(p):
     return bool(_ORG_RE.search(name)) or "(" in name or len(name.split()) > 5
 
 
+PARTICLES = ("dropping-particle", "non-dropping-particle")  # Mendeley and Zotero keep "van der" apart from "Berg"
+
+
+def whole_names(people):
+    """Family names with their particle ("van der Berg"), which the reference lists would otherwise leave out."""
+    out = []
+    for p in people:
+        if isinstance(p, dict) and any(k in p for k in PARTICLES):
+            before = " ".join(str(p[k]).strip() for k in PARTICLES if p.get(k) and str(p[k]).strip())
+            p = {k: v for k, v in p.items() if k not in PARTICLES}
+            fam = str(p.get("family") or "")
+            if before and fam and not fam.lower().startswith(before.lower() + " "):
+                p["family"] = before + ("" if before[-1] in "'\u2019-" else " ") + fam
+        out.append(p)
+    return out
+
+
 def tidy_people(people):
-    """Fix what publishers' records often get wrong in author lists:
+    """Family names in one piece (whole_names), and what publishers' records often get wrong in author lists fixed:
     - titles in front of names ("Eng Dr. Emifoniye Elvis" -> "Emifoniye Elvis", "Dr. Jane" -> "Jane");
     - organisations listed among the people (a report's laboratory, office and funder; a university department):
       dropped when there are people too;
     - Chinese names with family and given swapped ("Y. Hongli" for Hongli Yu): swapped back, but only when every
       person in the list looks swapped, so one real name is never turned around."""
     out = []
-    for p in people:
+    for p in whole_names(people):
         if not isinstance(p, dict):
             continue
         p = dict(p)
@@ -805,7 +822,7 @@ def assess_references(refs):
             add("check", "Not found online; the details were read from your text")
             if not c.get("title") or (not c.get("author") and not year_of(c)) and not is_law:
                 add("problem", "Key details (title, author or year) could not be read")
-        if not c.get("DOI") and not is_law:
+        if not c.get("DOI") and not is_law and c.get("type") not in NO_DOI_TYPES:
             add("check", "No DOI")
         if meta.get("preprint") or PREPRINT_RE.search(raw) or PREPRINT_RE.search(c.get("container-title", "")):
             add("check", "Preprint: may not be peer-reviewed")
@@ -813,9 +830,9 @@ def assess_references(refs):
                                           and not c.get("volume") and not is_law):
             add("check", "Web page / grey literature: no formal publication record")
         if not year_of(c) and not is_law:
-            add("check", "No date (n.d.)")
-        if not c.get("author") and not is_law and c.get("title"):
-            add("check", "No author")
+            add("check", _no_date(c))
+        if not c.get("author") and not c.get("editor") and not is_law and c.get("title"):
+            add("check", _no_author(c))
         key = norm_doi(c.get("DOI")) or norm(c.get("title", ""))[:80]
         if key and key in seen:
             add("check", f"Listed twice: same as reference {seen[key]}")
@@ -858,9 +875,40 @@ BIB_TYPES = {"article-journal": "article", "book": "book", "chapter": "incollect
 
 def year_of(item):
     try:
-        return str(item["issued"]["date-parts"][0][0] or "")
+        y = str(item["issued"]["date-parts"][0][0] or "")
     except (KeyError, IndexError, TypeError):
-        return ""
+        y = ""
+    if not y and isinstance(item.get("issued"), dict):  # a date kept as text: "Spring 2018"
+        m = re.search(r"\b(?:1[5-9]|20)\d{2}\b", str(item["issued"].get("raw") or item["issued"].get("literal") or ""))
+        y = m.group(0) if m else ""
+    return y
+
+
+# works that normally have no DOI: nothing is missing
+NO_DOI_TYPES = {"webpage", "post", "post-weblog", "patent", "thesis", "report", "standard", "book", "software",
+                "legislation", "bill", "legal_case", "manuscript", "speech", "personal_communication", "motion_picture"}
+
+
+def _no_date(c):
+    """What to say when there's no publication date: the list may show another one, the day the page was opened."""
+    try:
+        d = [int(x) for x in c["accessed"]["date-parts"][0] if x]
+    except (KeyError, IndexError, TypeError, ValueError):
+        d = []
+    if not d:
+        return "No date (n.d.)"
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    day = " ".join([str(d[2])] * (len(d) > 2) + [months[d[1] - 1]] * (len(d) > 1 and 1 <= d[1] <= 12) + [str(d[0])])
+    return f"No date (n.d.): the only date it has, {day}, is the day it was opened"
+
+
+def _no_author(c):
+    """What to say when there's no author: the list starts with, or shows, another name."""
+    org = c.get("publisher") or (c.get("container-title") if c.get("type") in ("webpage", "report", "standard") else "")
+    if isinstance(org, list):
+        org = org[0] if org else ""
+    return f"No author: the name in the list, {org}, is its publisher or website. If they wrote it, set them as the author" \
+        if org else "No author"
 
 
 def write_ris(refs, path):

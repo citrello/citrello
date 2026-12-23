@@ -430,7 +430,10 @@ def check(path, offline=False, email=None, progress=None):
                 if ident not in order:
                     order.append(ident)
         for n, ident in enumerate(order, 1):
-            c = fields["items"][ident]
+            c = dict(fields["items"][ident])
+            for role in ("author", "editor"):
+                if isinstance(c.get(role), list):
+                    c[role] = core.whole_names(c[role])
             refs.append({"number": n, "raw": _raw(c), "source": source, "csl": dict(c), "typed": dict(c), "meta": {},
                          "manager_id": ident, "cited": True})
         if entries and abs(len(entries) - len(refs)) > 0:

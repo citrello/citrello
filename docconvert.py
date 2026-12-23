@@ -567,6 +567,7 @@ def _label(r):
     c = r["csl"]
     names = [a.get("family") or a.get("literal") or "" for a in c.get("author", [])]
     who = names[0] + " et al." if len(names) > 2 else " & ".join(n for n in names if n)
+    who = who or str(c.get("title") or "")[:40]
     return f"[{r['number']}] {who or c.get('title', '')[:40]} ({core.year_of(c) or 'n.d.'})"
 
 
