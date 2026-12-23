@@ -162,6 +162,8 @@
 
   class Para extends Range {
     constructor(s, e, k) { super(s, e); this.k = k; }
+    get s() { return (paraSpans()[this.k] || [0, 0])[0]; } set s(v) {}  // as in Word, it stays the same paragraph
+    get e() { return (paraSpans()[this.k] || [0, 0])[1]; } set e(v) {}  // when the text before it changes
     getRange(where) { return where === "Content" || where === "Whole" ? new Range(this.s, this.e) : super.getRange(where); }
     getOoxml() { return { value: paraXml[this.k] || "" }; }
   }

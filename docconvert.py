@@ -43,8 +43,17 @@ def sig(text):
     return re.sub(r"[^0-9a-z]+", "", s)
 
 
+def own_texts(p):
+    """The paragraph's w:t elements, without those of a text box anchored in it (Word's paragraph.text has none)."""
+    texts = list(p.iter(qn("w:t")))
+    if next(p.iter(qn("w:txbxContent")), None) is None:
+        return texts
+    boxed = {t for b in p.iter(qn("w:txbxContent")) for t in b.iter(qn("w:t"))}  # (texts keeps the elements alive)
+    return [t for t in texts if t not in boxed]
+
+
 def para_text(p):
-    return "".join(t.text or "" for t in p.iter(qn("w:t")))
+    return "".join(t.text or "" for t in own_texts(p))
 
 
 def body_paras(body):
@@ -383,7 +392,7 @@ def _cites(p, own):
     """Where each citation just converted is in the paragraph (counted in sig() characters, which Word's text and the
     file's share) and what it cites, so a click on it in Word finds its papers. `own`: tags that were there before."""
     out, texts, at = [], [], 0
-    for t in p.iter(qn("w:t")):
+    for t in own_texts(p):
         n = len(sig(t.text))
         texts.append((t, at, at + n))
         at += n
@@ -394,8 +403,9 @@ def _cites(p, own):
         inside = [(s, e) for t, s, e in texts if any(a is sdt for a in t.iterancestors())]
         if not inside:
             continue
+        before = "".join(t.text or "" for t, s, e in texts if e <= inside[0][0])[-60:]
         items = (doccheck._b64json(tag[len(TAG):]) or {}).get("citationItems", [])
-        out.append({"s": inside[0][0], "e": inside[-1][1], "text": para_text(sdt),
+        out.append({"s": inside[0][0], "e": inside[-1][1], "text": para_text(sdt), "before": before,
                     "items": [{k: v for k, v in ci.items() if k != "itemData"} for ci in items]})
     return out
 

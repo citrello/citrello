@@ -803,12 +803,15 @@
     $("opening").innerHTML = '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button>' +
       `<h2>${!r.convert ? "Papers added" : left.length || r.missing ? "Your document is in Citrello" : "It's all in Citrello"}</h2><p>${text}` +
       `${r.addedList ? " A reference list was added at the end." : ""}${r.tracked ? " The changes are tracked: Review → Accept or Reject." : ""}</p>` +
-      (r.missing ? `<div class="notice warn">${many(r.missing, "citation")} couldn't be found again in the text. Was it edited meanwhile? <button class="link" id="opAgain">Check again</button></div>` : "") +
+      (r.missing ? `<div class="notice warn"><b>${many(r.missing, "citation wasn't", "citations weren't")} changed.</b> Citrello couldn't match ${r.missing === 1 ? "it" : "them"} to the text in Word. ` +
+        `Your text is as it was, but a paper cited only there is missing from the reference list. <button class="link" id="opAgain">Try again</button></div>` +
+        (r.lost || []).map((u, i) => `<div class="line"><div><b>${esc(u.text)}</b><span class="small">…${esc(u.before.slice(-45))}</span></div><button data-lost="${i}">Show me</button></div>`).join("") : "") +
       (r.convert && left.length ? `<h3>${many(left.length, "citation needs", "citations need")} you</h3>` + left.map((u, i) =>
         `<div class="line"><div><b>${esc(u.text)}</b><span class="small">${esc(u.why)}</span></div><button data-need="${i}">${/;/.test(u.text) ? "Show me" : "Find it"}</button></div>`).join("") : "") + '<div id="opTexts"></div>';
     drawTexts();
     $("opClose").onclick = () => { opening = null; fixing = null; drawOpening(); drawTip(); };
     if ($("opAgain")) $("opAgain").onclick = openDocument;
+    $("opening").querySelectorAll("[data-lost]").forEach((b) => { b.onclick = () => showLost(r.lost[+b.dataset.lost]).catch(() => say("Word couldn't go to it.")); });
     $("opening").querySelectorAll("[data-need]").forEach((b) => { b.onclick = () => findFor(left[+b.dataset.need]).catch(() => say("Word couldn't go to it.")); });
   }
   // The papers' full texts, which claim checks read: free copies are looked for one paper at a time, in the background;
@@ -872,6 +875,15 @@
   const fetchUrl = (keys) => `${location.origin}/app/?word_fetch=${encodeURIComponent(keys.join(","))}` + (bridgeParam ? `&bridge=${encodeURIComponent(bridgeParam)}` : "");
 
   // a typed citation Citrello couldn't match: it's selected in the text, and the paper picked in the search takes its place
+  async function showLost(u) {
+    await Word.run(async (ctx) => {
+      const all = [u.before.slice(-40).trim(), u.text].filter(Boolean).map((t) => { const h = ctx.document.body.search(t.slice(0, 250), { matchCase: true }); h.load("items"); return h; });
+      await ctx.sync();
+      const hit = all.map((h) => h.items[0]).find(Boolean);
+      if (hit) hit.select(); else say("Word couldn't find it. Search your document for " + u.text + ".");
+      await ctx.sync();
+    });
+  }
   async function findFor(u) {
     let there = false;
     await Word.run(async (ctx) => {
@@ -1108,6 +1120,7 @@
     track("word_convert");
     const canTrack = !!(Office.context.requirements && Office.context.requirements.isSetSupported("WordApi", "1.4"));
     let original = null, done = 0, missing = 0, addedList = false;
+    const lost = [];  // the citations left as they were: {text, before}
     step("Making the citations Citrello's…");
     try {
       await Word.run(async (ctx) => {
@@ -1121,7 +1134,19 @@
         paras.load("items/text"); await ctx.sync();
         const bySig = new Map();
         paras.items.forEach((p) => { const k = sigOf(p.text); if (!bySig.has(k)) bySig.set(k, []); bySig.get(k).push(p); });
-        const find = (t) => t && (bySig.get(t.sig) || [])[t.nth];
+        const exact = (t) => t && (bySig.get(t.sig) || [])[t.nth];
+        // Word's text of a paragraph can differ from the file's (an equation, a tracked deletion...): then the words
+        // next to one of its citations say which one it is, when only one paragraph has them
+        const taken = new Set(docPlan.paragraphs.map(exact).filter(Boolean));
+        const free = paras.items.filter((p) => !taken.has(p)).map((p) => ({ p, sig: sigOf(p.text) }));
+        const byWords = (t) => {
+          for (const w of [60, 40, 25]) for (const c of t.cites || []) for (const words of [t.sig.slice(Math.max(0, c.s - w), c.s), t.sig.slice(c.e, c.e + w)]) {
+            if (words.length < w) continue;
+            const hits = free.filter((f) => f.sig.includes(words));
+            if (hits.length === 1) { free.splice(free.indexOf(hits[0]), 1); return hits[0].p; }
+          }
+        };
+        const find = (t) => exact(t) || (t && t.cites ? byWords(t) : undefined);
         const bib = docPlan.bibliography;  // the reference list: wrapped as it is, rewritten in the style below
         if (bib && bib.kind === "paragraphs") {
           const a = find(bib.first), b = find(bib.last);
@@ -1141,9 +1166,9 @@
           }
         };
         const todo = [];
-        for (const t of docPlan.paragraphs) { const p = find(t); if (p) todo.push(p); else missing += t.count; }
+        for (const t of docPlan.paragraphs) { const p = find(t); if (p) todo.push({ p, t }); else { missing += t.count; lost.push(...(t.cites || [])); } }
         for (let i = 0; i < todo.length; i += 10) {
-          const group = todo.slice(i, i + 10), read = await together(group, (p) => p.getOoxml());
+          const group = todo.slice(i, i + 10), read = await together(group, (x) => x.p.getOoxml());
           let put = [], size = 0;
           const write = async () => {
             if (put.length) await together(put, (x) => x.p.getRange("Content").insertOoxml(x.ooxml, "Replace"));
@@ -1152,9 +1177,13 @@
           };
           for (let j = 0; j < group.length; j++) {
             const r = await post("/api/word-addin/convert", { id: docCheck, ooxml: read[j].value });
+            if (r.count < group[j].t.count) {  // some of its citations look different in Word
+              missing += group[j].t.count - r.count;
+              if (!r.count) lost.push(...(group[j].t.cites || []));
+            }
             if (!r.count) continue;
             if (size && size + r.ooxml.length > 2e6) await write();  // Word on the web takes 5 MB at a time
-            put.push({ p: group[j], ooxml: r.ooxml, count: r.count }); size += r.ooxml.length;
+            put.push({ p: group[j].p, ooxml: r.ooxml, count: r.count }); size += r.ooxml.length;
           }
           await write();
         }
@@ -1168,7 +1197,7 @@
       docBusy = false;
     }
     docPlan = { ...docPlan, citations: 0, already: (docPlan.already || 0) + done, paragraphs: [], converted: true };
-    return { done, missing, addedList, tracked: canTrack && tracked && done > 0 };
+    return { done, missing, lost, addedList, tracked: canTrack && tracked && done > 0 };
   }
 
   // ---------- Claude checks the citation clicked, and finds another (credits: src/credits.js in the bridge) ----------
