@@ -476,6 +476,7 @@ def check(path, offline=False, email=None, progress=None):
     for i, r in enumerate(refs, 1):
         say(i, len(refs), "Checking references online" if not offline else "Checking references")
         if offline:
+            r["meta"] = {"error": "offline"}  # not looked for: never "not found"
             continue
         typed = core.parse_reference(r["raw"]) if r.get("typed_text") else r["typed"]
         try:
@@ -483,16 +484,18 @@ def check(path, offline=False, email=None, progress=None):
             failures = 0
         except ConnectionError:
             offline = True
+            r["meta"] = {"error": "offline"}
             continue
         except Exception as e:  # one failed lookup (refused, timed out...) never stops the check
             failures += 1
             r.setdefault("lookup_error", str(e)[:200])
+            r["meta"] = {"error": str(e)[:200]}
             if failures >= 3:  # several in a row: treat as offline, keep the rest of the report
                 offline = True
             continue
         if csl:
             r.update(csl=csl, meta=meta, typed=typed, source=src, lookup=src)
-        elif meta and "error" not in meta:  # not found, but we learnt something (e.g. the DOI doesn't exist)
+        elif meta:  # not found, but we learnt something (e.g. the DOI doesn't exist), or there was no answer
             r["meta"] = meta
     core.assess_references(refs)
 
@@ -506,7 +509,7 @@ def check(path, offline=False, email=None, progress=None):
                                 " = ".join(f"[{n}]" for n in d["numbers"]) + f" ({d['how']})."})
     counts = {k: sum(r["reliability"] == k for r in refs) for k in ("verified", "check", "problem")}
     return {"source": source, "manager": MANAGERS.get(source, source), "managers": fields["managers"],
-            "online": not offline, "references": len(refs), "counts": counts, "duplicates": dups,
+            "online": not offline and not all((r.get("meta") or {}).get("error") for r in refs), "references": len(refs), "counts": counts, "duplicates": dups,
             "citation_issues": citation_issues, "refs": refs}
 
 

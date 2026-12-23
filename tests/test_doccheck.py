@@ -586,3 +586,19 @@ def test_fix_markers_with_a_better_source(tmp_path, monkeypatch):
     assert res["replaced"] == 1
     body = docx.Document(out).paragraphs[0].text
     assert body.count("Topham") == 1 and "Lee" in body   # only that sentence's citation changed
+
+
+def test_no_answer_is_not_the_same_as_not_found(tmp_path, monkeypatch):
+    """Crossref busy or offline for one reference: the check says so, and never that the paper wasn't found."""
+    d = docx.Document()
+    d.add_paragraph("One [1] and two [2].")
+    d.add_heading("References", level=1)
+    d.add_paragraph("1. Nash, I. (2019) Cable recovery at the end of a wind farm. Energy Notes, 1, pp. 1-9.")
+    d.add_paragraph("2. Reed, B. (2018) Towers after thirty years at sea. Energy Notes, 2, pp. 4-8.")
+    path = str(tmp_path / "busy.docx")
+    d.save(path)
+    monkeypatch.setattr(doccheck.core, "crossref_lookup", lambda raw, typed, email=None:
+                        (None, None, {"error": "busy"}) if "Nash" in raw else (None, None, {}))
+    busy, gone = [[c["text"] for c in r["checks"]] for r in doccheck.check(path)["refs"]]
+    assert any("Could not be checked online" in t for t in busy) and not any("Not found" in t for t in busy)
+    assert any("Not found online" in t for t in gone)

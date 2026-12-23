@@ -40,7 +40,12 @@
   .steps, .kinds { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; } .steps li { display: flex; gap: 8px; padding: 2px 0; color: var(--muted); }
   .steps li.on, .steps li.ok { color: var(--ink); } .steps li.on { font-weight: 600; } .steps li > i { width: 15px; flex: none; font-style: normal; text-align: center; } .steps li.ok > i { color: var(--ok); font-weight: 700; }
   .steps .spinner { margin: 0; width: 12px; height: 12px; } .steps .n { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .kinds li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 5px 0; } .kinds b { color: var(--warn); margin-right: 5px; } .kinds b.bad { color: var(--err); } .kinds button { flex: none; font-size: 13px; }
+  .kinds li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; } .kinds li > div, .kg summary { display: flex; align-items: center; gap: 8px; min-width: 0; } .kinds button { flex: none; font-size: 13px; }
+  .k-red { --k: var(--err); --ks: var(--err-soft); } .k-orange { --k: #9a4a00; --ks: #ffe3cc; } .k-yellow { --k: var(--warn); --ks: var(--warn-soft); } .k-blue { --k: var(--cobalt); --ks: #dce6fb; } .k-grey { --k: var(--muted); --ks: #e6eaf3; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .k-orange { --k: #ffb37a; --ks: #43290f; } :root:not([data-theme="light"]) .k-blue { --ks: #22335f; } :root:not([data-theme="light"]) .k-grey { --ks: #2a3557; } }
+  .n { flex: none; min-width: 24px; padding: 1px 7px; border-radius: 99px; text-align: center; font-weight: 700; font-size: 12.5px; background: var(--ks); color: var(--k); } .alert { color: var(--err); font-weight: 700; }
+  .kg { border-top: 1px solid var(--line); padding: 8px 0; font-size: 13.5px; } .kg summary { cursor: pointer; font-weight: 600; list-style: none; } .kg summary::-webkit-details-marker { display: none; } .kg summary::after { content: "▸"; margin-left: auto; color: var(--muted); } .kg[open] summary::after { content: "▾"; }
+  #missingBox { border: 1.5px solid var(--err); background: var(--err-soft); border-radius: 12px; padding: 10px 12px; margin: 10px 0; } #missingBox p { margin: 3px 0 8px; } #missingBox a { display: block; margin-top: 8px; }
   .dcard.warnb { border-color: var(--lemon); box-shadow: 3px 3px 0 var(--lemon); margin-right: 3px; } .dcard .wide { margin-top: 4px; }
   .dcard h2 .v { color: var(--ok); } .dcard h3 { margin: 12px 0 2px; } .dcard .line:first-of-type { border-top: 0; }
   .canfix { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: var(--ok-soft, #e6f1ea); border-radius: 10px; padding: 9px 10px; margin-top: 9px; } .canfix button { flex: none; }
@@ -102,7 +107,7 @@
   a.btnlink { display: inline-block; border-radius: 99px; padding: 6px 14px; font-weight: 600; text-decoration: none; background: var(--cobalt); color: #fff; }
   #doc ul.issues { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } #doc ul.issues li { margin: 4px 0; }
   #doc ul.issues button { font-size: 13px; }
-  #doc .lvl-problem { color: var(--err); } #doc .lvl-check { color: var(--warn); }
+  #doc ul.issues li { border-left: 3px solid var(--k); padding-left: 9px; margin: 8px 0; list-style: none; } #doc ul.issues { padding-left: 2px; } .acts { display: flex; gap: 14px; }
   #doc summary { font-weight: 600; font-size: 13.5px; color: var(--ink); margin-top: 8px; }
   #doc .big { font-size: 15px; } #doc .chk { font-size: 13px; }
   .chk { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; } .chk input { margin-top: 3px; flex: none; }
@@ -164,6 +169,7 @@
       <ul class="results" id="curList" aria-label="Papers in this citation"></ul>
       <div id="citeFind" style="margin-top:10px"></div>
       <div id="claimOut" aria-live="polite"></div>
+      <div id="missingBox" class="hidden"></div>
       <div class="wide"><button class="primary" id="claimCheck">Check the claim <span class="cost" id="claimCost">3 credits</span></button><button id="findAnother">Find another reference <span class="cost">8 credits</span></button></div>
       <div class="card hidden" id="foreignBox" style="margin-top:14px"><b>Want to edit this citation?</b><p class="small muted">Checking it works already. To edit it, make this document's citations editable here. Your library stays as it is.</p><button id="foreignIn">Make them editable</button></div>
     </div></div>
