@@ -16,7 +16,51 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const show = (id, on) => $(id).classList.toggle("hidden", !on);
-  const say = (text) => { $("status").textContent = text || ""; };
+  let sayTimer = null;
+  const say = (text) => {  // a short message at the bottom, gone by itself
+    clearTimeout(sayTimer);
+    $("status").textContent = text || "";
+    if (text) sayTimer = setTimeout(() => { $("status").textContent = ""; }, 4000 + text.length * 50);
+  };
+  $("status").onclick = () => say("");
+  // titles come with CsPbI <sub>3</sub>: shown as such; anything else in them stays text
+  const titleHtml = (t) => esc(String(t || "").replace(/<\/?(?:scp|span|inf)[^>]*>/gi, "").replace(/\s+(<su[bp]>)/gi, "$1"))
+    .replace(/&lt;(sub|sup|i|b|em|strong)&gt;(.*?)&lt;\/\1&gt;/gi, "<$1>$2</$1>");
+  const titleText = (t) => String(t || "").replace(/\s*<(?:sub|sup)>/gi, "").replace(/<[^>]+>/g, "");
+
+  // ---------- the panel's pages: your papers (home), the citation clicked, the document, settings, plans ----------
+  const TITLES = { cite: "This citation", doc: "This document", settings: "Settings", plans: "Plans" };
+  let page = "home", before = "home", leftCitation = null;  // leftCitation: Back was pressed while in that citation
+  function go(to) {
+    if (to === "plans" && page !== "plans") before = page;
+    const moved = to !== page;
+    page = to;
+    for (const [id, name] of [["pgHome", "home"], ["pgCite", "cite"], ["pgDoc", "doc"], ["pgSettings", "settings"], ["pgPlans", "plans"]]) show(id, name === to);
+    $("top").classList.toggle("home", to === "home");
+    show("back", to !== "home"); show("pageTitle", to !== "home");
+    $("pageTitle").textContent = TITLES[to] || "";
+    show("refresh", to === "home"); show("gear", to === "home");
+    drawCredits();
+    if (to === "home" || to === "cite") {
+      const slot = $(to === "home" ? "homeFind" : "citeFind");
+      if ($("find").parentNode !== slot) {  // the same search box serves both
+        slot.append($("find"));
+        $("q").value = "";
+        $("q").placeholder = to === "home" ? "Search your library" : "Add another paper to it";
+        show("aboveList", to === "home");
+        search();
+      }
+    }
+    if (moved) window.scrollTo(0, 0);
+  }
+  const papersPage = () => (current && current.payload.citationID !== leftCitation ? "cite" : "home");
+  $("back").onclick = () => {
+    if (page === "plans") return go(before);
+    if (page === "cite" && current) leftCitation = current.payload.citationID;
+    go(papersPage());
+  };
+  $("gear").onclick = () => go("settings");
+  $("openDoc").onclick = () => go("doc");
 
   // ---------- the engine ----------
   let worker, nextId = 0;
@@ -95,16 +139,19 @@
     }
     return true;
   }
+  let libNote = "";
   function libInfo(n, note) {
-    $("libInfo").innerHTML = `${n || 0} references in your library · ${esc(session && session.email || "")} ` +
-      `<button class="link" id="signout">Sign out</button>` + (note ? `<br>${esc(note)}` : "");
-    $("signout").onclick = signOut;
+    libNote = note || "";
+    $("acctEmail").textContent = (session && session.email) || "";
+    $("libInfo").textContent = `${(n || 0).toLocaleString("en-GB")} reference${n === 1 ? "" : "s"} in your library` + (note ? `. ${note}` : "");
   }
   async function signOut() {
     try { await post("/api/account/signout"); } catch {}
-    demo = false;
-    show("main", false); show("stylePick", false); show("signin", true);
+    demo = false; quota = null;
+    signInPage();
   }
+  function signInPage() { show("main", false); show("top", false); show("signin", true); }
+  $("signout").onclick = () => (demo ? signInFromDemo() : signOut());
   function siMsg(text, kind) { $("siMsg").innerHTML = text ? `<div class="notice ${kind || "err"}">${esc(text)}</div>` : ""; }
   $("siSend").onclick = async () => {
     const email = $("siEmail").value.trim();
@@ -130,18 +177,21 @@
 
   let demo = false, pulling = null;  // demo: trying the add-in with sample papers, without an account
   async function openMain() {
-    show("signin", false); show("main", true); show("stylePick", true); show("demoBar", demo);
+    show("signin", false); show("main", true); show("top", true);
+    leftCitation = null;
+    go("home");
+    $("signout").textContent = demo ? "Sign in" : "Sign out";
     await loadStyles();
     if (demo) {
       const d = await get("/api/library?project=*");
-      $("libInfo").innerHTML = `${d.total} sample papers (not your library) · <button class="link" id="demoSignIn2">Sign in</button>`;
-      $("demoSignIn2").onclick = signInFromDemo;
+      $("acctEmail").textContent = "Trying Citrello";
+      $("libInfo").textContent = `${d.total} sample papers (not your library)`;
     } else await pullLibrary();
+    drawCredits();
+    await readDocument().catch(() => {});
     search();
-    checkDocument().catch((e) => docSay(e.message, "err"));
+    checkDocument().catch((e) => { docBusy = false; docSay(esc(e.message), "err"); });
     if (!demo) loadQuota();
-    else $("quotaLine").innerHTML = 'Sign in for 100 free credits · <button class="link" id="quotaSignIn">Sign in</button>';
-    if ($("quotaSignIn")) $("quotaSignIn").onclick = signInFromDemo;
     if (!demo && !pulling) pulling = setInterval(() => pullLibrary(true), 5 * 60 * 1000);  // new references arrive by themselves
   }
   // Try it with sample papers: six real papers in this Word engine's library (only while it has none of its own)
@@ -158,7 +208,7 @@
     } catch (e) { siMsg(e.message); } finally { $("tryDemo").disabled = false; }
   };
   function signInFromDemo() {
-    show("main", false); show("stylePick", false); show("signin", true);
+    signInPage();
     $("siEmail").focus();
   }
   $("demoSignIn").onclick = signInFromDemo;
@@ -179,20 +229,31 @@
     sel.innerHTML = opts.map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join("") +
       '<option value="__other">Another style…</option>';
     sel.value = style;
+    show("styleFind", false);
     sel.onchange = async () => {
-      if (sel.value === "__other") {
-        const q = prompt("Which style? Type a journal or style name (for example: Nature, Chicago, Harvard).");
-        const found = q ? (await get("/api/styles/search?q=" + encodeURIComponent(q))).styles || [] : [];
-        if (!found.length) { if (q) say(`No style found for “${q}”.`); sel.value = style; return; }
-        const pick = found[0];
-        if (![...sel.options].some((o) => o.value === pick.id)) sel.insertAdjacentHTML("afterbegin", `<option value="${esc(pick.id)}">${esc(pick.title)}</option>`);
-        sel.value = pick.id;
-      }
-      style = sel.value;
-      settings().set("citrelloStyle", style);
-      settings().saveAsync(() => {});
-      await refresh(true);
+      if (sel.value !== "__other") { show("styleFind", false); return useStyle(sel.value); }
+      show("styleFind", true); $("styleQ").value = ""; $("styleHits").innerHTML = ""; $("styleQ").focus();
     };
+  }
+  async function useStyle(id, title) {
+    const sel = $("style");
+    if (![...sel.options].some((o) => o.value === id)) sel.insertAdjacentHTML("afterbegin", `<option value="${esc(id)}">${esc(title || id)}</option>`);
+    sel.value = style = id;
+    settings().set("citrelloStyle", style);
+    settings().saveAsync(() => {});
+    await refresh(true);
+  }
+  // any of ~10,900 styles, by name (Word has no pop-up to type in, so it's a box here)
+  let styleTimer = null;
+  $("styleQ").addEventListener("input", () => { clearTimeout(styleTimer); styleTimer = setTimeout(() => findStyle().catch((e) => say(e.message)), 250); });
+  async function findStyle() {
+    const q = $("styleQ").value.trim();
+    if (q.length < 2) { $("styleHits").innerHTML = ""; return; }
+    const hits = ((await get("/api/styles/search?q=" + encodeURIComponent(q))).styles || []).slice(0, 6);
+    if ($("styleQ").value.trim() !== q) return;
+    $("styleHits").innerHTML = hits.map((h) => `<li><button data-style="${esc(h.id)}">${esc(h.title)}</button></li>`).join("") ||
+      `<li class="small muted">No style found for “${esc(q)}”.</li>`;
+    $("styleHits").querySelectorAll("[data-style]").forEach((b) => { b.onclick = () => { show("styleFind", false); useStyle(b.dataset.style, b.textContent); }; });
   }
 
   // ---------- searching the library ----------
@@ -202,18 +263,76 @@
   async function search() {
     if (!demo && (!session || !session.signed_in)) return;
     const q = $("q").value.trim();
+    if (page === "cite" && !q) { lastResults = []; $("results").innerHTML = ""; $("empty").textContent = ""; return; }  // the citation has the room
     const d = await get("/api/library?project=*&q=" + encodeURIComponent(q));
+    if ($("q").value.trim() !== q) return;  // typed on: the newer search answers
     lastResults = d.items.slice(0, 40);
-    renderResults($("results"), lastResults);
-    $("empty").textContent = !d.total ? "Your library is empty. Add references in Citrello (citrello.app/app) and they appear here."
-      : !d.items.length ? `Nothing in your library matches “${q}”.` : d.items.length > 40 ? `Showing 40 of ${d.items.length}. Type more to narrow it down.` : "";
+    drawPapers();
+    $("empty").textContent = !d.total ? libNote || "Your library is empty. Add references in Citrello (citrello.app/app) and they appear here."
+      : !d.items.length ? `Nothing in your library matches “${q}”.` : d.items.length > 40 ? `Showing 40 of ${d.items.length.toLocaleString("en-GB")}. Type more to narrow it down.` : "";
+  }
+  // nothing typed: the papers this document cites come first (people cite the same ones again), then the library
+  function drawPapers() {
+    const top = page === "home" && !$("q").value.trim() ? docPapers.slice(0, 5) : [];
+    const keys = new Set(top.map((it) => it.key));
+    show("docPapers", !!top.length);
+    renderResults($("docList"), top);
+    renderResults($("results"), lastResults.filter((it) => !keys.has(it.key)));
   }
   function who(it) { return `${esc(it.authors || "No author")}${it.year ? " (" + esc(it.year) + ")" : ""}`; }
   function renderResults(ul, items, opts = {}) {
     const verb = current ? "Add" : "Cite";
-    ul.innerHTML = items.map((it) => `<li><div><span class="who">${who(it)}</span><span class="t">${esc(it.title)}</span></div>` +
+    ul.innerHTML = items.map((it) => `<li title="${esc(titleText(it.title))}"><div><span class="who">${who(it)}</span><span class="t">${titleHtml(it.title)}</span></div>` +
       `<button data-key="${esc(it.key)}" title="${verb === "Add" ? "Add this paper to the citation you're in" : "Insert a citation at the cursor"}">${verb}</button></li>`).join("");
     ul.querySelectorAll("button[data-key]").forEach((b) => { b.onclick = () => cite([b.dataset.key], opts); });
+  }
+
+  // the papers cited in the document, the last one cited first; and whether it has a reference list
+  let docPapers = [], docCsl = new Map(), docCount = 0, docHasList = false, citedNow = false;
+  const justCited = [];
+  function noteCitations(cits, bibs) {
+    docCount = cits.length; docHasList = !!bibs.length;
+    docCsl = new Map();
+    cits.forEach(({ p }) => p.citationItems.forEach((ci) => { docCsl.delete(ci.id); docCsl.set(ci.id, ci.itemData || {}); }));
+    const order = [...docCsl.keys()].reverse().sort((a, b) => justCited.indexOf(b) - justCited.indexOf(a));
+    docPapers = order.map((key) => ({ key, title: docCsl.get(key).title || "", ...nameYear(docCsl.get(key)) }));
+    drawTip();
+  }
+  function nameYear(c) {
+    const a = (c.author || []).map((x) => x.family || x.literal).filter(Boolean);
+    return { authors: a.length > 2 ? a[0] + " et al." : a.join(" & "), year: (((c.issued || {})["date-parts"] || [[]])[0] || [])[0] || "" };
+  }
+  async function readDocument() {
+    await Word.run(async (ctx) => { const { cits, bibs } = await readCitations(ctx); noteCitations(cits, bibs); });
+  }
+
+  // ---------- one thin line above the papers: the most useful next step, or nothing ----------
+  const hiddenTips = new Set();
+  let tipNow = null;
+  function drawTip() {
+    show("demoBar", demo);
+    $("demoText").textContent = citedNow ? "Like it? Sign in free to cite your own papers" : "Sample papers. Sign in to use your own";
+    const n = docProblems, p = docPlan;
+    const tips = [
+      citedNow && docCount && !docHasList && { id: "list", text: "Add the reference list at the end", run: addList },
+      p && p.citations && { id: "convert", text: `${p.citations} citation${p.citations === 1 ? "" : "s"} from ${Object.keys(p.by).join(", ")}: make ${p.citations === 1 ? "it" : "them"} Citrello's`, run: () => go("doc") },
+      n && { id: "problems", warn: true, text: `${n} thing${n === 1 ? "" : "s"} to check in this document`, run: () => go("doc") },
+    ];
+    tipNow = tips.find((t) => t && !hiddenTips.has(t.id)) || null;
+    show("tip", !!tipNow && $("suggest").classList.contains("hidden"));
+    if (!tipNow) return;
+    $("tip").classList.toggle("calm", !tipNow.warn);
+    $("tipText").textContent = tipNow.text;
+  }
+  $("tipGo").onclick = () => tipNow && tipNow.run();
+  $("tipX").onclick = () => { if (tipNow) hiddenTips.add(tipNow.id); drawTip(); };
+  async function addList() {
+    track("word_bibliography");
+    try {
+      await Word.run((ctx) => ensureBibliography(ctx));
+      await refresh();
+      say("Reference list added at the end. It updates as you cite.");
+    } catch (e) { say("Couldn't add the reference list: " + e.message); }
   }
 
   // ---------- citations in the document ----------
@@ -228,6 +347,7 @@
   async function cite(keys, opts = {}) {
     say("");
     const items = await itemsFor(keys);
+    keys.forEach((k) => { if (!items.some((it) => it.key === k) && docCsl.has(k)) items.push({ key: k, csl: docCsl.get(k) }); });  // cited here, not in the library
     if (!items.length) return say("That reference isn't in your library any more.");
     track("word_cite");
     try {
@@ -262,8 +382,12 @@
         }
         await ctx.sync();
       });
+      items.forEach((it) => { const i = justCited.indexOf(it.key); if (i >= 0) justCited.splice(i, 1); justCited.push(it.key); });
+      citedNow = true;
+      $("q").value = "";  // the next paper is another search
       await refresh();
       await updateContext();
+      await search();
     } catch (e) { say("Couldn't insert the citation: " + e.message); }
   }
 
@@ -313,11 +437,13 @@
   let refreshing = null;
   async function refresh(all) {
     if (refreshing) return refreshing;
+    $("refresh").classList.add("busy");
     refreshing = (async () => {
       try {
         await Word.run(async (ctx) => {
           const { cits, bibs } = await readCitations(ctx);
-          if (!cits.length && !bibs.length) return;
+          noteCitations(cits, bibs);
+          if (!cits.length && !bibs.length) { if (all) say("No Citrello citations in this document yet."); return; }
           const citations = cits.map(({ p }) => ({ items: p.citationItems.map((ci) => ({ key: ci.id, csl: ci.itemData,
             suppress: !!ci["suppress-author"], locator: ci.locator || "", label: ci.label || "page" })) }));
           const out = await post("/api/word-addin/render", { style, citations });
@@ -335,7 +461,7 @@
           if (all) say(`${cits.length} citation${cits.length === 1 ? "" : "s"} in ${out.style && out.style.title || style}.`);
         });
       } catch (e) { say("Couldn't update the citations: " + e.message); }
-      finally { refreshing = null; }
+      finally { refreshing = null; $("refresh").classList.remove("busy"); }
     })();
     return refreshing;
   }
@@ -391,35 +517,39 @@
         if (!same) claimShown = null;
       });
     } catch { current = null; }
+    if (!current || current.payload.citationID !== leftCitation) leftCitation = null;
+    if (page === "home" || page === "cite") go(papersPage());  // settings and the document page stay until Back
     renderCurrent();
-    renderResults($("results"), lastResults);
+    drawPapers();
     if (!current && ctxInfo) await suggest(ctxInfo);
     else show("suggest", false);
+    drawTip();
   }
 
   async function renderCurrent() {
-    show("current", !!current);
     if (!current) return;
     renderClaim();
     const its = current.payload.citationItems;
     $("claimCost").textContent = `${its.length * ((quota && quota.costs && quota.costs.claim) || 3)} credits`;  // 3 for each paper
     $("curList").innerHTML = its.map((ci, i) => {
-      const c = ci.itemData || {};
-      const a = (c.author || []).map((x) => x.family || x.literal).filter(Boolean);
+      const c = ci.itemData || {}, ny = nameYear(c);
       const names = (c.author || []).map((x) => x.literal || [x.given, x.family].filter(Boolean).join(" ")).filter(Boolean);
-      const au = a.length > 2 ? a[0] + " et al." : a.join(" & ");
-      const y = (((c.issued || {})["date-parts"] || [[]])[0] || [])[0] || "";
-      return `<li><div><span class="who">${esc(au || "No author")}${y ? " (" + esc(y) + ")" : ""}</span>` +
-        `<span class="t">${esc(c.title || "")}</span>` +
-        `<details><summary>Details</summary><div class="small">` +
-        `${names.length ? esc(names.join(", ")) + "<br>" : ""}${c["container-title"] ? "<i>" + esc(c["container-title"]) + "</i>" : ""}` +
-        `${c.volume ? ", " + esc(c.volume) : ""}${c.issue ? "(" + esc(c.issue) + ")" : ""}${c.page ? ", " + esc(c.page) : ""}` +
-        `${c.DOI ? `<br><a href="https://doi.org/${esc(c.DOI)}" target="_blank" rel="noopener">doi.org/${esc(c.DOI)}</a>` : ""}` +
-        `${!c.DOI && c.URL ? `<br><a href="${esc(c.URL)}" target="_blank" rel="noopener">${esc(c.URL)}</a>` : ""}` +
+      const link = c.DOI ? "https://doi.org/" + c.DOI : /^https?:/.test(c.URL || "") ? c.URL : "";
+      return `<li><div><span class="who">${who(ny)}</span><span class="t">${titleHtml(c.title)}</span>` +
+        `<div class="links"><button class="link" data-edit="${i}" aria-expanded="false">${ci.locator ? `Page ${esc(ci.locator)}` : "Add page"}</button>` +
+        `<button class="link" data-rm="${i}" title="Remove this paper from the citation">Remove</button>` +
+        `${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Open paper</a>` : ""}</div>` +
+        `<div class="edit small hidden" id="edit${i}">` +
+        `<label>Page <input type="text" data-loc="${i}" value="${esc(ci.locator || "")}" placeholder="e.g. 12–14" style="width:110px"></label>` +
         `<label class="chk"><input type="checkbox" data-sup="${i}" ${ci["suppress-author"] ? "checked" : ""}> Leave the author's name out (I wrote it in the sentence)</label>` +
-        `<label class="row">Page <input type="text" data-loc="${i}" value="${esc(ci.locator || "")}" placeholder="e.g. 12–14" style="width:110px"></label>` +
-        `</div></details></div><button data-rm="${i}" title="Remove this paper from the citation">Remove</button></li>`;
+        `<p class="muted">${names.length ? esc(names.join(", ")) + "<br>" : ""}${c["container-title"] ? "<i>" + esc(c["container-title"]) + "</i>" : ""}` +
+        `${c.volume ? ", " + esc(c.volume) : ""}${c.issue ? "(" + esc(c.issue) + ")" : ""}${c.page ? ", " + esc(c.page) : ""}</p></div></div></li>`;
     }).join("");
+    $("curList").querySelectorAll("[data-edit]").forEach((b) => { b.onclick = () => {
+      const box = $("edit" + b.dataset.edit), open = box.classList.toggle("hidden") === false;
+      b.setAttribute("aria-expanded", String(open));
+      if (open) box.querySelector("input").focus();
+    }; });
     $("curList").querySelectorAll("[data-rm]").forEach((b) => { b.onclick = () => editCurrent((p) => p.citationItems.splice(+b.dataset.rm, 1)); });
     $("curList").querySelectorAll("[data-sup]").forEach((b) => { b.onchange = () => editCurrent((p) => { const ci = p.citationItems[+b.dataset.sup]; if (b.checked) ci["suppress-author"] = true; else delete ci["suppress-author"]; }); });
     $("curList").querySelectorAll("[data-loc]").forEach((b) => { b.onchange = () => editCurrent((p) => { const ci = p.citationItems[+b.dataset.loc]; if (b.value.trim()) { ci.locator = b.value.trim(); ci.label = "page"; } else { delete ci.locator; delete ci.label; } }); });
@@ -449,13 +579,13 @@
   let lastSuggestFor = "";
   async function suggest(info) {
     const a = typedAuthor(info.before);
-    if (!a) { show("suggest", false); lastSuggestFor = ""; return; }
+    if (!a || page !== "home") { show("suggest", false); lastSuggestFor = ""; return; }
     const sig = [a.first, a.second, a.year].join("|");
     if (sig === lastSuggestFor && !$("suggest").classList.contains("hidden")) return;
     lastSuggestFor = sig;
     const d = await get(`/api/word-addin/suggest?first=${encodeURIComponent(a.first)}&second=${encodeURIComponent(a.second)}&year=${encodeURIComponent(a.year)}`);
     if (!d.items.length) { show("suggest", false); return; }
-    $("sugTitle").textContent = `You wrote “${a.label}” – cite ${d.items.length === 1 ? "this paper" : "one of these"}?`;
+    $("sugTitle").textContent = `You wrote “${a.label}”: cite ${d.items.length === 1 ? "this paper" : "one of these"}?`;
     // "Wang et al." then Cite gives "Wang et al. (2020)": the name is already in the sentence
     renderResults($("sugList"), d.items.slice(0, 6), { narrative: !a.paren, replaceTail: a.paren ? { range: info.range } : null,
       space: !a.paren && !a.endsWithSpace });
@@ -470,10 +600,10 @@
   // Mendeley, EndNote, Word's own, typed, the web app's) and checks the references online. Converting keeps the
   // text: each citation is wrapped in Citrello's content control (docconvert.py), then the whole document is
   // formatted in the chosen style with Track Changes on, so every change can be accepted or rejected.
+  let docProblems = 0;  // how many things to check, for the line above the papers
   let docCheck = null, docPlan = null, docReport = null, docBusy = false, docFixes = null, docNotes = [];
   const sigOf = (t) => String(t || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^0-9a-z]+/g, "");
   function docSay(html, kind) {
-    show("doc", true);
     $("docBody").innerHTML = kind ? `<div class="notice ${kind}">${html}</div>` : html;
   }
   function onProgress(path, body) {
@@ -502,9 +632,11 @@
       });
     });
   }
+  function wireAgain() { $("docAgain").onclick = () => checkDocument().catch((e) => docSay(esc(e.message), "err")); }
   async function checkDocument() {
     if (docBusy) return;
-    docBusy = true; docPlan = docReport = null;
+    docBusy = true; docPlan = docReport = null; docProblems = 0;
+    drawTip();
     docSay('<p class="small"><span class="spinner"></span>Reading this document…</p>');
     try {
       const file = await readFile();
@@ -513,7 +645,7 @@
       while (st.state === "checking") { await new Promise((r) => setTimeout(r, 1000)); st = await get("/api/doccheck/" + docCheck); }
       if (st.state === "error") {
         docBusy = false;
-        if (/No references found/.test(st.error || "")) return docSay('<p class="small muted">No citations in this document yet. Cite from your library below.</p>');
+        if (/No references found/.test(st.error || "")) return void (docSay('<p class="small muted">No citations in this document yet. Cite from your library, or press Check again after adding some.</p><div class="row"><button class="link" id="docAgain">Check again</button></div>'), wireAgain());
         return docSay(esc(st.error), "err");
       }
       docReport = st.report;
@@ -525,25 +657,57 @@
   }
   // what converting fixes by itself: duplicates become one reference, the reference list is rebuilt from the citations
   const FIXED_BY_CONVERTING = /listed more than once|reference list has \d+ entries|Refresh the bibliography|No reference list|Listed twice|^Title differs|^Authors differ|^Year differs|was not found; the paper was found by its title/i;
+  let docIssues = [];
+  function noteAt(text) {  // where a citation mistake is in the text (docconvert.notes says), when known
+    const n = docNotes.find((x) => x.text.includes(text));
+    if (n && n.at.kind === "search") return n.at;
+    const m = /\[@([^\]]+)\]/.exec(text);
+    return m ? { kind: "search", text: "[@" + m[1] } : null;
+  }
+  async function showIssue(issue) {  // selects it in the document: the citation, else the reference's entry in the list
+    let found = false;
+    await Word.run(async (ctx) => {
+      const at = issue.at;
+      let range = null;
+      if (at.ref) {
+        const { cits } = await readCitations(ctx);
+        const hit = cits.find(({ p }) => p.citationItems.some((ci) => (at.id && ci.id === at.id) ||
+          (at.doi && String((ci.itemData || {}).DOI || "").toLowerCase() === at.doi.toLowerCase())));
+        if (hit) range = hit.cc.getRange("Whole");
+      }
+      const text = at.ref ? at.raw.replace(/^\s*\[?\d+[\].]?\s*/, "").slice(0, 60).trim() : at.text.slice(0, 200);
+      if (!range && text) {
+        const hits = ctx.document.body.search(text, { matchCase: true });
+        hits.load("items");
+        await ctx.sync();
+        range = hits.items[0] || null;
+      }
+      if (range) { range.select(); found = true; }
+      await ctx.sync();
+    });
+    if (!found) say("Citrello couldn't find it in the text. Was the document edited since the check?");
+  }
   function problemsHtml() {
     const r = docReport, converted = docPlan && docPlan.converted;
     let fixed = 0;
     const keep = (text) => { if (converted && FIXED_BY_CONVERTING.test(text)) { fixed++; return false; } return true; };
-    const issues = r.citation_issues.filter((i) => i.level !== "info" && keep(i.text)).map((i) => ({ level: i.level, text: i.text }));
+    const issues = r.citation_issues.filter((i) => i.level !== "info" && keep(i.text)).map((i) => ({ level: i.level, text: i.text, at: noteAt(i.text) }));
     for (const ref of r.refs) {
       if (ref.reliability !== "problem" && ref.reliability !== "check") continue;
       const left = (ref.checks || []).filter((c) => keep(c.text));
       if (!left.length && (ref.checks || []).length) continue;
       const what = left.map((c) => c.text).join(" ");
-      issues.push({ level: ref.reliability, text: `[${ref.number}] ${ref.authors || ""}${ref.year ? " (" + ref.year + ")" : ""}: ${what || ref.title}` });
+      issues.push({ level: ref.reliability, text: `[${ref.number}] ${ref.authors || ""}${ref.year ? " (" + ref.year + ")" : ""}: ${what || titleText(ref.title)}`,
+        at: { ref: true, id: ref.manager_id, doi: (ref.csl || {}).DOI || ref.doi || "", raw: ref.raw || "" } });
     }
     const fixedNote = fixed ? '<p class="small" style="color:var(--ok)">✓ Fixed while converting: duplicate references merged into one, and the reference list rebuilt from the citations.</p>' : "";
     const online = fixedNote + (r.online ? "" : '<p class="small muted">Couldn\'t check the references online (no internet?): only the document itself was checked.</p>');
+    docProblems = issues.length; docIssues = issues;
     if (!issues.length && fixed) return online;
     if (!issues.length) return `<p class="small" style="color:var(--ok)">✓ No problems found in the ${r.references} references${r.online ? " (checked online)" : ""}.</p>` + online;
     const n = issues.length;
-    return `<details ${n <= 6 ? "open" : ""}><summary>${n} thing${n === 1 ? "" : "s"} to look at</summary><ul class="issues">` +
-      issues.map((i) => `<li class="lvl-${i.level === "problem" ? "problem" : "check"}">${esc(i.text)}</li>`).join("") + "</ul></details>" + online;
+    return `<details ${n <= 6 ? "open" : ""}><summary>${n} thing${n === 1 ? "" : "s"} to check</summary><ul class="issues">` +
+      issues.map((i, k) => `<li class="lvl-${i.level === "problem" ? "problem" : "check"}">${esc(i.text)}${i.at ? ` <button class="link" data-where="${k}">Show me</button>` : ""}</li>`).join("") + "</ul></details>" + online;
   }
   function renderDoc(done) {
     const p = docPlan;
@@ -572,7 +736,9 @@
     html += '<div class="row"><button class="link" id="docAgain">Check again</button></div>';
     docSay(html);
     if ($("docConvert")) $("docConvert").onclick = () => convertDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't convert: " + e.message); });
-    $("docAgain").onclick = () => checkDocument().catch((e) => docSay(esc(e.message), "err"));
+    wireAgain();
+    $("docBody").querySelectorAll("[data-where]").forEach((b) => { b.onclick = () => showIssue(docIssues[+b.dataset.where]).catch(() => say("Word couldn't go to it.")); });
+    drawTip();
     if ($("docFix")) $("docFix").onclick = () => fixDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't fix: " + e.message); });
     if ($("docNotes")) $("docNotes").onclick = () => notesDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't add the comments: " + e.message); });
   }
@@ -746,14 +912,18 @@
     return d;
   }
   async function loadQuota() { try { quota = await bridgeAi("GET", "/api/ai/quota"); showQuota(); } catch {} }
-  function showQuota() {
-    if (!quota) return;
-    const n = (quota.credits || 0).toLocaleString();
-    $("quotaLine").innerHTML = quota.plan
-      ? `${esc(quota.plan.name)} plan · <b>${n}</b> credits left · <button class="link" id="quotaPro">Manage plan</button>`
-      : `<b>${n}</b> credits left · <button class="link" id="quotaPro">Plans</button>`;
-    $("quotaPro").onclick = () => showPro();
+  function drawCredits() {
+    const known = demo || !!quota;
+    show("credits", known && (page === "home" || page === "cite"));
+    const n = quota ? quota.credits || 0 : 0;
+    $("creditsText").textContent = demo ? "100 free credits" : `${n.toLocaleString("en-GB")} credit${n === 1 ? "" : "s"}`;
+    $("credits").classList.toggle("low", !demo && !!quota && n < 8);
+    $("planName").textContent = !demo && quota && quota.plan ? `${quota.plan.name} plan` : "Free plan";
+    $("planLeft").textContent = demo ? "100 free credits when you sign in" : quota ? `${n.toLocaleString("en-GB")} credits left` : "";
+    $("quotaPro").textContent = demo ? "Sign in" : quota && quota.plan ? "Manage plan" : "Upgrade";
   }
+  function showQuota() { if (quota) drawCredits(); }
+  $("quotaPro").onclick = $("credits").onclick = () => (demo ? signInFromDemo() : showPro());
   // ----- plans: Student and Researcher, monthly or yearly, paid on Stripe's page in the browser -----
   let billing = null;
   const money = (p) => p ? (p.amount / 100).toLocaleString("en-GB", { style: "currency", currency: (p.currency || "gbp").toUpperCase(),
@@ -807,7 +977,7 @@
       await loadQuota();
       if (quota && JSON.stringify(quota.plan) !== was) {
         clearInterval(planWatch);
-        if (!$("proCard").classList.contains("hidden")) loadPlans();
+        if (page === "plans") loadPlans();
       }
     }, 5000);
   }
@@ -827,15 +997,14 @@
   function showPro(lead) {
     $("proLead").textContent = lead || "Make sure every source says what you wrote.";
     $("planNote").textContent = 'Payment on Stripe\'s secure page (shown as "Sold through Link"). Cancel any time.';
-    show("proCard", true);
+    go("plans");
     $("planList").innerHTML = '<p class="small muted">Loading the plans…</p>';
     loadPlans();
-    $("proCard").scrollIntoView({ block: "nearest" });
   }
   const openSettings = (which) => openOutside(`${location.origin}/app/?connect=${which}`);
   $("connClaude").onclick = () => openSettings("claude");
   $("connChatgpt").onclick = () => openSettings("chatgpt");
-  $("proLater").onclick = () => show("proCard", false);
+  $("proLater").onclick = () => go(before);
   const claimSay = (html) => { $("claimOut").innerHTML = html; };
   const spin = (t) => `<p class="small"><span class="spinner"></span>${esc(t)}</p>`;
   const labelOf = (c) => {
@@ -990,7 +1159,6 @@
     const need = (quota && quota.costs && quota.costs.library) || 8;
     if (!quota || quota.credits < need) await loadQuota();  // just bought a plan?
     if (quota && quota.credits < need) return showPro(`Finding another reference needs ${need} credits and ${quota.credits} are left. Choose a plan to keep going.`);
-    show("proCard", false);
     findInLibrary().catch(claimFail);
   };
   async function claimOfCurrent() {
@@ -1008,7 +1176,7 @@
       .map((r) => ({ ...r, cand: cands.find((c) => c.ref === r.paper) })).filter((r) => r.cand)
       .sort((a, b) => (b.cand.full_text ? 1 : 0) - (a.cand.full_text ? 1 : 0) || (a.verdict === "supports" ? -1 : 1));
     if (!found.library.length) return claimSay(`<div class="notice">None of the ${cands.length} closest papers in your library clearly says this.</div>` + more);
-    claimSay(found.library.map((r) => `<div class="verdict ${r.verdict}"><b>${esc(r.cand.label)}: ${VERDICT[r.verdict]}</b>${esc(r.cand.title)}<br>${esc(r.reason)}` +
+    claimSay(found.library.map((r) => `<div class="verdict ${r.verdict}"><b>${esc(r.cand.label)}: ${VERDICT[r.verdict]}</b>${titleHtml(r.cand.title)}<br>${esc(r.reason)}` +
       `${r.quote ? `<q>${esc(r.quote)}</q>` : ""}<span class="small muted">${r.cand.full_text ? "From the full text." : "From the abstract only (no full text in Citrello yet)."}</span>` +
       `<div class="row"><button data-add="${esc(r.cand.key)}">Add to this citation</button><button data-add="${esc(r.cand.key)}" data-how="replace">Use instead</button></div></div>`).join(""));
     wireClaim();

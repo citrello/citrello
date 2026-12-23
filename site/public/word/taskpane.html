@@ -18,10 +18,16 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 Figtree, system-ui, "Segoe UI", sans-serif; }
   .hidden { display: none !important; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: var(--cobalt); color: #fff; }
-  @media (prefers-color-scheme: dark) { header { background: #0b1226; } }
-  .logo { font: 22px var(--serif); } .logo span { color: var(--lemon); }
-  main { padding: 12px; }
+  header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 12px; background: var(--bg); }
+  header h1 { font: 400 19px/1.1 var(--serif); color: var(--cobalt); margin: 0 auto 0 0; }
+  button.icon { border: 0; background: none; border-radius: 9px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; color: var(--cobalt); flex: none; }
+  button.icon:hover, #credits:hover { background: var(--sky); } button.icon svg { width: 20px; height: 20px; }
+  #back { margin-left: -9px; } #refresh.busy svg { animation: spin .8s linear infinite; }
+  #credits { border: 0; background: none; border-radius: 9px; padding: 6px 7px; margin-left: -7px; font-size: 13px; display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  #credits i { width: 13px; height: 13px; border-radius: 50%; background: #f6d646; border: 2px solid #d9b51d; }
+  #credits.low { background: var(--warn-soft); color: var(--warn); } header.home #credits { margin-right: auto; }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
+  main { padding: 0 12px 12px; } #loading, #signin { margin-top: 12px; }
   h2 { font: 400 18px/1.2 var(--serif); color: var(--cobalt); margin: 0 0 6px; }
   p { margin: 6px 0; } .muted { color: var(--muted); } .small { font-size: 12.5px; }
   input, select, button { font: inherit; color: inherit; }
@@ -36,20 +42,32 @@
   .notice { padding: 8px 10px; border-radius: 10px; font-size: 13px; margin: 8px 0; background: var(--sky); }
   .notice.ok { background: var(--ok-soft); color: var(--ok); } .notice.warn { background: var(--warn-soft); color: var(--warn); }
   .notice.err { background: var(--err-soft); color: var(--err); }
-  .style-pick { display: flex; gap: 6px; align-items: center; color: #fff; font-size: 12px; }
-  .style-pick select { width: 150px; padding: 4px 6px; font-size: 12px; border-radius: 8px; color: var(--ink); }
-  .results { list-style: none; margin: 8px 0 0; padding: 0; }
-  .results li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 8px 2px; border-bottom: 1px solid var(--line); }
-  .results li:last-child { border-bottom: 0; }
-  .results .who { font-weight: 700; } .results .t { color: var(--muted); font-size: 12.5px; display: block; }
-  .results button { flex: none; padding: 3px 12px; font-size: 12.5px; }
-  .bar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; }
-  .bar .row { margin-top: 0; }
+  .find { position: relative; } .find svg { position: absolute; left: 11px; top: 11px; width: 17px; height: 17px; color: var(--muted); pointer-events: none; }
+  .find input[type=search] { padding-left: 34px; height: 38px; }
+  #pgHome .find { position: sticky; top: 44px; z-index: 2; background: var(--bg); padding-bottom: 4px; }
+  .results { list-style: none; margin: 0; padding: 0; }
+  .results li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .results li > div { min-width: 0; flex: 1; } .results .who { font-weight: 700; display: block; }
+  .results .t { color: var(--muted); font-size: 12.5px; display: block; } .cut .t, .cut .who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t sub, .t sup, .verdict sub, .verdict sup { font-size: .75em; line-height: 0; }
+  .results button { flex: none; padding: 4px 13px; font-size: 13px; }
+  h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 0; }
+  .tip { display: flex; align-items: center; background: var(--warn-soft); color: var(--warn); border-radius: 9px; margin: 4px 0; font-size: 13px; }
+  .tip button { border: 0; background: none; color: inherit; } .tip .go { flex: 1; text-align: left; padding: 7px 4px 7px 10px; font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+  .tip .x { padding: 6px 10px; font-weight: 400; } .tip.calm { background: var(--sky); color: var(--cobalt); }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; } .line > div { min-width: 0; } .line b { display: block; overflow-wrap: anywhere; }
+  .line .small { display: block; color: var(--muted); } .line button { flex: none; }
+  .more { border-top: 1px solid var(--line); } .more summary { padding: 9px 0; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .results button.link { padding: 0; } #demoSignIn { padding-right: 12px; }
+  .links { display: flex; gap: 14px; margin-top: 5px; flex-wrap: wrap; font-size: 13px; } .links a, .links button { font-size: 13px; }
+  .edit { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 7px; } .edit input[type=text] { padding: 4px 8px; }
+  .hits { list-style: none; margin: 6px 0 0; padding: 0; } .hits button { width: 100%; text-align: left; border-radius: 9px; margin-bottom: 4px; font-weight: 500; }
+  .wide { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; } .wide button { padding: 9px; }
+  #status { position: fixed; left: 12px; right: 12px; bottom: 10px; z-index: 5; margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13px; box-shadow: 0 4px 16px #14213d40; }
+  #status:empty { display: none; }
   .cost { font-weight: 500; font-size: 12px; opacity: .8; margin-left: 4px; }
-  #settings summary { cursor: pointer; font-size: 13px; color: var(--muted); } #settings[open] summary { margin-bottom: 4px; }
-  #status { min-height: 18px; }
   .sug { background: var(--lemon-soft); border-color: var(--lemon); }
-  .sug p { margin: 0 0 2px; font-weight: 600; }
+  .sug { padding: 9px 11px 3px; margin: 6px 0; } .sug p { margin: 0; font-weight: 600; } .sug .results li:last-child { border-bottom: 0; }
   details summary { cursor: pointer; color: var(--cobalt); font-size: 12.5px; margin-top: 2px; }
   details .small { margin-top: 4px; } details input[type=text] { padding: 3px 6px; border-radius: 6px; }
   a { color: var(--cobalt); }
@@ -62,6 +80,7 @@
   .plan { border: 1px solid #d5dbe8; border-radius: 10px; padding: 8px 10px; margin: 6px 0; } .plan b { color: var(--cobalt); } .plan .price { float: right; font-weight: 700; }
   a.btnlink { display: inline-block; border-radius: 99px; padding: 6px 14px; font-weight: 600; text-decoration: none; background: var(--cobalt); color: #fff; }
   #doc ul.issues { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } #doc ul.issues li { margin: 4px 0; }
+  #doc ul.issues button { font-size: 13px; }
   #doc .lvl-problem { color: var(--err); } #doc .lvl-check { color: var(--warn); }
   #doc summary { font-weight: 600; font-size: 13.5px; color: var(--ink); margin-top: 8px; }
   #doc .big { font-size: 15px; } #doc .chk { font-size: 13px; }
@@ -71,8 +90,12 @@
 </style>
 </head>
 <body>
-<header><div class="logo">citr<span>ello</span></div>
-  <label class="style-pick hidden" id="stylePick">Style <select id="style" aria-label="Citation style for this document"></select></label></header>
+<header id="top" class="home hidden">
+  <button class="icon hidden" id="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="pageTitle" class="hidden"></h1>
+  <button id="credits" class="hidden" title="Credits for Claude's checks: see your plan"><i></i><span id="creditsText"></span></button>
+  <button class="icon" id="refresh" title="Update all citations and the reference list" aria-label="Update all citations and the reference list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4L3 9.5"/><path d="M3 4.5v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4l2.7-2.5"/><path d="M21 19.5v-5h-5"/></svg></button>
+  <button class="icon" id="gear" title="Settings: style, reference list, plan, account" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1A2 2 0 1 1 7 4.2l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z"/></svg></button>
+</header>
 <main>
   <div id="loading" class="card"><span class="spinner"></span><span id="loadingText">Opening Citrello… (the first time takes 10–30 seconds)</span></div>
 
@@ -92,25 +115,60 @@
   </div>
 
   <div id="main" class="hidden">
-    <div id="demoBar" class="notice warn hidden">You're trying Citrello with six sample papers. <button class="link" id="demoSignIn">Sign in</button> to use your own library and Claude's checks.</div>
-    <div id="doc" class="card hidden" aria-live="polite">
-      <h2>This document</h2>
-      <div id="docBody"></div>
+    <input type="file" id="pdfPick" accept="application/pdf,.pdf" class="hidden">
+
+    <!-- your papers -->
+    <div id="pgHome">
+      <div id="homeFind"><div id="find">
+        <div class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="q" placeholder="Search your library" aria-label="Search your library" autocomplete="off"></div>
+        <div id="aboveList">
+          <div id="demoBar" class="tip calm hidden"><button class="go" id="demoSignIn"><span id="demoText"></span><span aria-hidden="true">›</span></button></div>
+          <div id="tip" class="tip hidden"><button class="go" id="tipGo"><span id="tipText"></span><span aria-hidden="true">›</span></button><button class="x" id="tipX" title="Hide this" aria-label="Hide this">✕</button></div>
+          <div id="suggest" class="card sug hidden" aria-live="polite">
+            <p class="small" id="sugTitle"></p>
+            <ul class="results cut" id="sugList" aria-label="Suggested papers"></ul>
+          </div>
+          <div id="docPapers" class="hidden"><h3>In this document</h3><ul class="results cut" id="docList" aria-label="Papers cited in this document"></ul><h3>Your library</h3></div>
+        </div>
+        <ul class="results cut" id="results" aria-label="References"></ul>
+        <p class="small muted" id="empty"></p>
+      </div></div>
     </div>
-    <div id="suggest" class="card sug hidden" aria-live="polite">
-      <p class="small" id="sugTitle"></p>
-      <ul class="results" id="sugList" aria-label="Suggested papers"></ul>
-    </div>
-    <div id="current" class="card hidden">
-      <h2>This citation</h2>
+
+    <!-- the citation clicked -->
+    <div id="pgCite" class="hidden"><div id="current">
       <ul class="results" id="curList" aria-label="Papers in this citation"></ul>
-      <div class="row"><button class="primary" id="claimCheck">Check the claim <span class="cost" id="claimCost">3 credits</span></button><button id="findAnother">Find another reference <span class="cost">8 credits</span></button></div>
-      <p class="small muted" id="quotaLine"></p>
+      <div id="citeFind" style="margin-top:10px"></div>
       <div id="claimOut" aria-live="polite"></div>
+      <div class="wide"><button class="primary" id="claimCheck">Check the claim <span class="cost" id="claimCost">3 credits</span></button><button id="findAnother">Find another reference <span class="cost">8 credits</span></button></div>
+    </div></div>
+
+    <!-- this document -->
+    <div id="pgDoc" class="hidden"><div id="doc" aria-live="polite"><div id="docBody"></div></div></div>
+
+    <!-- settings -->
+    <div id="pgSettings" class="hidden">
+      <h3><label for="style">Citation style</label></h3>
+      <select id="style" style="margin-top:4px;font-weight:600"></select>
+      <div id="styleFind" class="hidden"><input type="search" id="styleQ" placeholder="Type a journal or style name" aria-label="Find a citation style" autocomplete="off" style="margin-top:6px"><ul class="hits" id="styleHits"></ul></div>
+      <p class="small muted">Changing it updates every citation in this document.</p>
+      <h3>This document</h3>
+      <div class="line"><div><b>Reference list</b><span class="small">Goes where your cursor is, then updates itself</span></div><button id="bib">Insert</button></div>
+      <div class="line"><div><b>Check the document</b><span class="small" id="docLine">Mistakes, retractions, other programs' citations</span></div><button id="openDoc">Open</button></div>
+      <h3>Your plan</h3>
+      <div class="card line" style="margin:4px 0 0;padding:8px 11px"><div><b id="planName">Free</b><span class="small" id="planLeft"></span></div><button class="primary" id="quotaPro">Upgrade</button></div>
+      <h3>Account</h3>
+      <div class="line"><div><b id="acctEmail"></b><span class="small" id="libInfo"></span></div><button class="link" id="signout">Sign out</button></div>
+      <details class="more"><summary>Use with Claude or ChatGPT</summary>
+        <p class="small muted">They can search your library, add papers and cite them. Citrello opens its settings in your browser.</p>
+        <div class="row" style="margin-bottom:10px"><button id="connClaude">Connect to Claude</button><button id="connChatgpt">Connect to ChatGPT</button></div></details>
+      <details class="more"><summary>Privacy</summary>
+        <label class="small chk" style="margin:0 0 10px"><input type="checkbox" id="usageStats"> <span>Anonymous usage count: which features are used, once a day. Never your references or documents. <a href="https://citrello.app/privacy" target="_blank" rel="noopener">Privacy policy</a></span></label></details>
     </div>
-    <div id="proCard" class="card pro hidden" role="dialog" aria-labelledby="proTitle">
-      <h2 id="proTitle">Plans</h2>
-      <p class="small" id="proLead">Make sure every source says what you wrote.</p>
+
+    <!-- plans -->
+    <div id="pgPlans" class="hidden"><div id="proCard">
+      <p id="proLead">Make sure every source says what you wrote.</p>
       <div class="row small" id="planEvery" role="radiogroup" aria-label="Pay">
         <label><input type="radio" name="planEvery" value="month" checked> Monthly</label>
         <label><input type="radio" name="planEvery" value="year"> Yearly</label>
@@ -118,22 +176,9 @@
       <div id="planList"></div>
       <p class="small muted" id="planNote">Payment on Stripe's secure page (shown as "Sold through Link"). Cancel any time.</p>
       <div class="row"><button class="link" id="proLater">Not now</button></div>
-    </div>
-    <input type="file" id="pdfPick" accept="application/pdf,.pdf" class="hidden">
-    <input type="search" id="q" placeholder="Search your library (author, title, year…)" aria-label="Search your library" autocomplete="off">
-    <ul class="results" id="results" aria-label="References"></ul>
-    <p class="small muted" id="empty"></p>
-    <div class="bar">
-      <div class="row"><button id="bib">Insert the reference list</button><button id="refresh">Update citations</button></div>
-      <p class="small muted" id="status" role="status"></p>
-      <p class="small muted" id="libInfo"></p>
-      <details id="settings"><summary>Settings</summary>
-        <p class="small muted">Use your Citrello library in Claude and ChatGPT: they can search it, add papers and cite them. Citrello opens its settings in your browser.</p>
-        <div class="row"><button id="connClaude">Connect to Claude</button><button id="connChatgpt">Connect to ChatGPT</button></div>
-        <label class="small"><input type="checkbox" id="usageStats"> Anonymous usage count: which features are used, once a day. Never your references or documents.</label>
-      </details>
-    </div>
+    </div></div>
   </div>
+  <p id="status" role="status"></p>
 </main>
 <script src="taskpane.js"></script>
 </body>

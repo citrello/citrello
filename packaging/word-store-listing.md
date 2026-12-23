@@ -73,12 +73,12 @@ No account is needed to test the main features:
 3. Type a sentence in the document, put the cursor at its end, search "nucleic" in the panel and click Cite. A
    citation appears in APA style.
 4. Type "LeCun et al." at the end of a sentence: the panel suggests that paper; click Cite.
-5. Change the style at the top (for example IEEE): every citation and the reference list change.
-6. Click "Insert the reference list": the list appears and updates as you cite.
+5. Click the gear (Settings) and change the citation style (for example IEEE): every citation and the reference list change.
+6. In Settings, click Insert next to "Reference list": the list appears at the cursor and updates as you cite.
 7. Click inside a citation: its papers are listed; you can add one from the search, remove one, or add a page.
 8. To test a document from another reference manager, open any Word file with Zotero, Mendeley or typed citations:
-   the "This document" card counts them and lists problems; "Make them Citrello citations" converts them with
-   tracked changes.
+   a line above the papers counts them; click it for the list of problems and "Make them Citrello citations", which
+   converts them with tracked changes. (Also: Settings > Check the document.)
 
 "Check the claim" and "Find another reference" use Claude and need a free Citrello account. To test them, sign in
 in the panel (Settings → Sign in) with the test account: email reviewer@citrello.app, code <REVIEWER_CODE>
