@@ -1510,7 +1510,14 @@ class Handler(BaseHTTPRequestHandler):
             elif not data.startswith(b"PK"):
                 return self.send(400, {"error": "Choose a Word document (.docx) or a PDF. For LaTeX, use LaTeX and Overleaf below."})
             # from citrello.app's checker: its results come next (/report), so the paper isn't checked twice
-            return self.send(200, {"id": start_check(name, data, self.headers.get("X-Results-Follow") != "1")})
+            cid = start_check(name, data, self.headers.get("X-Results-Follow") != "1")
+            out = {"id": cid}
+            if self.headers.get("X-Look") == "1":  # the Word add-in: what kind of document is it, before the check
+                try:
+                    out["look"] = docconvert.look(CHECKS[cid]["path"])
+                except Exception:  # an odd file: the check itself says what's wrong
+                    out["look"] = {"foreign": False, "own": False}
+            return self.send(200, out)
         m = re.fullmatch(r"/api/doccheck/(\w+)/report", path)
         if m and m.group(1) in CHECKS:
             c = CHECKS[m.group(1)]
@@ -1539,7 +1546,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self.send(400, {"error": str(e)})
             return self.send(200, check_public(m.group(1)))
-        m = re.fullmatch(r"/api/word-addin/(plan|convert|fixes|notes)", path)
+        m = re.fullmatch(r"/api/word-addin/(plan|convert|fixes|notes|add-papers)", path)
         if m:  # the Word add-in: turning the document's other citations into its own (docconvert.py)
             b = self.json_body()
             c = CHECKS.get(str(b.get("id", "")))
@@ -1555,6 +1562,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, docconvert.fixes(c["word_plan"]))
                 if m.group(1) == "notes":
                     return self.send(200, {"notes": docconvert.notes(c["word_plan"])})
+                if m.group(1) == "add-papers":  # the document's papers go to the library
+                    keys = b.get("keys")
+                    return self.send(200, docconvert.add_papers(c["word_plan"], [str(k) for k in keys] if isinstance(keys, list) else None,
+                                                                str(b.get("project") or "").strip()[:120] or None))
                 ooxml, n = docconvert.convert_ooxml(c["word_plan"], str(b.get("ooxml", "")))
                 return self.send(200, {"ooxml": ooxml, "count": n})
             except ValueError as e:

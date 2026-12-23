@@ -212,3 +212,66 @@ def test_fixes_and_notes_for_a_document_with_citrello_citations(tmp_path, lib, m
     marker = [n for n in notes if n["at"] == {"kind": "search", "text": "[@Nobody2020"}]
     assert marker and "isn't in your library" in marker[0]["text"]
     assert not any("listed more than once" in n["text"] or "Listed twice" in n["text"] for n in notes)  # Fix them does it
+
+
+def test_plan_says_where_each_citation_is_and_adds_the_papers(tmp_path, lib):
+    """For the Word panel: a click on a citation finds its papers, and the papers go to the library under the keys the
+    citations will use. A citation typed by hand among a reference manager's is found too."""
+    with library.editing() as data:
+        library.add_csl(data, dict(TOPHAM), key="topham-lib")
+    d = docx.Document()
+    p = d.add_paragraph("Décommissioning is costly ")
+    add_field(p, csl_field([TOPHAM], zotero=True), "(Topham, 2017)")
+    p.add_run(" and reviewed ")
+    add_field(p, csl_field([VETTERS], zotero=True), "(Vetters, 2024)")
+    d.add_paragraph("As typed by a co-author (Vetters, 2024).")
+    path = str(tmp_path / "z.docx")
+    d.save(path)
+    assert docconvert.look(path) == {"foreign": True, "own": False}
+    plan, s = docconvert.make_plan(path, doccheck.check(path, offline=True))
+    assert s["citations"] == 3 and s["by"]["typed by hand"] == 1
+    first, second = s["paragraphs"]
+    new = next(k for k in s["papers"] if k != "topham-lib")
+    assert [(c["text"], [i["id"] for i in c["items"]]) for c in first["cites"]] == \
+        [("(Topham, 2017)", ["topham-lib"]), ("(Vetters, 2024)", [new])]
+    for t in s["paragraphs"]:
+        for c in t["cites"]:
+            assert t["sig"][c["s"]:c["e"]] == docconvert.sig(c["text"])
+    assert second["cites"][0]["items"] == [{"id": new}]
+    assert s["papers"]["topham-lib"]["lib"] and not s["papers"][new]["lib"]
+    assert docconvert.add_papers(plan, project="Chapter 2") == {"added": 1, "keys": {}}
+    items = {i["key"]: i for i in library.load()["items"]}
+    assert set(items) == {"topham-lib", new} and all(i["projects"] == ["Chapter 2"] for i in items.values())
+    assert docconvert.add_papers(plan)["added"] == 0
+
+
+def test_papers_added_meanwhile_take_the_librarys_key(tmp_path, lib):
+    d = docx.Document()
+    add_field(d.add_paragraph("Reviewed "), csl_field([VETTERS], zotero=True), "(Vetters, 2024)")
+    path = str(tmp_path / "z.docx")
+    d.save(path)
+    plan, s = docconvert.make_plan(path, doccheck.check(path, offline=True))
+    old = next(iter(s["papers"]))
+    with library.editing() as data:
+        library.add_csl(data, dict(VETTERS), key="mine")
+    assert docconvert.add_papers(plan) == {"added": 0, "keys": {old: "mine"}}
+    out, n = docconvert.convert_ooxml(plan, word_ooxml(path, s["paragraphs"][0]))
+    assert n == 1 and citations(out)[0][1] == ["mine"]
+
+
+def test_unmatched_typed_citations(tmp_path, lib):
+    d = docx.Document()
+    d.add_paragraph("Costly (Topham, 2017), recycled (Wang, 2020).")
+    d.add_heading("References", level=1)
+    d.add_paragraph("Topham, E. (2017). Sustainable decommissioning of an offshore wind farm.")
+    d.add_paragraph("Vetters, J. (2024). Sailing through end-of-life challenges.")
+    path = str(tmp_path / "t.docx")
+    d.save(path)
+    assert docconvert.look(path)["foreign"]
+    _, s = docconvert.make_plan(path, doccheck.check(path, offline=True))
+    assert s["citations"] == 1
+    assert [(u["text"], u["q"]) for u in s["unmatched"]] == [("(Wang, 2020)", "Wang")]
+    d = docx.Document()
+    d.add_paragraph("Nothing cited yet.")
+    d.save(path)
+    assert docconvert.look(path) == {"foreign": False, "own": False}

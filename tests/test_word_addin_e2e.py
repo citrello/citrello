@@ -52,6 +52,7 @@ def save_cloud_copy(email, lib=None, texts=None):
         "X-Device": "test-device"})
     with urllib.request.urlopen(req) as r:
         assert r.status == 200
+    return res["token"]
 
 
 def blank_docx(tmp_path):
@@ -84,15 +85,28 @@ def sign_in(page, email):
     page.click("#siVerify")
 
 
+def payload_of(control):
+    import base64
+    return json.loads(base64.b64decode(control["tag"][len("CITRELLO_CITATION_v1_"):]))
+
+
+def cloud_library(token):
+    """The library in the account's cloud copy now."""
+    req = urllib.request.Request(B.bc.BRIDGE + "/api/cloud/data", headers={"Authorization": "Bearer " + token})
+    with urllib.request.urlopen(req) as r:
+        return json.loads(gzip.decompress(r.read()))["library"]
+
+
 def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
-    """A paper written with Zotero: the panel counts its citations, lists the problems, and converts them in place
-    (text kept, fields gone), then restyles them and the reference list with Track Changes on."""
+    """A paper written with Zotero: the panel reads it and says what's in it (never which program made it). "Not now":
+    clicking a citation still shows its papers. "Bring it into Citrello": the new papers go to the library (and the
+    cloud copy) and the citations are converted in place, then restyled with the reference list, Track Changes on."""
     import docx
     from playwright.sync_api import expect, sync_playwright
     from test_doccheck import TOPHAM, VETTERS, add_field, csl_field
     email = f"wordconv-{int(time.time())}@example.com"
     shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
-    save_cloud_copy(email)
+    token = save_cloud_copy(email)
     dup = dict(TOPHAM, id="t2", title=TOPHAM["title"] + ".")  # the same paper saved twice in Zotero
     d = docx.Document()
     p = d.add_paragraph("Decommissioning is costly ")
@@ -114,25 +128,65 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         page.on("pageerror", lambda e: errors.append(str(e)))
         controls = lambda: page.evaluate("__doc.controls()")  # noqa: E731
         page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
-        page.evaluate("d => __doc.load(d)", word_document(path))
+        page.evaluate("d => __doc.load(d)", {**word_document(path), "url": "https://uni.sharepoint.com/docs/Thesis%20chapter%202.docx?web=1"})
         sign_in(page, email)
 
+        op = page.locator("#opening")
+        expect(op).to_contain_text("Not Citrello citations yet", timeout=180000)
+        expect(op.locator(".nums")).to_contain_text("2citations")
+        expect(op).to_contain_text("Add 1 new paper to my library")                  # Topham is there already
+        expect(op).to_contain_text("1 is there already. Project: “Thesis chapter 2”")
+        assert not re.search("Zotero|Mendeley", page.locator("#main").inner_text())
+        expect(page.locator("#homeFind")).to_be_hidden()
+        page.screenshot(path=os.path.join(shots, "word-found.png"))
+
+        # its citations can be clicked: the paper, but no editing
+        page.evaluate("__doc.clickText('(Vetters 2024', 4)")
+        expect(page.locator("#curList li")).to_have_count(2, timeout=10000)
+        expect(page.locator("#foreignBadge")).to_have_text("Not a Citrello citation")
+        expect(page.locator("#curList")).to_contain_text("Add to my library")
+        expect(page.locator("#curList")).to_contain_text("In your library")
+        expect(page.locator("#curList [data-rm]")).to_have_count(0)
+        expect(page.locator("#citeFind")).to_be_hidden()
+        page.screenshot(path=os.path.join(shots, "word-other-citation.png"))
+        page.click("#back")
+        page.click("#opLater")
+        expect(op).to_be_hidden()
+        expect(page.locator("#homeFind")).to_be_visible()
+        assert page.evaluate("__doc.settings.citrelloOpening") == "later"
+        expect(page.locator("#tipText")).not_to_contain_text("bring them in")        # not asked again
+        # citing inside it is refused; next to it, fine
+        page.fill("#q", "blade recycling")
+        expect(page.locator("#results li")).to_have_count(1)
+        page.click("#results button:has-text('Cite')")
+        expect(page.locator("#status")).to_contain_text("inside a citation that isn't Citrello's")
+        assert len(controls()) == 0
+        page.evaluate("__doc.clickText('It was reviewed', 5)")                       # ordinary text: the papers page
+        page.fill("#q", "")
+
+        # changed their mind, with the cursor in a citation: the document's page offers it, and the result shows
+        page.wait_for_timeout(800)                                                    # the panel sees the cursor left it
+        page.evaluate("__doc.clickText('(Vetters 2024', 4)")
+        expect(page.locator("#foreignBox")).to_be_visible()
+        page.click("#back")
+        page.click("#gear"); page.click("#openDoc")
         card = page.locator("#doc")
-        expect(card).to_contain_text("2 citations made with Zotero (2) can become Citrello citations", timeout=180000)
-        expect(card).to_contain_text("The reference list becomes Citrello's too")
-        expect(card).to_contain_text("listed more than once")                     # the problems found
-        # the papers keep the room: the document's news is one line above them, which opens its page
-        expect(card).to_be_hidden()
-        expect(page.locator("#tip")).to_contain_text("2 citations from Zotero")
-        page.screenshot(path=os.path.join(shots, "word-line.png"))
-        page.click("#tipGo")
-        expect(card).to_be_visible()
+        expect(card).to_contain_text("2 citations aren't Citrello's")
+        expect(card).to_contain_text("listed more than once")                        # the problems found
         page.screenshot(path=os.path.join(shots, "word-document-check.png"))
         page.click("#docConvert")
-        expect(card).to_contain_text("Done: 2 citations are now Citrello citations", timeout=60000)
-        expect(card).to_contain_text("The changes are tracked")
+        page.click("#opGo")
+        expect(op).to_contain_text("It's all in Citrello", timeout=60000)
+        expect(op).to_contain_text("2 citations are now Citrello's and 1 paper was added to your library")
+        expect(op).to_contain_text("The changes are tracked")
+        expect(page.locator("#homeFind")).to_be_visible()
+        expect(page.locator("#opTexts")).to_contain_text("of 2 papers", timeout=90000)
+        expect(page.locator("#opTextsGo")).to_be_visible(timeout=90000)  # free copies looked for
+        page.screenshot(path=os.path.join(shots, "word-brought-in.png"))
+        page.click("#gear"); page.click("#openDoc")
         expect(card).to_contain_text("Fixed while converting: duplicate references merged")
         expect(card).not_to_contain_text("listed more than once")
+        page.click("#back")
         cits = [c for c in controls() if c["tag"].startswith("CITRELLO_CITATION_v1_")]
         bib = [c for c in controls() if c["tag"] == "CITRELLO_BIBLIOGRAPHY"]
         # APA, the duplicate merged; online, the details come from Crossref (all the authors: "Topham & McMillan")
@@ -143,12 +197,71 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         text = page.evaluate("__doc.text()")
         assert text.startswith(f"Decommissioning is costly {t1} today.\nIt was reviewed {t2}.")
         assert page.evaluate("__doc.trackLog") == ["Off", "TrackAll", "Off"]       # restyled with Track Changes on
-        page.screenshot(path=os.path.join(shots, "word-document-converted.png"))
+        # the library in the cloud has the new paper, in a project named after the document
+        for _ in range(30):
+            saved = cloud_library(token)
+            if len(saved["items"]) == 4:
+                break
+            time.sleep(1)
+        new = [i for i in saved["items"] if "end-of-life" in i["csl"]["title"]]
+        assert len(new) == 1 and new[0]["projects"] == ["Thesis chapter 2"]
+        assert any(ci["id"] == new[0]["key"] for ci in payload_of(cits[1])["citationItems"])  # the same key
         # the converted citations are the add-in's own: click one, its papers are listed
-        page.click("#back")
         page.evaluate("__doc.clickControl(1)")
         expect(page.locator("#curList li")).to_have_count(2, timeout=10000)
         expect(page.locator("#curList")).to_be_visible()
+        expect(page.locator("#foreignBadge")).to_be_hidden()
+        expect(page.locator("#curList [data-rm]")).to_have_count(2)
+        assert not errors, errors
+        b.close()
+
+
+def test_word_addin_brings_in_a_document_typed_by_hand(tmp_path):
+    """Citations and list typed by hand: matched ones are converted; the one matching no paper is selected in the text
+    with "Find it", and the paper picked takes its place. The rest of the text stays."""
+    import docx
+    from playwright.sync_api import expect, sync_playwright
+    email = f"wordtyped-{int(time.time())}@example.com"
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    save_cloud_copy(email)
+    d = docx.Document()
+    d.add_paragraph("Decommissioning is costly (Topham and McMillan, 2017).")
+    d.add_paragraph("Blades can be recycled (Wang, 2020) at scale.")
+    d.add_heading("References", level=1)
+    d.add_paragraph("Topham, E. and McMillan, D. (2017). Sustainable decommissioning of an offshore wind farm. "
+                    "Renewable Energy, 102, 470-480. https://doi.org/10.1016/j.renene.2016.10.066")
+    d.add_paragraph("Vetters, J. (2024). Sailing through end-of-life challenges.")
+    path = str(tmp_path / "typed.docx")
+    d.save(path)
+    errors = []
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 360, "height": 900})
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.evaluate("d => __doc.load(d)", word_document(path))
+        sign_in(page, email)
+        op = page.locator("#opening")
+        expect(op).to_contain_text("Not Citrello citations yet", timeout=180000)
+        page.locator("#opTrack").uncheck()
+        page.click("#opGo")
+        expect(op).to_contain_text("1 citation needs you", timeout=60000)
+        expect(op).to_contain_text("(Wang, 2020)")
+        page.screenshot(path=os.path.join(shots, "word-needs-you.png"))
+        op.locator("[data-need]").click()
+        expect(page.locator("#q")).to_have_value("Wang")
+        expect(page.locator("#results li")).to_have_count(2)
+        page.locator("#results li", has_text="Blade recycling").locator("button").click()
+        page.wait_for_function("__doc.text().includes('Blades can be recycled (Wang et al., 2020) at scale.')", timeout=30000)
+        expect(op).to_be_hidden()                                                    # nothing left
+        assert page.evaluate("__doc.trackLog").count("TrackAll") == 0
+        # text the writer selected is never replaced by a citation
+        page.evaluate("__doc.pick('at scale')")
+        page.fill("#q", "composite waste")
+        expect(page.locator("#results li")).to_have_count(1)
+        page.click("#results button:has-text('Cite')")
+        page.wait_for_function("/at scale\\s*\\(Wang & Li, 2018\\)/.test(__doc.text())", timeout=30000)
         assert not errors, errors
         b.close()
 

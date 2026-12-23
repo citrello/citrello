@@ -11,6 +11,7 @@ as revisions.
 Paragraphs are found again in Word by their text (sig: letters and digits only) and how many earlier paragraphs
 have the same text (nth).
 """
+import ast
 import base64
 import copy
 import json
@@ -87,6 +88,7 @@ class Plan:
             for n in d["numbers"][1:]:
                 canon[n] = d["numbers"][0]
         self.num_key, self.ident_key, self.csl = {}, {}, {}
+        self.in_library = {it["key"] for it in data["items"]}
         taken = {it["key"] for it in data["items"]}
         refs = {r["number"]: r for r in report["refs"]}
         # citations that are Citrello's already keep their keys (their reference's id is its key)
@@ -130,6 +132,9 @@ class Plan:
             by_num = {r["number"]: r for r in report["refs"]}
             self.finder = core.numeric_finder(by_num, {"bracket", "superscript"}) if mode == "numeric" \
                 else core.author_year_finder(report["refs"])
+        elif report["source"] not in ("typed", "pdf"):  # one typed by hand among a reference manager's: "(Topham, 2017)"
+            by_name = core.author_year_finder(report["refs"])
+            self.finder = lambda p, full, sup, _report: by_name(p, full, sup, [])  # only the ones that match a paper
         self.document = document
         self.heading = heading
         self.word_sources = None
@@ -260,7 +265,7 @@ def _fields(parent, plan, counts, notes):
             counts[manager] = counts.get(manager, 0) + 1
             n += 1
         elif manager:
-            notes.append(f"A {doccheck.MANAGERS.get(manager, manager)} citation without its papers' details was left as it is.")
+            notes.append("A citation without its papers' details was left as it is.")
         i = end + 1
     for el in list(parent.findall(qn("w:fldSimple"))):
         items, manager = plan.field_items(el.get(qn("w:instr")) or "", "")
@@ -353,6 +358,112 @@ def convert_p(p, plan, notes=None):
     return counts
 
 
+def look(path):
+    """A quick first look, before the references are checked online: does the document have citations that aren't
+    Citrello for Word's, and any that are?"""
+    fields = doccheck.read_citations(path)
+    foreign = any(m != "citrello_word" for m in fields["managers"])
+    if not foreign:
+        document = docx.Document(path)
+        foreign = any(citeformat.MARKER_RE.search(para_text(p)) for p in body_paras(document.element.body))
+        if not foreign and not fields["items"]:
+            try:
+                foreign = bool(core.find_bibliography(document)[1])
+            except SystemExit:
+                pass
+    return {"foreign": foreign, "own": "citrello_word" in fields["managers"]}
+
+
+def _tag(sdt):
+    tag = sdt.find(qn("w:sdtPr") + "/" + qn("w:tag"))
+    return (tag.get(qn("w:val")) or "") if tag is not None else ""
+
+
+def _cites(p, own):
+    """Where each citation just converted is in the paragraph (counted in sig() characters, which Word's text and the
+    file's share) and what it cites, so a click on it in Word finds its papers. `own`: tags that were there before."""
+    out, texts, at = [], [], 0
+    for t in p.iter(qn("w:t")):
+        n = len(sig(t.text))
+        texts.append((t, at, at + n))
+        at += n
+    for sdt in p.iter(qn("w:sdt")):
+        tag = _tag(sdt)
+        if not tag.startswith(TAG) or tag in own:
+            continue
+        inside = [(s, e) for t, s, e in texts if any(a is sdt for a in t.iterancestors())]
+        if not inside:
+            continue
+        items = (doccheck._b64json(tag[len(TAG):]) or {}).get("citationItems", [])
+        out.append({"s": inside[0][0], "e": inside[-1][1], "text": para_text(sdt),
+                    "items": [{k: v for k, v in ci.items() if k != "itemData"} for ci in items]})
+    return out
+
+
+def unmatched(report):
+    """Typed citations that couldn't be matched to one paper: [{"text" (as in the document), "why", "q" (what to
+    search the library for)}]."""
+    out = []
+
+    def add(text, why, q=""):
+        if text and all(x["text"] != text for x in out):
+            out.append({"text": text, "why": why, "q": q})
+    for i in report["citation_issues"]:
+        t = i["text"]
+        m = re.match(r"Citation (.+?) points to a reference that isn't in the list", t)
+        if m:
+            add(m.group(1), "Not in the reference list. Which paper is it?")
+            continue
+        m = re.match(r"NOT CONVERTED \((.*)\): (['\"].+['\"])$", t, re.S)
+        if m:
+            try:
+                text = ast.literal_eval(m.group(2))
+            except (ValueError, SyntaxError):
+                continue
+            if m.group(1).startswith("year without"):
+                text = text[text.rfind("("):]
+            name = re.search(r"[^\W\d_][\w'’-]+", text)
+            several = "more than one" in m.group(1)
+            add(text, "More than one paper matches. Which one?" if several else "No paper in the list matches it",
+                name.group(0) if name else "")
+        elif t.startswith("Markers for references that aren't in your library:"):
+            for k in re.findall(r"\[@([^\]]+)\]", t):
+                add(f"[@{k}]", "Not in your library. Which paper is it?", re.sub(r"\d.*$", "", k))
+    return out[:30]
+
+
+def papers(plan):
+    """The document's papers, as the citations will hold them: {key: {"csl", "lib" (in the library already)}}."""
+    out = {}
+    for r in plan.report["refs"]:
+        key = plan.num_key.get(r["number"], r.get("manager_id"))
+        if key in plan.csl and plan.csl[key].get("title"):
+            out[key] = {"csl": plan.csl[key], "lib": key in plan.in_library}
+    return out
+
+
+def add_papers(plan, keys=None, project=None):
+    """The document's papers go to the library (all, or `keys`), under the keys the citations use. -> {"added",
+    "keys": {old key: the library's}} (they differ when the paper got into the library since the plan)"""
+    checks = {plan.num_key.get(r["number"], r.get("manager_id")): r for r in reversed(plan.report["refs"])}
+    want = [k for k in papers(plan) if keys is None or k in keys]
+    added, moved = 0, {}
+    with library.editing() as data:
+        index = library._index(data["items"])
+        for key in want:
+            r = checks[key]
+            it, created, _ = library.add_csl(data, dict(plan.csl[key]), project, "document", raw=r.get("raw"), key=key, index=index,
+                                             extra={k: r[k] for k in ("checks", "reliability") if r.get(k)})
+            added += created
+            plan.in_library.add(it["key"])
+            if it["key"] != key and key not in plan.own_keys:
+                moved[key] = it["key"]
+                plan.csl[it["key"]] = dict(it["csl"])
+                for m in (plan.num_key, plan.ident_key):
+                    m.update({k: it["key"] for k, v in m.items() if v == key})
+    return {"added": added, "keys": moved}
+
+
 def make_plan(path, report):
     """-> (Plan, summary for the add-in)"""
     plan = Plan(path, report)
@@ -368,15 +479,14 @@ def make_plan(path, report):
         already += sum(1 for t in p.iter(qn("w:tag")) if (t.get(qn("w:val")) or "").startswith(TAG))
         if not s or id(p) in bib_ids:
             continue
-        if plan.finder and heading_at is not None and i >= heading_at:
-            saved = plan.finder
+        saved = plan.finder
+        if heading_at is not None and i >= heading_at:
             plan.finder = None  # typed citations live before the reference list
-            c = convert_p(copy.deepcopy(p), plan, notes)
-            plan.finder = saved
-        else:
-            c = convert_p(copy.deepcopy(p), plan, notes)
+        q, own = copy.deepcopy(p), {_tag(x) for x in p.iter(qn("w:sdt"))}
+        c = convert_p(q, plan, notes)
+        plan.finder = saved
         if c:
-            targets.append({"sig": s, "nth": nth, "count": sum(c.values())})
+            targets.append({"sig": s, "nth": nth, "count": sum(c.values()), "cites": _cites(q, own)})
             for k, v in c.items():
                 counts[k] = counts.get(k, 0) + v
     # the reference list
@@ -396,7 +506,8 @@ def make_plan(path, report):
     names["typed"] = "typed by hand"
     names["citrello"] = "[@Key] markers"
     return plan, {"citations": sum(counts.values()), "by": {names[k]: v for k, v in counts.items()},
-                  "already": already, "paragraphs": targets, "bibliography": bib, "notes": notes[:20]}
+                  "already": already, "paragraphs": targets, "bibliography": bib, "notes": notes[:20],
+                  "papers": papers(plan), "unmatched": unmatched(report)}
 
 
 def convert_ooxml(plan, pkg):
