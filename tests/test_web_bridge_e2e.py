@@ -491,8 +491,8 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         expect(page.locator("#webCloudInfo")).to_contain_text("2 references", timeout=60000)
 
         # signing out: saved to the account, then gone from this browser
-        sign_out(page)
-        page.wait_for_timeout(2500)  # it saves, empties this browser and reloads
+        with page.expect_navigation(timeout=60000):  # it saves, empties this browser and reloads
+            sign_out(page)
         open_app(page)  # (again with the local server: the page's own reload goes to the real one)
         expect(library_count(page)).to_have_count(0, timeout=30000)
         assert cloud_items(page, first)["items"] == 2
@@ -502,13 +502,18 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         page.wait_for_timeout(3000)
         expect(library_count(page)).to_have_count(0)
         assert not dialogs, dialogs
-        sign_out(page)
-        page.wait_for_timeout(2500)  # it saves, empties this browser and reloads
+        with page.expect_navigation(timeout=60000):  # it saves, empties this browser and reloads
+            sign_out(page)
         open_app(page)  # (again with the local server: the page's own reload goes to the real one)
 
-        # the first account again: its library comes back
+        # the first account again: its library comes back, also when a sync that began before the sign-in (and saw
+        # nobody signed in) is still running: held here for 12 seconds
+        page.evaluate("""() => { const f = window.fetch; let hold = true;
+            window.fetch = async (u, o) => { const mine = hold && String(u).includes('/api/ai/session'); if (mine) hold = false;
+                const r = await f(u, o); if (mine) await new Promise((ok) => setTimeout(ok, 12000)); return r; };
+            window.citrelloWeb.cloudSync(); }""")
         sign_in(page, first)
-        expect(library_count(page)).to_have_count(2, timeout=60000)
+        expect(library_count(page)).to_have_count(2, timeout=20000)
 
         # with the cloud copy switched off: asked first; Cancel keeps you signed in with your library
         page.evaluate("localStorage.setItem('citrelloCloudOff', '1')")

@@ -7,10 +7,12 @@ and Crossref.
 
 Set CITRELLO_WEB_BROWSERS=chromium to test one browser only.
 """
+import http.server
 import json
 import os
 import re
 import sys
+import threading
 import urllib.parse
 import zipfile
 
@@ -1223,3 +1225,45 @@ def test_links_from_chatgpt_and_claude():
         expect(page.locator("#chkDrop")).to_be_in_viewport()
         assert not errors, errors
         b.close()
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
+def test_a_server_that_never_answers_does_not_freeze_the_app(browser_name, tmp_path):
+    """One request at a time: the sign-in question to a silent server is given up after its 8 seconds, and what waits
+    behind it (an import) goes on."""
+    from playwright.sync_api import expect, sync_playwright
+    bib = tmp_path / "refs.bib"
+    bib.write_text(LATEX_BIB, encoding="utf-8")
+    asked, done = [], threading.Event()
+
+    class Silent(http.server.BaseHTTPRequestHandler):  # a real one: browsers don't time a request Playwright holds
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            if self.path == "/api/auth/config":
+                asked.append(self.path)
+                done.wait(120)
+                return
+            self.send_response(404)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        do_POST = do_OPTIONS = do_GET
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Silent)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as pw:
+        b = getattr(pw, browser_name).launch()
+        page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+        page.goto(f"{BASE}/app/?bridge=http://127.0.0.1:{server.server_port}")
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+        skip_welcome(page)
+        page.click('.side button.navb[data-tab="library"]')
+        page.click("#openImport")
+        page.click('[data-guide="imp-file"]')
+        page.set_input_files("#importFile", str(bib))
+        expect(page.locator("#gResult")).to_contain_text("2 added", timeout=30000)
+        assert asked
+        b.close()
+    done.set()
+    server.shutdown()

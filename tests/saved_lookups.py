@@ -80,6 +80,7 @@ def while_answering(fn):
     """Run fn (a request to the bridge that the browser tab answers) without stopping the saved answers: Playwright
     hands them over on the test's own thread, so a test that just waited for fn would wait for ever if the tab looks
     something up."""
+    contexts[:] = [c for c in contexts if not c._loop.is_closed()]  # a failed test's browser never said goodbye
     pages = [p for c in contexts for p in c.pages]
     if not pages:
         return fn()

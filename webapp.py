@@ -575,8 +575,45 @@ def use_web_connection(device_name="Web browser"):
     app.bridge_client = bridge_client
 
 
+def _limit(url, timeout, body=None):
+    """Seconds a request may take in the browser, which counts the whole transfer (Python counts only the silence):
+    as asked for small answers, longer for what can be big (the cloud copy, papers' PDFs, a long upload)."""
+    if not isinstance(timeout, (int, float)) or timeout <= 0:
+        return 60
+    big = timeout > 30 or "/api/cloud" in url or len(body or b"") > 100_000
+    return timeout + 90 if big else timeout
+
+
+def use_time_limits(urllib_part, request_module):
+    """pyodide_http drops urlopen's timeout, so one server that never answers would hold up everything behind it (one
+    request at a time): pass it on, and say TimeoutError as Python does."""
+    send, urlopen, asked = urllib_part.send, urllib_part.urlopen, []
+
+    def limited_send(request, *args, **kwargs):
+        request.timeout = _limit(request.url, asked[-1] if asked else None, request.body)
+        try:
+            return send(request, *args, **kwargs)
+        except Exception as e:
+            if "TimeoutError" in f"{getattr(e, 'name', '')} {e}":  # the browser's own error
+                raise TimeoutError(f"no answer in {request.timeout} seconds") from e
+            raise
+
+    def limited_urlopen(url, data=None, timeout=None, **kwargs):
+        asked.append(timeout)
+        try:
+            return urlopen(url, data, **kwargs)
+        finally:
+            asked.pop()
+    urllib_part.send = limited_send
+    request_module.urlopen = limited_urlopen
+    request_module.OpenerDirector.open = lambda self, url, data=None, timeout=None: limited_urlopen(url, data, timeout)
+
+
 def start(device_name="Web browser"):
     """Called once when the worker has loaded the code (not by the desktop app or the tests)."""
+    import urllib.request
+    import pyodide_http._urllib
+    use_time_limits(pyodide_http._urllib, urllib.request)
     use_web_connection(device_name)
     threading.Thread = _LaterThread  # app.py looks it up each time it starts a job
     import doccheck

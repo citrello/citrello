@@ -312,7 +312,7 @@
     catch { return false; } finally { clearTimeout(t); }
     return cloudReady;
   }
-  let cloudBusy = false, cloudTimer = null, cloudLast = null;
+  let cloudBusy = false, cloudAgain = false, cloudTimer = null, cloudLast = null;
   async function cloudSession() {
     const s = await (await fetch("/api/ai/session")).json().catch(() => ({}));
     return s.signed_in ? s : null;
@@ -337,7 +337,8 @@
     return d;
   }
   async function cloudSync(why) {
-    if (cloudBusy || cloudOff()) return;
+    if (cloudOff()) return;
+    if (cloudBusy) { cloudAgain = true; return; }  // e.g. signing in while one runs: right after it, not a minute later
     cloudBusy = true;
     try {
       const sess = await cloudSession();
@@ -408,7 +409,10 @@
     } catch (e) {
       cloudLast = e.message;
       cloudSay(e.message, "err");
-    } finally { cloudBusy = false; }
+    } finally {
+      cloudBusy = false;
+      if (cloudAgain) { cloudAgain = false; setTimeout(() => cloudSync(why), 0); }
+    }
   }
   async function cloudSave(sess) {
     const b = await fetch("/api/web/cloud-bundle");
