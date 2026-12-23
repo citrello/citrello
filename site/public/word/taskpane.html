@@ -35,6 +35,14 @@
   .tick { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; } .tick input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--cobalt); }
   .tick b { display: block; } .tick .small { color: var(--muted); display: block; }
   .op.done h2 { color: var(--ok); } .op .x { float: right; border: 0; background: none; padding: 2px 6px; font-weight: 400; color: var(--muted); }
+  .dcard { background: var(--card); border: 1.5px solid var(--cobalt); border-radius: 14px; padding: 10px 12px; } .dcard h2 { font-size: 18px; margin: 0; }
+  .op .dcard .nm { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dcard .small { margin-top: 5px; }
+  .steps, .kinds { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; } .steps li { display: flex; gap: 8px; padding: 2px 0; color: var(--muted); }
+  .steps li.on, .steps li.ok { color: var(--ink); } .steps li.on { font-weight: 600; } .steps li > i { width: 15px; flex: none; font-style: normal; text-align: center; } .steps li.ok > i { color: var(--ok); font-weight: 700; }
+  .steps .spinner { margin: 0; width: 12px; height: 12px; } .steps .n { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kinds li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 5px 0; } .kinds b { color: var(--warn); margin-right: 5px; } .kinds b.bad { color: var(--err); } .kinds button { flex: none; font-size: 13px; }
+  .dcard.warnb { border-color: var(--lemon); box-shadow: 3px 3px 0 var(--lemon); margin-right: 3px; } .dcard .wide { margin-top: 4px; }
+  .dcard.fine { display: flex; gap: 10px; align-items: center; border-color: var(--line); padding: 8px 12px; } .dcard.fine .v { font-size: 19px; } .dcard.fine b { color: var(--ok); } .dcard.fine .small { display: block; margin: 0; color: var(--muted); } .dcard.fine .x { margin-left: auto; float: none; }
   .badge { display: inline-block; background: var(--sky); color: var(--cobalt); border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
   main { padding: 0 12px 12px; } #loading, #signin { margin-top: 12px; }

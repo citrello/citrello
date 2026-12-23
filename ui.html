@@ -335,6 +335,8 @@
   .home-tiles.mini .home-tile { padding: 10px 12px; }
   .home-tiles.mini .home-tile b { font-size: 15px; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home-sec { --grp-ink: var(--lemon); } :root:not([data-theme="light"]) .home-sec.g2 { --grp-ink: var(--ok); } :root:not([data-theme="light"]) .home-sec.g3 { --grp-ink: var(--accent); } }
+  .connline { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--leaf-soft, #e6f1ea); border-radius: 12px; padding: 9px 14px; margin-bottom: 14px; }
+  .connline > span:last-child { display: flex; gap: 10px; align-items: center; flex: none; } .connline #connX { text-decoration: none; }
   .tour-resume { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--lemon-soft);
                  border-radius: 14px; padding: 12px 16px; margin: 12px 0 0; max-width: 1100px; }
   /* the tour: a spotlight on the button to click and a bubble that says what to do */
@@ -610,6 +612,8 @@
   <section id="tab-home" class="home hidden">
    <div class="hgrid">
     <div class="hmain">
+    <div class="connline hidden" id="connLine" role="status"><span id="connLineText"></span><span><button class="primary" id="connImport">Import</button>
+      <button class="link" id="connX" aria-label="Hide this" title="Hide this">✕</button></span></div>
     <div class="page-head home-head"><div><h1>Check and fix your paper</h1>
       <p class="hlead">Drop in your manuscript. Citrello reads every citation and reference, then you choose what to fix.</p></div></div>
     <div class="tour-resume hidden" id="tourResume"><span id="tourResumeText"></span>
@@ -1777,10 +1781,11 @@ function askAI(which, prompt) {
 
 // ---------- Home's right side: your setup (extension, ChatGPT or Claude, Word), your library, your credits ----------
 const CHROME_STORE_URL = "https://chromewebstore.google.com/detail/gacnlcefeollfdigegohidlciicghpmf";
+let justConnected = "";  // the AI they connected a moment ago (arriveConnected): the server may hear from it a little later
 async function renderSetup() {
   const box = $("setupCard"); if (!box) return;
   const acc = lastAccount && lastAccount.signed_in ? lastAccount.account : null;
-  const ais = (acc && acc.ais) || [], aiNames = ais.filter((x) => AI_NAMES[x]).map((x) => AI_NAMES[x]);
+  const ais = [...new Set([...((acc && acc.ais) || []), ...(justConnected ? [justConnected] : [])])], aiNames = ais.filter((x) => AI_NAMES[x]).map((x) => AI_NAMES[x]);
   const aiOn = aiNames.length > 0 || aiReady("claude") || aiReady("chatgpt");
   const steps = [
     {done: !!extVersion, title: "Browser extension", sub: "Adds papers and their full text with your access",
@@ -4099,6 +4104,32 @@ $("updCheck").onclick = async () => {
 const FROM_CHECKER = !!new URLSearchParams(location.search).get("check");  // citrello.app's checker sent a paper
 function closeWelcome() { show("welcome", false); post("/api/config", {welcome_done: "1"}).catch(() => {}); $("q").focus(); }
 const FROM_EXT = new URLSearchParams(location.search).get("from") === "extension";  // the extension, just installed from the store
+// "Allow and open Citrello" on the page where they connected Claude or ChatGPT: this tab signs in with its ticket, no
+// second sign-up. Home stays as it is, with one line: what's connected, and the import that claim checks need.
+const CONNECTED = /^#connected=(claude|chatgpt|ai)\.(cct_[\w-]+)$/.exec(location.hash);
+if (CONNECTED) history.replaceState(null, "", location.pathname + location.search);  // (it works once; not for the history)
+async function arriveConnected() {
+  const ai = {claude: "Claude", chatgpt: "ChatGPT"}[CONNECTED[1]] || "Your AI";
+  let a;
+  try { a = await post("/api/account/ticket", {ticket: CONNECTED[2]}); }
+  catch { return maybeWelcome(); }  // too late, or used: the usual screen
+  track("connect_app");
+  show("welcome", false); goTab("home");
+  if (a.already && !a.same) { connLine(`<b>${ai} is connected to ${esc(a.email)}.</b> This browser is signed in as another account: sign out to switch.`, false); return; }
+  if (CONNECTED[1] !== "ai") justConnected = CONNECTED[1];
+  if (a.already) renderSetup();
+  else {
+    post("/api/config", {welcome_done: "1"}).catch(() => {});
+    renderAccount(a); renderSideConn(a); await refreshAcct(); renderSetup();
+    if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("signin").catch(() => {});  // their library, when they have one
+  }
+  const n = (await api("/api/library?q=&project=*")).items.length;
+  connLine(n ? `<b>✓ ${ai} is connected</b> and can cite your ${n.toLocaleString()} reference${n === 1 ? "" : "s"}.`
+    : `<b>✓ ${ai} is connected.</b> Import your library too, so your claims can be checked against your papers.`, !n);
+}
+function connLine(html, withImport) { $("connLineText").innerHTML = html; show("connImport", withImport); show("connLine"); }
+$("connImport").onclick = () => { goTab("library"); $("openImport").click(); };
+$("connX").onclick = () => show("connLine", false);
 function maybeWelcome() {
   if (FROM_EXT && (status.welcome_done || status.signed_in)) {
     goTab("home"); toast("The Citrello extension is installed. Full texts: it gets your papers with your access.");
@@ -4507,7 +4538,7 @@ const wordFetchKeys = (params.get("word_fetch") || (() => { try { return session
 if (params.get("login_error")) { $("loginErr").textContent = "Mendeley login failed: " + params.get("login_error"); show("loginErr"); }
 if (params.get("connected") || params.get("login_error")) document.querySelector('.side button.navb[data-tab="settings"]').click();
 if (params.toString()) history.replaceState(null, "", location.pathname);
-loadStatus().then(maybeWelcome); loadStyles(); refreshAcct(); renderExtCard(); track("app_open");
+loadStatus().then(CONNECTED ? arriveConnected : maybeWelcome); loadStyles(); refreshAcct(); renderExtCard(); track("app_open");
 loadLibrary().then(() => {  // a new library starts on Home: what Citrello can do, with a guide for each
   if (!lib.items.length && !tabChosen) goTab("home");
 });

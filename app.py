@@ -920,6 +920,10 @@ class Handler(BaseHTTPRequestHandler):
                                              bool(b.get("newsletter")), bool(b.get("terms")), found)
             elif action == "google":
                 bridge_client.google_sign_in(str(b.get("credential", "")), bool(b.get("newsletter")), bool(b.get("terms")), found)
+            elif action == "ticket":
+                r = bridge_client.ticket_sign_in(str(b.get("ticket", "")))
+                if r.get("already"):
+                    return self.send(200, r)
             elif action == "options":
                 return self.send(200, bridge_client.sign_in_options())
             elif action == "newsletter":

@@ -320,7 +320,7 @@
     const tips = [
       citedNow && docCount && !docHasList && { id: "list", text: "Add the reference list at the end", run: addList },
       p && p.citations && !later() && { id: "convert", text: p.citations === 1 ? "1 citation isn't Citrello's: bring it in" : `${p.citations} citations aren't Citrello's: bring them in`, run: askBringIn },
-      n && { id: "problems", warn: true, text: `${n} thing${n === 1 ? "" : "s"} to check in this document`, run: () => go("doc") },
+      n && opening !== "result" && { id: "problems", warn: true, text: `${n} thing${n === 1 ? "" : "s"} to check in this document`, run: () => go("doc") },
     ];
     tipNow = tips.find((t) => t && !hiddenTips.has(t.id)) || null;
     show("tip", !!tipNow && $("suggest").classList.contains("hidden"));
@@ -395,7 +395,7 @@
       citedNow = true;
       if (placed) { docPlan.unmatched = docPlan.unmatched.filter((u) => u !== placed); docIssues = docIssues.filter((i) => i.un !== placed); }
       fixing = null;
-      if (opening === "done" && !docPlan.unmatched.length) opening = null;
+      if (opening === "result" || (opening === "done" && !docPlan.unmatched.length)) opening = null;  // seen: the papers get the room (what's left stays one line)
       drawOpening();
       $("q").value = "";  // the next paper is another search
       await refresh();
@@ -696,19 +696,55 @@
   const later = () => settings().get("citrelloOpening") === "later";
   const many = (n, one, more) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : more || one + "s"}`;
   async function openDocument() {
-    opening = null; broughtIn = fixing = texts = null;
+    opening = "reading"; readAt = null; broughtIn = fixing = texts = null;  // said from the first moment, on every document
     drawOpening();
     try { await checkDocument(true); }
     catch (e) { docBusy = false; docSay(esc(e.message), "err"); opening = "failed"; drawOpening(); }
     updateContext().catch(() => {});  // the cursor may be in one of them already
   }
+  let readAt = null;  // the check's last step, as the server says it: { step, i, n }
   function drawReading(st) {
+    if (st) readAt = st;
     if (opening !== "reading") return;
-    if (!$("opBar")) {
-      $("opening").innerHTML = '<h2>Reading your document</h2><p>Citrello is finding its citations and checking its papers.</p>' +
-        '<div class="bar"><i id="opBar"></i></div><p class="small" id="opStep">You can cite while it reads.</p>';
+    const s = readAt, online = !!(s && /^Checking references/.test(s.step)), last = online && s.i >= s.n;
+    const rows = [["Reading the citations", online ? 2 : 1, ""],
+                  ["Checking each reference online", last ? 2 : online ? 1 : 0, online ? `${s.i} of ${s.n}` : ""],
+                  ["Looking for duplicates and mistakes", last ? 1 : 0, ""]];
+    const name = docName(), pc = last ? 97 : online ? 6 + Math.round(88 * s.i / s.n) : 4;
+    if (!$("opBar")) $("opening").innerHTML = '<div class="dcard"><h2>Checking your document</h2>' + (name ? `<p class="nm">${esc(name)}</p>` : "") +
+      '<div class="bar"><i id="opBar"></i></div><ul class="steps" id="opStep"></ul><p class="small">You can cite while it checks.</p></div>';
+    $("opBar").style.width = pc + "%";
+    $("opStep").innerHTML = rows.map(([t, k, n]) => `<li class="${["", "on", "ok"][k]}"><i>${k === 2 ? "✓" : k ? '<span class="spinner"></span>' : "○"}</i><span>${t}</span><span class="n">${n}</span></li>`).join("");
+  }
+  // The same card once the check has run: what was found, by kind, each with its place in the text; one line when all is well
+  const KINDS = [[/RETRACTED/, "retracted paper", "retracted papers"], [/may not exist|does not exist|Not found online/i, "reference not found online", "references not found online"],
+    [/DOI (points|seems to point)|DOI .* was not found/, "wrong DOI", "wrong DOIs"], [/more than once|Listed twice/i, "listed twice", "listed twice"],
+    [/^Cited but not|no paper|NOT CONVERTED|^Citation |[Mm]arkers for/, "citation without its reference", "citations without their reference"],
+    [/Title differs|Authors differ|Year differs/, "different from the publisher's record", "different from the publisher's record"],
+    [/correction\/erratum/, "has a published correction", "have a published correction"], [/No date|No author|could not be read/, "with details missing", "with details missing"],
+    [/reference list/i, "problem in the reference list", "problems in the reference list"]];
+  function drawResult() {
+    const n = docIssues.length, refs = docReport ? docReport.references : 0, online = docReport && docReport.online;
+    if (!n) {
+      $("opening").innerHTML = `<div class="dcard fine"><b class="v">✓</b><div><b>No problems found</b><span class="small">${many(refs, "reference")}${online ? ", checked online just now" : "; not checked online (no internet?)"}</span></div>` +
+        '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button></div>';
+    } else {
+      const groups = new Map();
+      docIssues.forEach((it, i) => {
+        const k = KINDS.find(([rx]) => rx.test(it.text)) || [0, "other thing to check", "other things to check"];
+        const g = groups.get(k) || { at: [], bad: false };
+        g.at.push(i); g.bad = g.bad || it.level === "problem"; groups.set(k, g);
+      });
+      const list = [...groups].sort((a, b) => b[1].bad - a[1].bad), top = list.slice(0, 3), rest = list.slice(3).reduce((s, [, g]) => s + g.at.length, 0);
+      $("opening").innerHTML = `<div class="dcard warnb"><button class="x" id="opClose" title="Close" aria-label="Close">✕</button><h2>${many(n, "thing")} to check</h2><p class="nm">${many(refs, "reference")}${online ? ", checked online" : ""}</p><ul class="kinds">` +
+        top.map(([k, g], i) => `<li><span><b class="${g.bad ? "bad" : ""}">${g.at.length}</b> ${g.at.length === 1 ? k[1] : k[2]}</span>${g.at.some((j) => docIssues[j].at) ? `<button class="link" data-kind="${i}">Show me</button>` : ""}</li>`).join("") +
+        (rest ? `<li><span class="small">and ${rest} more</span></li>` : "") + '</ul><div class="wide"><button class="primary" id="opAll">Go through them</button></div></div>';
+      $("opAll").onclick = () => go("doc");
+      // "Show me" again goes to the next one of its kind
+      $("opening").querySelectorAll("[data-kind]").forEach((b) => { let at = 0; const places = top[+b.dataset.kind][1].at.map((j) => docIssues[j]).filter((x) => x.at);
+        b.onclick = () => { stayHome = true; showIssue(places[at++ % places.length]).catch(() => say("Word couldn't go to it.")); if (places.length > 1) b.textContent = `Next (${at % places.length + 1} of ${places.length})`; }; });
     }
-    if (st && st.n) { $("opBar").style.width = Math.max(4, Math.round(100 * st.i / st.n)) + "%"; $("opStep").textContent = `${st.step}: ${st.i} of ${st.n}`; }
+    $("opClose").onclick = () => { opening = null; drawOpening(); drawTip(); };
   }
   function drawOpening() {
     const box = $("opening"), p = docPlan;
@@ -722,6 +758,7 @@
       return;
     }
     if (opening === "found") return drawFound(p);
+    if (opening === "result") return drawResult();
     if (opening === "done") return drawDone(p);
     box.innerHTML = "";
   }
@@ -912,7 +949,6 @@
       const file = await readFile();
       const started = await api("POST", "/api/doccheck", file, { "X-Filename": "document.docx", "X-Look": "1" });
       docCheck = started.id;
-      if (opened && started.look && started.look.foreign && !started.look.own && !later()) { opening = "reading"; drawOpening(); }
       let st = await get("/api/doccheck/" + docCheck);  // answered once the check has run
       while (st.state === "checking") { await new Promise((r) => setTimeout(r, 1000)); st = await get("/api/doccheck/" + docCheck); }
       if (st.state === "error") {
@@ -928,7 +964,7 @@
     } finally { docBusy = false; }
     renderDoc();
     // most of the citations aren't Citrello's: the offer has the panel; a few: one line above the papers
-    if (opened) { opening = docPlan.citations && docPlan.citations >= docPlan.already && !later() ? "found" : null; drawOpening(); drawTip(); }
+    if (opened) { opening = docPlan.citations && docPlan.citations >= docPlan.already && !later() ? "found" : "result"; drawOpening(); drawTip(); }
   }
   // what converting fixes by itself: duplicates become one reference, the reference list is rebuilt from the citations
   const FIXED_BY_CONVERTING = /listed more than once|reference list has \d+ entries|Refresh the bibliography|No reference list|Listed twice|^Title differs|^Authors differ|^Year differs|was not found; the paper was found by its title/i;
@@ -1015,6 +1051,7 @@
     if ($("docConvert")) $("docConvert").onclick = askBringIn;
     wireAgain();
     $("docBody").querySelectorAll("[data-where]").forEach((b) => { b.onclick = () => showIssue(docIssues[+b.dataset.where]).catch(() => say("Word couldn't go to it.")); });
+    if (opening === "result") drawOpening();  // fixed, or checked again: the card says what is left
     drawTip();
     if ($("docFix")) $("docFix").onclick = () => fixDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't fix: " + e.message); });
     if ($("docNotes")) $("docNotes").onclick = () => notesDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't add the comments: " + e.message); });

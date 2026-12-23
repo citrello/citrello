@@ -43,8 +43,19 @@ def rpc(token, method, params=None, id=1):
     return call("POST", "/mcp", msg, {"Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream"})
 
 
-def oauth_sign_in(redirect="https://chatgpt.com/connector_platform_oauth_redirect"):
-    st, _, raw = call("POST", "/register", {"client_name": "Test <client>", "redirect_uris": [redirect],
+def allow(p, email, code):
+    """The emailed code, then the page's one button: the answer is the redirect back to the AI."""
+    st, _, html = call("POST", "/authorize", {**p, "step": "verify", "email": email, "code": code}, form=True)
+    assert st == 200 and "Allow and open Citrello" in html, html[-600:]
+    return call("POST", "/authorize", {**p, "step": "allow", "ticket": ticket(html)}, form=True)
+
+
+def ticket(html):
+    return re.search(r'name="ticket" value="(cct_[\w-]+)"', html).group(1)
+
+
+def oauth_sign_in(redirect="https://chatgpt.com/connector_platform_oauth_redirect", name="Test <client>"):
+    st, _, raw = call("POST", "/register", {"client_name": name, "redirect_uris": [redirect],
                                             "token_endpoint_auth_method": "none"})
     assert st == 201
     client = json.loads(raw)
@@ -53,12 +64,12 @@ def oauth_sign_in(redirect="https://chatgpt.com/connector_platform_oauth_redirec
     p = {"response_type": "code", "client_id": client["client_id"], "redirect_uri": redirect, "state": "s1",
          "code_challenge": challenge, "code_challenge_method": "S256", "scope": "citrello"}
     st, _, html = call("GET", "/authorize?" + urllib.parse.urlencode(p))
-    assert st == 200 and "Test &lt;client&gt;" in html  # client names are escaped
+    assert st == 200 and name.replace("<", "&lt;").replace(">", "&gt;") in html  # client names are escaped
     _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": EMAIL}, form=True)
     code = re.search(r"your code is (\d{6})", html).group(1)
     _, _, html = call("POST", "/authorize", {**p, "step": "verify", "email": EMAIL, "code": "000000" if code != "000000" else "111111"}, form=True)
     assert "isn" in html  # wrong code: shown again with an error
-    st, h, _ = call("POST", "/authorize", {**p, "step": "verify", "email": EMAIL, "code": code}, form=True)
+    st, h, _ = allow(p, EMAIL, code)
     assert st == 302
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h["Location"]).query))
     assert q["state"] == "s1"
@@ -87,7 +98,7 @@ def test_end_to_end():
     # a fresh sign-in, then the token exchange and a refresh
     _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": EMAIL}, form=True)
     code = re.search(r"your code is (\d{6})", html).group(1)
-    _, h, _ = call("POST", "/authorize", {**p, "step": "verify", "email": EMAIL, "code": code}, form=True)
+    _, h, _ = allow(p, EMAIL, code)
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h["Location"]).query))
     st, _, raw = call("POST", "/token", {"grant_type": "authorization_code", "code": q["code"], "redirect_uri": p["redirect_uri"],
                                          "client_id": client["client_id"], "code_verifier": verifier}, form=True)
@@ -153,7 +164,7 @@ def test_an_ai_that_only_checks_in_is_not_counted_as_use():
     client, p, verifier = oauth_sign_in("https://claude.ai/api/mcp/auth_callback")
     _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": EMAIL}, form=True)
     code = re.search(r"your code is (\d{6})", html).group(1)
-    _, h, _ = call("POST", "/authorize", {**p, "step": "verify", "email": EMAIL, "code": code}, form=True)
+    _, h, _ = allow(p, EMAIL, code)
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h["Location"]).query))
     tok = json.loads(call("POST", "/token", {"grant_type": "authorization_code", "code": q["code"], "redirect_uri": p["redirect_uri"],
                                              "client_id": client["client_id"], "code_verifier": verifier}, form=True)[2])
@@ -167,3 +178,37 @@ def test_an_ai_that_only_checks_in_is_not_counted_as_use():
     rpc(access, "tools/call", {"name": "search_references", "arguments": {"query": "x"}})
     r = row()
     assert r["used_ai"] and r["active_days"] == 1
+
+
+def test_the_connecting_page_signs_in_once():
+    """The code, then "Allow and open Citrello": both tickets work once, the app's signs in, and the ticks are kept."""
+    global EMAIL
+    EMAIL = f"once{int(time.time() * 1000)}@example.com"
+    client, p, _ = oauth_sign_in("https://claude.ai/api/mcp/auth_callback")
+    _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": EMAIL, "newsletter": "1"}, form=True)
+    assert 'name="newsletter" value="1"' in html
+    code = re.search(r"your code is (\d{6})", html).group(1)
+    st, h, html = call("POST", "/authorize", {**p, "step": "verify", "email": EMAIL, "code": code, "newsletter": "1"}, form=True)
+    assert st == 200 and "Let Claude use your library?" in html and EMAIL in html and "Location" not in h
+    mine, app = ticket(html), re.search(r"#connected=claude\.(cct_[\w-]+)", html).group(1)
+    assert call("POST", "/authorize", {**p, "step": "allow", "ticket": app}, form=True)[0] == 200  # the app's doesn't allow
+    assert call("POST", "/api/auth/ticket", {"ticket": mine})[0] == 400                          # ...nor the other way round
+    st, h, _ = call("POST", "/authorize", {**p, "step": "allow", "ticket": mine}, form=True)
+    assert st == 302 and "code=cac_" in h["Location"] and h["Location"].startswith("https://claude.ai/")
+    assert call("POST", "/authorize", {**p, "step": "allow", "ticket": mine}, form=True)[0] == 200  # once
+    st, _, raw = call("POST", "/api/auth/ticket", {"ticket": app, "device_name": "Web app"})
+    me = json.loads(raw)
+    assert st == 200 and me["user"]["email"] == EMAIL and me["user"]["newsletter"] and me["token"].startswith("cdt_")
+    assert call("POST", "/api/auth/ticket", {"ticket": app})[0] == 400
+
+
+def test_a_ticket_is_for_the_connector_that_asked():
+    global EMAIL
+    EMAIL = f"mine{int(time.time() * 1000)}@example.com"
+    _, p, _ = oauth_sign_in()
+    _, other, _ = oauth_sign_in("https://claude.ai/api/mcp/auth_callback")
+    _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": EMAIL}, form=True)
+    code = re.search(r"your code is (\d{6})", html).group(1)
+    _, _, html = call("POST", "/authorize", {**p, "step": "verify", "email": EMAIL, "code": code}, form=True)
+    st, h, html = call("POST", "/authorize", {**other, "step": "allow", "ticket": ticket(html)}, form=True)
+    assert st == 200 and "sign in again" in html

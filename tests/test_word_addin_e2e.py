@@ -830,11 +830,20 @@ def test_word_addin_fixes_its_own_citations_and_comments_the_rest(tmp_path):
         page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
         page.evaluate("d => __doc.load(d)", word_document(path))
         sign_in(page, email)
+        expect(page.locator("#opening")).to_contain_text("Checking your document", timeout=60000)  # from the first moment
+        expect(page.locator("#opStep li.on")).to_have_count(1)
+        page.screenshot(path=os.path.join(shots, "word-card-checking.png"))
         card = page.locator("#doc")
         expect(card).to_contain_text("Citrello can fix", timeout=180000)
         expect(card).to_contain_text("1 duplicate merged into one reference")
         expect(card).to_contain_text("the reference list added at the end of the document")
-        expect(page.locator("#tip")).to_contain_text("to check in this document")
+        op = page.locator("#opening")                                                # what was found, on top, by kind
+        expect(op).to_contain_text("to check")
+        expect(op).to_contain_text("citation without its reference")
+        expect(page.locator("#tip")).to_be_hidden()                                  # not said twice
+        page.screenshot(path=os.path.join(shots, "word-card-problems.png"))
+        page.click("#opClose")
+        expect(page.locator("#tip")).to_contain_text("to check in this document")    # closed: one line stays
         page.click("#tipGo")
         expect(page.locator("#docNotes")).to_be_visible()
         page.screenshot(path=os.path.join(shots, "word-fix-them.png"))

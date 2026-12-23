@@ -143,6 +143,14 @@ def google_sign_in(credential, newsletter=False, terms=False, found=""):
         "credential": credential, "newsletter": bool(newsletter), "terms": bool(terms), "from": found, **_device()}))
 
 
+def ticket_sign_in(ticket):
+    """Signs in with the ticket of the page where they connected Claude or ChatGPT ("Allow and open Citrello").
+    Someone already signed in here stays so: {"already": True, "same": ..., "email": the connected account}."""
+    a = load_account()
+    res = api("POST", "/api/auth/ticket", {"ticket": ticket, **({"current": a["email"]} if a else {}), **_device()})
+    return res if res.get("already") else _signed_in(res)
+
+
 def sign_in_options():
     """What the sign-up screen can offer: the Google client ID when the server has one."""
     try:

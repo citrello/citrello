@@ -48,7 +48,7 @@ def test_a_new_account_sees_every_tool(monkeypatch):
     client, p, verifier = e2e.oauth_sign_in()
     _, _, html = call("POST", "/authorize", {**p, "step": "send", "email": e2e.EMAIL}, form=True)
     code = re.search(r"your code is (\d{6})", html).group(1)
-    st, h, _ = call("POST", "/authorize", {**p, "step": "verify", "email": e2e.EMAIL, "code": code}, form=True)
+    st, h, _ = e2e.allow(p, e2e.EMAIL, code)
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(h["Location"]).query))
     import json
     _, _, raw = call("POST", "/token", {"grant_type": "authorization_code", "code": q["code"], "redirect_uri": p["redirect_uri"],
