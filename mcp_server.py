@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import threading
+import time
 import traceback
 
 # The protocol owns stdout; anything else that prints goes to stderr.
@@ -263,15 +264,26 @@ def t_add(reference, project=None, _tip=True):
     return out
 
 
+# A web connector waits under two minutes for an answer: long jobs stop in time and say how to go on
+LONG_CALL_SECONDS = 45
+
+
 def t_add_many(references, project=None):
     was_empty = not library.load()["items"]
-    results = []
+    results, started = [], time.monotonic()
     for ref in references:
+        if results and time.monotonic() - started > LONG_CALL_SECONDS:
+            break
         try:
             results.append(t_add(ref, project, _tip=False))
         except Exception as e:  # keep going; report per reference
             results.append({"reference_text": ref[:120], "error": str(e)})
     out = {"results": results}
+    left = len(references) - len(results)
+    if left:
+        out["not_added_yet"] = left
+        out["next_step"] = (f"The first {len(results)} are done. Call add_references again with only the last {left} "
+                            "of the list.")
     if was_empty and any(r.get("status") == "added" for r in results):
         out["tell_user"] = FIRST_ADDED_TIP
     return out
@@ -467,9 +479,12 @@ def t_verify(keys=None, project=None, include_verified=False):
     data = library.load()
     if not keys:
         keys = [it["key"] for it in library.search(data, project=project)] if project else None
-    res = library.verify(keys, include_verified, _email())
+    res = library.verify(keys, include_verified, _email(), seconds=LONG_CALL_SECONDS)
     res["note"] = ("Crossref is now the source for title, authors, journal, volume, issue, pages, year and DOI of "
                    "the references it found. Tell the user about problems (retracted, wrong DOI).")
+    if res.get("remaining_keys"):
+        res["next_step"] = (f"{len(res['remaining_keys'])} references are still to check. Call verify_references again "
+                            "with `keys` set to remaining_keys (and the same include_verified), until none remain.")
     return res
 
 
