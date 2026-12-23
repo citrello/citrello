@@ -195,7 +195,6 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         expect(page.locator("#opTextsGo")).to_be_visible(timeout=90000)  # free copies looked for
         page.screenshot(path=os.path.join(shots, "word-brought-in.png"))
         page.click("#gear"); page.click("#openDoc")
-        expect(card).to_contain_text("Fixed while converting: duplicate references merged")
         expect(card).not_to_contain_text("listed more than once")
         page.click("#back")
         cits = [c for c in controls() if c["tag"].startswith("CITRELLO_CITATION_v1_")]
@@ -858,8 +857,8 @@ def test_word_addin_fixes_its_own_citations_and_comments_the_rest(tmp_path):
         expect(card).to_contain_text(re.compile("merge 1 duplicate", re.I))
         op = page.locator("#opening")                                                # what was found, on top, by kind
         expect(op.locator(".canfix")).to_contain_text("Citrello can fix")
-        expect(op).to_contain_text("1 needs you")
-        expect(op).to_contain_text("citation without its reference")
+        expect(op).to_contain_text("1 to check")
+        expect(op.locator(".k-orange")).to_contain_text("citation with no matching paper")
         expect(page.locator("#tip")).to_be_hidden()                                  # not said twice
         page.screenshot(path=os.path.join(shots, "word-card-problems.png"))
         page.click("#opClose")
@@ -961,6 +960,101 @@ def test_word_addin_claims_in_a_paper_being_reviewed(tmp_path):
                 time.sleep(1)
             new = next(i for i in saved["items"] if "Cable recovery" in i["csl"]["title"])
             assert new["fulltext"]["words"] and not saved.get("checking")
+            assert not errors, errors
+            b.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_word_addin_claim_whose_paper_isnt_online(tmp_path):
+    """A paper the check doesn't find online is the most serious thing it can say: it has a warning, "Show me" opens its
+    citation with what to do, another paper is found in the library (paid once) and takes its place. It's left out when the
+    document's papers are added to the library with the tick."""
+    import docx
+    import anthropic_mock
+    from playwright.sync_api import expect, sync_playwright
+    from test_doccheck import VETTERS, add_field, csl_field
+    from test_sources import PAPER
+    srv = anthropic_mock.start()
+    anthropic_mock.SEEN.clear()
+    email = f"wordmissing-{int(time.time())}@example.com"
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    lib = {"projects": [], "items": [dict(i) for i in LIBRARY["items"]]}
+    for it in lib["items"]:
+        if it["key"] == "topham2017":
+            it["fulltext"] = {"words": len(PAPER.split()), "source": "pdf", "added": "2026-11-01"}
+    token = save_cloud_copy(email, lib, {"topham2017.txt": PAPER})
+    nash = {"id": "z1", "type": "article-journal", "title": "Cable recovery at the end of a wind farm", "DOI": "10.5555/citrello.test.cables",
+            "author": [{"family": "Nash", "given": "Ida"}], "issued": {"date-parts": [[2019]]}, "container-title": "Energy Notes"}
+    d = docx.Document()
+    p = d.add_paragraph("Removing the export cables accounted for most of the decommissioning cost ")
+    add_field(p, csl_field([nash, VETTERS], zotero=True), "(Nash 2019; Vetters 2024)")
+    p.add_run(".")
+    d.add_paragraph("Claude wrote this [@Nobody2020] and this [@Someone2019].")
+    path = str(tmp_path / "missing.docx")
+    d.save(path)
+    errors = []
+    judged = lambda: sum("messages" in x["body"] for x in anthropic_mock.SEEN)  # noqa: E731
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            page = b.new_page(viewport={"width": 360, "height": 900}, device_scale_factor=2)
+            page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+            page.evaluate("d => __doc.load(d)", word_document(path))
+            sign_in(page, email)
+            op = page.locator("#opening")
+            expect(op).to_contain_text("3 to check", timeout=180000)
+            expect(op.locator(".kinds li")).to_have_count(2)                          # one line for each kind
+            expect(op.locator(".k-red")).to_contain_text("1⚠ reference not found online")
+            expect(op.locator(".k-orange")).to_contain_text("2citations with no matching paper")
+            expect(op).to_contain_text("1 isn't in your library. 1 not found online is left out")
+            page.screenshot(path=os.path.join(shots, "word-kinds.png"))
+            page.click("#opAll")
+            expect(page.locator("#doc .kg")).to_have_count(2)
+            expect(page.locator("#doc .k-red [data-find]")).to_contain_text("Find another (8 credits)")
+            page.screenshot(path=os.path.join(shots, "word-kinds-all.png"))
+            page.click("#back")
+
+            page.click("#opening .k-red [data-kind]")                                 # its citation, and what to do
+            expect(page.locator("#missingBox")).to_contain_text("Nash (2019) wasn't found online", timeout=10000)
+            expect(page.locator("#missingBox a")).to_have_attribute("href", re.compile("scholar.google.com.*Cable%20recovery"))
+            page.screenshot(path=os.path.join(shots, "word-not-online.png"))
+            page.click("#missingFind")
+            expect(page.locator("#claimOut .verdict")).to_contain_text("Supports it", timeout=60000)
+            expect(page.locator("#claimOut")).to_contain_text("you won't pay again")
+            paid = judged()
+            page.click("#foundEdit")
+            expect(page.locator("#opLib")).not_to_be_checked()                        # the library is the person's choice
+            page.check("#opLib")
+            expect(page.locator("#opStays")).to_be_hidden()
+            page.screenshot(path=os.path.join(shots, "word-library-tick.png"))
+            page.click("#opGo")
+            expect(op).to_contain_text("1 paper added to your library", timeout=60000)
+            page.screenshot(path=os.path.join(shots, "word-fixed-kinds.png"))
+
+            page.click("#opening .k-red [data-kind]")
+            page.click("#missingFind", timeout=10000)
+            use = page.locator("#claimOut button", has_text="Use instead of Nash (2019)")
+            expect(use).to_be_visible(timeout=20000)
+            assert judged() == paid                                                   # what was found is kept
+            page.screenshot(path=os.path.join(shots, "word-use-instead.png"))
+            use.click()
+            page.wait_for_function("__doc.controls()[0].text.includes('Topham')", timeout=30000)
+            text = page.evaluate("__doc.controls()[0].text")
+            assert "Vetters" in text and "Nash" not in text
+            expect(page.locator("#missingBox")).to_be_hidden()
+            if page.locator("#back").is_visible():
+                page.click("#back")
+            expect(op.locator(".k-red")).to_have_count(0)                             # dealt with
+            for _ in range(30):
+                titles = [i["csl"]["title"] for i in cloud_library(token)["items"]]
+                if len(titles) == 4:
+                    break
+                time.sleep(1)
+            assert len(titles) == 4 and not any("Cable recovery" in t for t in titles)
             assert not errors, errors
             b.close()
     finally:

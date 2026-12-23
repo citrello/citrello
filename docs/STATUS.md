@@ -263,10 +263,16 @@ manifest: `site/public/word/manifest.xml` (id ef6ca1ae-67cf-48fb-89a7-189c074612
   (`/api/clip/missing`, cached 5 min, only from an already-open Citrello tab): DOI from citation tags or the address,
   else the citation title. Match: orange "+" badge and a box on the page, "Add its text" (grab or linked PDF →
   `/api/clip/fulltext`). Privacy page and store listing updated. Needs the extension republished to reach people.
+- **What to check, by kind (23 Dec 2026):** the Word panel's card and "This document" show one line for each kind of
+  problem (`KINDS` in taskpane.js, a colour each, a count), with ⚠ on references not found online and retracted papers.
+  A citation whose paper wasn't found online (`missing` in the plan's `papers`) has a red box: find another in the
+  library (what was found is kept, so making the citations editable first isn't paid twice), "Use instead" replaces only
+  that paper, or look on Google Scholar. "Also add its papers to my library" is a tick (off) before fixing; papers not
+  found online are never added with the others. A lookup with no answer says "Could not be checked online", never "Not found".
 - **Fix them + comments in Word (13 Nov 2026):** for documents whose citations are Citrello's already, the card offers
   "Fix them" (`docconvert.fixes`: details checked online written into each citation's itemData, the same paper under
   two keys merged, existing keys kept; then restyled with Track Changes; a reference list added at the end under a
-  "References" heading when there's none, also after converting). "Add what needs you as comments"
+  "References" heading when there's none, also after converting). "Add them as Word comments"
   (`docconvert.notes`, WordApi 1.4 `insertComment`): retracted / not found / DOI problems on each citation of that
   paper, a typed [7] with no reference, [@Key] markers not in the library, entries never cited; problems that
   fixing corrects and minor notes (No DOI, preprint, web page) are left out; no duplicates on a second press.

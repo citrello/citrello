@@ -442,13 +442,23 @@ def unmatched(report):
     return out[:30]
 
 
+def not_found(r):
+    """No online record of this reference (a web page or a report has none to find, so it isn't counted)."""
+    said = [c["text"] for c in r.get("checks") or []]
+    return any("may not exist" in t for t in said) or (
+        any(t.startswith("Not found online") for t in said) and not any(t.startswith("Web page") for t in said))
+
+
 def papers(plan):
-    """The document's papers, as the citations will hold them: {key: {"csl", "lib" (in the library already)}}."""
+    """The document's papers, as the citations will hold them: {key: {"csl", "lib" (in the library already), "numbers" (in the
+    report), "missing" (not found online: it may not exist)}}."""
     out = {}
     for r in plan.report["refs"]:
         key = plan.num_key.get(r["number"], r.get("manager_id"))
         if key in plan.csl and plan.csl[key].get("title"):
-            out[key] = {"csl": plan.csl[key], "lib": key in plan.in_library}
+            x = out.setdefault(key, {"csl": plan.csl[key], "lib": key in plan.in_library, "numbers": [], "missing": True})
+            x["numbers"].append(r["number"])
+            x["missing"] = x["missing"] and not_found(r)
     return out
 
 

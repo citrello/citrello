@@ -863,7 +863,10 @@ def assess_references(refs):
             if meta.get("corrected"):
                 add("check", "A correction/erratum has been published for this paper")
         elif r["source"] == "parsed":
-            add("check", "Not found online; the details were read from your text")
+            if meta.get("error"):  # no answer (no internet, the service is busy): that says nothing about the paper
+                add("check", "Could not be checked online just now; check again later")
+            else:
+                add("check", "Not found online; the details were read from your text")
             if not c.get("title") or (not c.get("author") and not year_of(c)) and not is_law:
                 add("problem", "Key details (title, author or year) could not be read")
         if not c.get("DOI") and not is_law and c.get("type") not in NO_DOI_TYPES:

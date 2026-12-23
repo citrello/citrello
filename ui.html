@@ -3410,7 +3410,8 @@ const REF_GROUPS = [
   ["differ", "check", "Details differ", "Title, authors or year differ from the publisher", /differs? from|Year differs/i],
   ["dup", "check", "Listed twice", "The same paper, two entries", /Listed twice/i],
   ["correction", "check", "Correction published", "A correction or erratum exists", /correction\/erratum/i],
-  ["gaps", "check", "Missing details", "No DOI, date or author", /^No DOI$|^No date|^No author|could not be checked/i],
+  ["unchecked", "check", "Not checked online", "No answer just now: check again later", /could not be checked/i],
+  ["gaps", "check", "Missing details", "No DOI, date or author", /^No DOI$|^No date|^No author/i],
   ["kind", "check", "Preprint or web page", "Not a peer-reviewed publication", /^Preprint|^Web page/i],
 ];
 const chkOpen = new Set();
