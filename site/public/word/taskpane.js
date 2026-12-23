@@ -177,11 +177,13 @@
   $("siCode").addEventListener("keydown", (e) => { if (e.key === "Enter") $("siVerify").click(); });
   $("siEmail").addEventListener("keydown", (e) => { if (e.key === "Enter") $("siSend").click(); });
 
+  let fromClaim = false;  // signing in was asked for by a claim check
   let demo = false, pulling = null;  // demo: trying the add-in with sample papers, without an account
   async function openMain() {
     show("signin", false); show("main", true); show("top", true);
-    leftCitation = null;
-    go("home");
+    if (fromClaim && current) { leftCitation = null; claimShown = null; claimSay(""); go("cite"); renderCurrent(); }  // back to the citation being checked
+    else go("home");
+    fromClaim = false;
     $("signout").textContent = demo ? "Sign in" : "Sign out";
     await loadStyles();
     if (demo) {
@@ -216,7 +218,7 @@
   $("demoSignIn").onclick = signInFromDemo;
   function needAccount(what) {  // the Claude features need an account
     claimSay(`<div class="notice">${esc(what)} needs a free Citrello account (100 free credits to start). <button class="link" id="needSignIn">Sign in</button></div>`);
-    $("needSignIn").onclick = signInFromDemo;
+    $("needSignIn").onclick = () => { fromClaim = true; signInFromDemo(); };
   }
 
   // ---------- style (stored in the document) ----------
