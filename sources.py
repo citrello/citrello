@@ -132,9 +132,9 @@ def sentences(text):
 # ---------------------------------------------------------------------------
 
 class _Library:
-    def __init__(self, data):
-        self.items = data["items"]
-        self.by_key = {it["key"]: it for it in self.items}
+    def __init__(self, data, checking=False):  # checking: also the papers being checked that aren't in the library
+        self.items = data["items"] + ((data.get("checking") or []) if checking else [])
+        self.by_key = {it["key"]: it for it in reversed(self.items)}
         self.by_doi, self.by_title = {}, {}
         for it in self.items:
             c = it.get("csl") or {}
@@ -406,24 +406,24 @@ def sentence_at(paragraph, at):
 
 
 def word_paper_text(key, csl, search=True):
-    """A cited paper's text for checking: from the library, else a free copy found online (kept in the library;
-    the paper is added to it first if needed). -> {"key", "status": "text"|"abstract"|"none", "changed", "doi"}"""
+    """A cited paper's text for checking: from the library, else a free copy found online. Checking a claim never adds a
+    paper to the library: one that isn't there is kept beside it (library.add_checking).
+    -> {"key", "status": "text"|"abstract"|"none", "changed", "doi"}"""
     data = library.load()
-    lib = _Library(data)
+    lib = _Library(data, checking=True)
     it = lib.by_key.get(key) or lib.find(csl)
     changed = False
     if not it:
         if not isinstance(csl, dict) or not csl.get("title"):
             return {"key": key, "status": "none", "changed": False, "doi": ""}
         with library.editing() as d:
-            it, _, _ = library.add_csl(d, dict(csl), source="word", key=key)
-            it = dict(it)
+            it = dict(library.add_checking(d, csl, key))
         changed = True
     if search and not it.get("fulltext") and it["csl"].get("DOI"):
         res = fulltext.find_free([it["key"]])
         if res["found"]:
             changed = True
-            it = library.get(library.load(), it["key"])
+            it = library.get_any(library.load(), it["key"])
     if it.get("fulltext") and fulltext.read(it):
         status = "text"
     elif len(it["csl"].get("abstract") or "") >= 200:
@@ -439,7 +439,7 @@ def word_claim_item(paragraph, at, keys):
     its abstract). Papers with neither are left out. -> {"item": {...} | None, "sentence", "claim"}"""
     sentence = sentence_at(paragraph or "", int(at or 0))
     claim = clean_claim(sentence)
-    lib, papers = _Library(library.load()), []
+    lib, papers = _Library(library.load(), checking=True), []
     for j, key in enumerate(keys):
         it = lib.by_key.get(key)
         if not it:

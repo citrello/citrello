@@ -215,7 +215,13 @@ manifest: `site/public/word/manifest.xml` (id ef6ca1ae-67cf-48fb-89a7-189c074612
   (italic/bold/superscript) so it keeps the document's font.
 - **Tests:** `tests/test_word_addin_e2e.py` (Chromium, local bridge, `tests/office_mock.js` plays Word), unit tests in
   test_webapp.py and test_doccheck.py. **Not yet tried in real Word.**
-- **Bringing documents in (built 13 Nov 2026):** when the panel opens it reads the document (Office
+- **After the check of a document (redesigned 23 Dec 2026):** one card for every document (`drawResult`): what Citrello
+  can fix (`fixesNow`, from `docconvert.fixes`: own and other citations, each correction listed under "See them"), what
+  needs the person, and what else they can do. Three separate decisions: look and check claims (changes nothing), fix or
+  make the citations editable (this document only, `drawFound` says what will happen first), save its papers (the
+  library, "Add"). Checking a claim on a paper that isn't in the library keeps its text in `data["checking"]`
+  (library.py), beside the library. Never "bring it into Citrello": it sounds like adding to the library.
+- **Converting citations (built 13 Nov 2026):** when the panel opens it reads the document (Office
   getFileAsync → the engine's "Check and fix"), and the "This document" card says how many citations were made with
   Zotero / Mendeley (Desktop, Cite) / EndNote / Word / the web app's fields / typed / [@Key] markers, and lists the
   problems (online checks, duplicates, list mismatches). "Make them Citrello citations" converts in place:

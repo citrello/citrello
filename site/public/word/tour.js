@@ -1,4 +1,4 @@
-// While a document is being brought into Citrello: a small animation of what can be done with its citations next
+// While a document's citations are made Citrello citations: a small animation of what can be done with its citations next
 // (check the claim, find another reference). The papers in it are made up. `citrelloTour(box)` draws it and starts it;
 // it returns a function that stops it.
 (() => {

@@ -120,8 +120,8 @@ def test_each_citation_shows_as_in_the_paper(tmp_path, monkeypatch):
 
 
 def test_word_addin_checks_the_citation_clicked(tmp_path, monkeypatch):
-    """Citrello for Word: the sentence around the citation, the paper's text (found online when missing, the paper
-    added to the library if needed), and what Claude reads."""
+    """Citrello for Word: the sentence around the citation, the paper's text (found online when missing, the library
+    left alone), and what Claude reads."""
     _library(tmp_path, monkeypatch)
     para = ("Offshore wind is growing. Removing the export cables is the largest part of the decommissioning cost "
             "(Topham et al., 2017; Vetters, 2024). Smith et al. found the same.")
@@ -141,10 +141,14 @@ def test_word_addin_checks_the_citation_clicked(tmp_path, monkeypatch):
     got = sources.word_paper_text("Vetters2024", VETTERS)
     assert got == {"key": "Vetters2024", "status": "text", "changed": True, "doi": VETTERS["DOI"], "words": got["words"]}
     assert calls == [["Vetters2024"]]
-    # not in the library: added (under the citation's key) before its text is looked for
+    # not in the library: checked all the same, and the library stays as it was
     new = {"type": "article-journal", "title": "Cable recovery costs", "DOI": "10.1/cables", "issued": {"date-parts": [[2021]]}}
     got = sources.word_paper_text("Lee2021", new)
-    assert got["key"] == "Lee2021" and got["changed"] and library.get(library.load(), "Lee2021")
+    data = library.load()
+    assert got["key"] == "Lee2021" and got["changed"] and not library.get(data, "Lee2021")
+    assert [it["key"] for it in data["checking"]] == ["Lee2021"] and not library.search(data, "Cable recovery")
+    assert sources.word_claim_item(para, at, ["Lee2021"])["item"]["papers"][0]["ref"] == "Lee2021"
+    assert fulltext.read(library.get_any(data, "Lee2021"))
     monkeypatch.setattr(fulltext, "find_free", lambda keys=None, progress=None: 1 / 0)  # not searched again
     assert sources.word_paper_text("Nope2", {"title": "Has a DOI", "DOI": "10.1/x"}, search=False)["status"] == "none"
     monkeypatch.setattr(fulltext, "find_free", lambda keys=None, progress=None: {"found": 0})
@@ -156,6 +160,10 @@ def test_word_addin_checks_the_citation_clicked(tmp_path, monkeypatch):
     assert [p["ref"] for p in item["papers"]] == ["Topham2017", "Vetters2024"]          # "Nope" has no text
     assert any("42%" in x for x in item["papers"][0]["passages"])
     assert sources.word_claim_item(para, at, ["Nope"])["item"] is None
+
+    with library.editing() as d:  # added to the library after all: with the text read for the check
+        it, created, _ = library.add_csl(d, dict(new), key="Lee2021")
+    assert created and fulltext.read(it) and "Lee2021" not in [c["key"] for c in library.load()["checking"]]
 
 
 

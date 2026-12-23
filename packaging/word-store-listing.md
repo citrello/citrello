@@ -61,7 +61,7 @@ Take them in real Word with the Citrello panel open (Windows: Win+Shift+S; Mac: 
 them to 1366 × 768:
 1. The panel citing a paper, with the "Wang et al." suggestions.
 2. A citation clicked: its papers, and "Check the claim" with Claude's verdict and the quote.
-3. A document from another reference manager just opened: its citations and papers counted, and "Bring it into Citrello".
+3. A document from another reference manager just opened: what Citrello can fix, what needs the writer, and "Fix them".
 4. The reference list in a chosen style.
 
 ## Notes for certification (paste into "Notes for certification")
@@ -77,8 +77,9 @@ No account is needed to test the main features:
 6. In Settings, click Insert next to "Reference list": the list appears at the cursor and updates as you cite.
 7. Click inside a citation: its papers are listed; you can add one from the search, remove one, or add a page.
 8. To test a document from another reference manager, open any Word file with Zotero, Mendeley or typed citations:
-   the panel reads it and shows how many citations and papers it has; "Bring it into Citrello" converts them with
-   tracked changes. "Not now" leaves them: clicking a citation still shows its papers.
+   the panel checks it and shows what it can fix and what needs you. "Fix them" (or "Set up", when nothing needs fixing)
+   says what will happen, then does it with tracked changes. Until then nothing changes, and clicking a citation still
+   shows its papers.
 
 "Check the claim" and "Find another reference" use Claude and need a free Citrello account. To test them, sign in
 in the panel (Settings → Sign in) with the test account: email reviewer@citrello.app, code <REVIEWER_CODE>

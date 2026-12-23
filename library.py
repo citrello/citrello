@@ -198,6 +198,43 @@ def get(data, key_or_id):
     return next((it for it in data["items"] if it["key"] == k or it["id"] == k), None)
 
 
+# Papers whose claims are being checked in Word but that the person hasn't added: reviewing somebody's paper mustn't fill
+# their library. They are kept beside it (data["checking"], same shape), only so their text isn't fetched twice, and
+# nothing lists, exports or searches them. Added to the library later, a paper brings its text along (add_csl).
+CHECKING_MAX, CHECKING_DAYS = 100, 30
+
+
+def get_any(data, key_or_id):
+    """In the library, else among the papers only being checked."""
+    return get(data, key_or_id) or get({"items": data.get("checking") or []}, key_or_id)
+
+
+def add_checking(data, csl, key=None):
+    csl = core.trim_csl(dict(csl))
+    kept = data.setdefault("checking", [])
+    limit = time.time() - CHECKING_DAYS * 86400
+    old = [it for it in kept if (it.get("at") or 0) < limit]
+    old += [it for it in kept if it not in old][:-(CHECKING_MAX - 1)]
+    for it in old:
+        kept.remove(it)
+        with contextlib.suppress(OSError):
+            os.remove(os.path.join(HOME, "fulltext", it["id"] + ".txt"))
+    taken = {i["key"] for i in data["items"] + kept}
+    if not (key and KEY_OK_RE.match(key) and key not in taken):
+        key = make_key(csl, taken)
+    it = {"id": str(uuid.uuid4()), "key": key, "csl": csl, "projects": [], "tags": [], "added": _now(), "source": "word",
+          "at": int(time.time())}
+    kept.append(it)
+    return it
+
+
+def _same_record(a, b):
+    if a.get("DOI") and b.get("DOI"):
+        return core.norm_doi(a["DOI"]) == core.norm_doi(b["DOI"])
+    t = core.norm(a.get("title", ""))
+    return len(t) > 12 and t == core.norm(b.get("title", ""))
+
+
 def short_ref(it):
     c = it["csl"]
     names = [a.get("family") or a.get("literal", "") for a in c.get("author", [])]
@@ -265,6 +302,11 @@ def add_csl(data, csl, project=None, source="manual", raw=None, extra=None, key=
     if raw:
         it["raw"] = raw
     it.update(extra or {})
+    was = next((c for c in data.get("checking") or [] if _same_record(c["csl"], csl)), None)
+    if was:  # its text was read for a claim check already: it comes along
+        data["checking"].remove(was)
+        if was.get("fulltext") and not it.get("fulltext"):
+            it.update(id=was["id"], fulltext=was["fulltext"])
     data["items"].append(it)
     if index is not None:
         index.add(it["id"], csl.get("title"), csl.get("DOI"), core.year_of(csl))

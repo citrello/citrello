@@ -4480,7 +4480,8 @@ async function wordFetchRun(wf) {
   let items = [];
   for (let i = 0; i < 8; i++) {  // Word saved the papers a moment ago
     if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("word");
-    items = (await api("/api/library?project=*")).items.filter((it) => wf.keys.includes(it.key));
+    items = [...(await api("/api/library?project=*")).items, ...(await api("/api/library/checking")).items]  // (only being checked: not in the library)
+      .filter((it, i, all) => wf.keys.includes(it.key) && all.findIndex((x) => x.key === it.key) === i);
     if (items.length === wf.keys.length) break;
     await new Promise((r) => setTimeout(r, 3000));
   }

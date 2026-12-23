@@ -319,8 +319,8 @@
     const n = opening === "done" ? docIssues.filter((i) => !i.un).length : docProblems, p = docPlan;
     const tips = [
       citedNow && docCount && !docHasList && { id: "list", text: "Add the reference list at the end", run: addList },
-      p && p.citations && !later() && { id: "convert", text: p.citations === 1 ? "1 citation isn't Citrello's: bring it in" : `${p.citations} citations aren't Citrello's: bring them in`, run: askBringIn },
-      n && opening !== "result" && { id: "problems", warn: true, text: `${n} thing${n === 1 ? "" : "s"} to check in this document`, run: () => go("doc") },
+      p && !opening && fixesNow().n && { id: "fix", warn: true, text: `Citrello can fix ${many(fixesNow().n, "thing")} in this document`, run: askFix },
+      n && !["result", "found", "done"].includes(opening) && { id: "problems", warn: true, text: `${n} thing${n === 1 ? " needs" : "s need"} you in this document`, run: () => go("doc") },
     ];
     tipNow = tips.find((t) => t && !hiddenTips.has(t.id)) || null;
     show("tip", !!tipNow && $("suggest").classList.contains("hidden"));
@@ -350,7 +350,7 @@
   // Insert a citation at the cursor, or add the papers to the citation the cursor is in
   async function cite(keys, opts = {}) {
     say("");
-    if (current && current.foreign && current.strict) return say("The cursor is inside a citation that isn't Citrello's. Click next to it first, or bring the document into Citrello.");
+    if (current && current.foreign && current.strict) return say("The cursor is inside a citation that isn't Citrello's. Click next to it first, or make this document's citations editable here.");
     let placed = null;
     const items = await itemsFor(keys);
     keys.forEach((k) => { if (!items.some((it) => it.key === k) && docCsl.has(k)) items.push({ key: k, csl: docCsl.get(k) }); });  // cited here, not in the library
@@ -544,7 +544,7 @@
   }
 
   // A citation that isn't Citrello's, at the cursor: the last check of the document says where they are and what they
-  // cite (docconvert.py). Its papers are shown and can be checked; editing it needs the document brought in first.
+  // cite (docconvert.py). Its papers are shown and can be checked; editing it needs them made Citrello's first.
   function foreignAt(tag, text, at, selected) {
     const mine = (c, strict) => ({ strict, payload: { citationID: `other:${c.s}:${c.text}`, citationItems: c.items.map((ci) =>
       ({ ...ci, itemData: ((docPlan.papers || {})[ci.id] || {}).csl || {} })) } });
@@ -629,7 +629,7 @@
     if (!p || demo) return "";
     return p.lib ? '<span class="muted">In your library</span>' : `<button class="link" data-lib="${esc(key)}">Add to my library</button>`;
   }
-  $("foreignIn").onclick = () => askBringIn();
+  $("foreignIn").onclick = askFix;
 
   let lastSuggestFor = "";
   async function suggest(info) {
@@ -690,10 +690,9 @@
   }
   function wireAgain() { $("docAgain").onclick = () => checkDocument().catch((e) => docSay(esc(e.message), "err")); }
   // ----- opening a document whose citations aren't Citrello's (another program's, or typed by hand) -----
-  // "reading" (the check runs; citing already works), "found" (what's in it, and the offer to bring it in), "busy",
-  // "done" (what still needs the writer), "failed", or null. "Not now" is kept in the document: it isn't asked again.
+  // "reading" (the check runs; citing already works), "result" (what was found, what they can do), "found" (before the
+  // text changes: what will happen), "busy", "done" (what still needs the writer), "failed", or null (closed).
   let opening = null, broughtIn = null, fixing = null;
-  const later = () => settings().get("citrelloOpening") === "later";
   const many = (n, one, more) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : more || one + "s"}`;
   async function openDocument() {
     opening = "reading"; readAt = null; broughtIn = fixing = texts = null;  // said from the first moment, on every document
@@ -723,28 +722,75 @@
     [/Title differs|Authors differ|Year differs/, "different from the publisher's record", "different from the publisher's record"],
     [/correction\/erratum/, "has a published correction", "have a published correction"], [/No date|No author|could not be read/, "with details missing", "with details missing"],
     [/reference list/i, "problem in the reference list", "problems in the reference list"]];
+  const fixesNow = () => {  // what a click on Fix changes: papers corrected, duplicates merged, the reference list
+    const f = docFixes || {}, o = f.others || {}, corrected = (f.corrected || 0) + (o.corrected || 0), merged = (f.merged || 0) + (o.merged || 0);
+    return { corrected, merged, n: corrected + merged || (docListFix ? 1 : 0),
+      text: [corrected && `${many(corrected, "reference")} corrected from the publisher's record`, merged && `${many(merged, "duplicate")} merged`,
+        !corrected && !merged && docListFix && "the reference list rebuilt"].filter(Boolean).join(", "),
+      todo: [corrected && `Correct ${many(corrected, "reference")} from the publisher's record`, merged && `${corrected ? "merge" : "Merge"} ${many(merged, "duplicate")}`,
+        !corrected && !merged && docListFix && "Rebuild the reference list"].filter(Boolean).join(", ") };
+  };
+  const newPapers = () => (demo || !docPlan ? [] : Object.values(docPlan.papers || {}).filter((x) => !x.lib));
+  // What the scan found and what the person can do, for whoever opened it: its author, a co-author, a reviewer. Looking,
+  // checking claims and "Show me" change nothing; the text, and the library, each change only with their own button.
   function drawResult() {
     const n = docIssues.length, refs = docReport ? docReport.references : 0, online = docReport && docReport.online;
-    if (!n) {
-      $("opening").innerHTML = `<div class="dcard fine"><b class="v">✓</b><div><b>No problems found</b><span class="small">${many(refs, "reference")}${online ? ", checked online just now" : "; not checked online (no internet?)"}</span></div>` +
-        '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button></div>';
-    } else {
-      const groups = new Map();
-      docIssues.forEach((it, i) => {
-        const k = KINDS.find(([rx]) => rx.test(it.text)) || [0, "other thing to check", "other things to check"];
-        const g = groups.get(k) || { at: [], bad: false };
-        g.at.push(i); g.bad = g.bad || it.level === "problem"; groups.set(k, g);
-      });
-      const list = [...groups].sort((a, b) => b[1].bad - a[1].bad), top = list.slice(0, 3), rest = list.slice(3).reduce((s, [, g]) => s + g.at.length, 0);
-      $("opening").innerHTML = `<div class="dcard warnb"><button class="x" id="opClose" title="Close" aria-label="Close">✕</button><h2>${many(n, "thing")} to check</h2><p class="nm">${many(refs, "reference")}${online ? ", checked online" : ""}</p><ul class="kinds">` +
+    const p = docPlan || {}, fix = fixesNow(), fresh = newPapers().length;
+    const x = '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button>';
+    const act = (id, title, sub, button) => `<div class="line"><div><b>${title}</b><span class="small">${sub}</span></div><button id="${id}">${button}</button></div>`;
+    const checked = `${many(refs, "reference")}${online ? " checked online" : "; not checked online (no internet?)"}`;
+    const groups = new Map();
+    docIssues.forEach((it, i) => {
+      const k = KINDS.find(([rx]) => rx.test(it.text)) || [0, "other thing to check", "other things to check"];
+      const g = groups.get(k) || { at: [], bad: false };
+      g.at.push(i); g.bad = g.bad || it.level === "problem"; groups.set(k, g);
+    });
+    const list = [...groups].sort((a, b) => b[1].bad - a[1].bad), top = list.slice(0, 3), rest = list.slice(3).reduce((s, [, g]) => s + g.at.length, 0);
+    $("opening").innerHTML = `<div class="dcard${n || fix.n ? " warnb" : ""}">${x}<h2>${n || fix.n ? "What Citrello found" : '<span class="v">✓</span> No problems found'}</h2><p class="nm">${checked}</p>` +
+      (fix.n ? `<div class="canfix"><div><b>Citrello can fix ${fix.n}</b><span class="small">${fix.todo}</span>${(docFixes.list || []).length ? '<button class="link small" id="opFixSee">See them</button>' : ""}</div><button class="primary" id="opFix">${fix.n === 1 ? "Fix it" : "Fix them"}</button></div>` : "") +
+      (n ? `<h3>${n} ${n === 1 ? "needs" : "need"} you</h3><ul class="kinds">` +
         top.map(([k, g], i) => `<li><span><b class="${g.bad ? "bad" : ""}">${g.at.length}</b> ${g.at.length === 1 ? k[1] : k[2]}</span>${g.at.some((j) => docIssues[j].at) ? `<button class="link" data-kind="${i}">Show me</button>` : ""}</li>`).join("") +
-        (rest ? `<li><span class="small">and ${rest} more</span></li>` : "") + '</ul><div class="wide"><button class="primary" id="opAll">Go through them</button></div></div>';
-      $("opAll").onclick = () => go("doc");
-      // "Show me" again goes to the next one of its kind
-      $("opening").querySelectorAll("[data-kind]").forEach((b) => { let at = 0; const places = top[+b.dataset.kind][1].at.map((j) => docIssues[j]).filter((x) => x.at);
-        b.onclick = () => { stayHome = true; showIssue(places[at++ % places.length]).catch(() => say("Word couldn't go to it.")); if (places.length > 1) b.textContent = `Next (${at % places.length + 1} of ${places.length})`; }; });
-    }
+        `<li><button class="link" id="opAll">See ${n === 1 ? "the details" : `all ${n}`}</button>${rest ? `<span class="small">${rest} more</span>` : ""}</li></ul>` : "") +
+      `<h3>You can also</h3>` +
+      act("opClaim", "Check a claim", "Does the paper say it? Click any citation. Nothing is changed or added to your library.", "Show me") +
+      (p.citations && !fix.n ? act("opEdit", "Edit the citations here", "Change the style, add or remove papers", "Set up") : "") +
+      (fresh ? act("opSave", "Save its papers", `${fresh} ${fresh === 1 ? "isn't" : "aren't"} in your library`, "Add") : "") + '<div id="opTexts"></div></div>';
+    drawTexts();
+    if ($("opAll")) $("opAll").onclick = () => go("doc");
+    if ($("opFixSee")) $("opFixSee").onclick = () => go("doc");
+    if ($("opFix")) $("opFix").onclick = askFix;
+    if ($("opEdit")) $("opEdit").onclick = askFix;
+    if ($("opSave")) $("opSave").onclick = saveItsPapers;
+    $("opClaim").onclick = () => showFirstCitation().catch(() => say("Click a citation in your text."));
+    // "Show me" again goes to the next one of its kind
+    $("opening").querySelectorAll("[data-kind]").forEach((b) => { let at = 0; const places = top[+b.dataset.kind][1].at.map((j) => docIssues[j]).filter((x) => x.at);
+      b.onclick = () => { stayHome = true; showIssue(places[at++ % places.length]).catch(() => say("Word couldn't go to it.")); if (places.length > 1) b.textContent = `Next (${at % places.length + 1} of ${places.length})`; }; });
     $("opClose").onclick = () => { opening = null; drawOpening(); drawTip(); };
+  }
+  async function saveItsPapers() {
+    const b = $("opSave"); b.disabled = true; b.textContent = "Adding…";
+    try {
+      const added = await addPapers(null, docName());
+      say(`${many(added, "paper")} added to your library.`);
+      drawOpening();
+      getTexts().catch(() => {});
+    } catch (e) { b.disabled = false; b.textContent = "Add"; say(e.message); }
+  }
+  async function showFirstCitation() {  // selects it: the panel shows its papers and Check the claim
+    let found = false;
+    await Word.run(async (ctx) => {
+      const { cits } = await readCitations(ctx);
+      if (cits.length) { cits[0].cc.getRange("Content").select(); found = true; }
+      else for (const c of docPlan.paragraphs.flatMap((t) => t.cites || []).slice(0, 5)) {
+        const hits = ctx.document.body.search(c.text.slice(0, 250), { matchCase: true });
+        hits.load("items");
+        await ctx.sync();
+        if (hits.items.length) { hits.items[0].select(); found = true; break; }
+      }
+      await ctx.sync();
+    });
+    if (!found) say("Click a citation in your text.");
+    else await updateContext();
   }
   function drawOpening() {
     const box = $("opening"), p = docPlan;
@@ -762,36 +808,23 @@
     if (opening === "done") return drawDone(p);
     box.innerHTML = "";
   }
+  // Before the text changes: what will happen, and to whom it matters
   function drawFound(p) {
-    const all = Object.values(p.papers || {}), fresh = all.filter((x) => !x.lib).length, n = p.citations, project = docName();
-    const tick = (id, title, sub, on, off) => `<label class="tick"><input type="checkbox" id="${id}" ${on ? "checked" : ""} ${off ? "disabled" : ""}><span><b>${title}</b><span class="small">${sub}</span></span></label>`;
-    const there = all.length - fresh;
-    $("opening").innerHTML = `<h2>${p.already ? (n === 1 ? "1 citation isn't Citrello's" : `${n} citations aren't Citrello's`) : "Not Citrello citations yet"}</h2>` +
-      `<p>Bring them in to edit them and change the style here.</p>` +
-      `<div class="nums"><div><b>${n.toLocaleString("en-GB")}</b>citation${n === 1 ? "" : "s"}</div><div><b>${all.length.toLocaleString("en-GB")}</b>paper${all.length === 1 ? "" : "s"}</div>` +
-      `${docProblems ? `<div class="w"><b>${docProblems}</b>to check</div>` : ""}</div>` +
-      (demo ? tick("opLib", "Add the papers to your library", "Sign in first: these are sample papers", false, true)
-        : fresh ? tick("opLib", `Add ${many(fresh, "new paper")} to my library`, (there ? `${there} ${there === 1 ? "is" : "are"} there already. ` : "") + (project ? `Project: “${esc(project)}”` : ""), true)
-        : `<p class="small" style="padding:8px 0;border-top:1px solid var(--line)">✓ All its papers are in your library.</p>`) +
-      tick("opConvert", "Make the citations Citrello's", "The reference list too", true) +
-      tick("opTrack", "Track the changes", "Accept or reject them in Word's Review tab", true) +
-      '<div class="wide"><button class="primary" id="opGo">Bring it into Citrello</button><button id="opLater">Not now</button></div>' +
-      '<p class="small" style="margin-top:8px">Do your co-authors edit it with another reference manager? Choose “Not now”: clicking a citation still shows and checks its papers.</p>';
-    const ready = () => { $("opGo").disabled = !(($("opLib") && $("opLib").checked) || $("opConvert").checked); $("opTrack").disabled = !$("opConvert").checked; };
-    if ($("opLib")) $("opLib").onchange = ready;
-    $("opConvert").onchange = ready;
-    $("opGo").onclick = () => bringIn(!!($("opLib") && $("opLib").checked), $("opConvert").checked, $("opTrack").checked);
-    $("opLater").onclick = notNow;
+    const fix = fixesNow(), other = p.citations, tick = canTrackChanges();
+    $("opening").innerHTML = `<div class="dcard"><h2>${fix.n ? `Fix ${fix.n === 1 ? "it" : `${fix.n} things`} in this document` : "Edit the citations here"}</h2>` +
+      '<ul class="will">' + (fix.n ? `<li>${fix.todo}</li>` : "") +
+      (other ? `<li>${other === 1 ? "The citation becomes a Citrello citation" : `${other} citations become Citrello citations`}, so you can edit ${other === 1 ? "it" : "them"} and change the style here</li>` : "") +
+      `<li>${docHasList || p.bibliography ? "The reference list is updated" : "The reference list is made from the citations"}</li><li>Your library stays as it is</li></ul>` +
+      (tick ? '<label class="tick"><input type="checkbox" id="opTrack" checked><span><b>Track the changes</b><span class="small">Accept or reject them in Word\'s Review tab</span></span></label>' : "") +
+      (other ? '<p class="small">Does someone else edit it with another reference manager? Their program won\'t recognise these citations any more. Work on a copy, or go back.</p>' : "") +
+      `<div class="wide"><button class="primary" id="opGo">${fix.n ? (fix.n === 1 ? "Fix it" : "Fix them") : "Make them editable"}</button><button id="opLater">Back</button></div></div>`;
+    $("opGo").onclick = () => bringIn(!!($("opTrack") && $("opTrack").checked));
+    $("opLater").onclick = () => { opening = "result"; drawOpening(); drawTip(); };
   }
-  function notNow() {
-    settings().set("citrelloOpening", "later");
-    settings().saveAsync(() => {});
-    opening = null; drawOpening(); drawTip();
-    say("OK. It's in Settings → Check the document when you want it.");
-  }
-  function askBringIn() {
+  const canTrackChanges = () => !!(Office.context.requirements && Office.context.requirements.isSetSupported("WordApi", "1.4"));
+  function askFix() {
     if (current) leftCitation = current.payload.citationID;
-    opening = "found"; drawOpening(); go("home");
+    opening = "found"; drawOpening(); drawTip(); go("home");
   }
   function docName() {  // the document's file name: the project its papers go to
     let u = "";
@@ -814,40 +847,48 @@
     search();
     return r.added;
   }
-  async function bringIn(lib, convert, tracked) {
-    opening = "busy"; drawOpening();
-    $("opening").innerHTML = '<h2>Bringing it into Citrello</h2><div id="opStep"></div>';
+  async function bringIn(tracked) {  // only this document: the library has its own button
+    const fix = fixesNow(), other = docPlan.citations;
+    opening = "busy"; drawOpening(); say("");
+    $("opening").innerHTML = `<h2>${fix.n ? "Fixing your document" : "Making the citations editable"}</h2><div id="opStep"></div>`;
     const step = (t) => { $("opStep").innerHTML = spin(t); };
     let stopTour = () => {};
-    if (convert) try { stopTour = window.citrelloTour($("opening")); } catch { /* the work goes on without it */ }
-    const out = { added: 0, done: 0, missing: 0, convert };
+    if (other) try { stopTour = window.citrelloTour($("opening")); } catch { /* the work goes on without it */ }
+    const out = { done: 0, missing: 0, fix };
     try {
-      if (lib) { step("Adding the papers to your library…"); out.added = await addPapers(null, docName()); }
-      if (convert) Object.assign(out, await convertDoc(tracked, step));
+      if (other) Object.assign(out, await convertDoc(tracked, step));
+      if (!other || Object.keys((docFixes || {}).changes || {}).length) {
+        step("Correcting the references…");
+        const r = await fixDoc(tracked);
+        out.addedList = out.addedList || r.addedList; out.tracked = out.tracked || r.tracked;
+      } else docFixes = { changes: {} };
       broughtIn = out; opening = "done";
     } catch (e) {
       docBusy = false; opening = "found";
       say("Couldn't finish: " + e.message);
     }
     stopTour();
-    drawOpening(); renderDoc();
+    renderDoc(); drawOpening(); drawTip();
     stayHome = true;  // the result shows, also when the cursor is in a citation
     await updateContext().catch(() => {});
     if (opening === "done") getTexts().catch(() => {});  // on its own time: citing goes on meanwhile
   }
   function drawDone(p) {
-    const r = broughtIn || {}, left = p.unmatched || [];
-    const bits = [r.done && `${many(r.done, "citation is", "citations are")} now Citrello's`, r.added && `${many(r.added, "paper was", "papers were")} added to your library`].filter(Boolean);
-    const text = bits.length ? bits.join(" and ") + "." : "Its papers are in your library.";
+    const r = broughtIn || {}, left = p.unmatched || [], fresh = newPapers().length, need = docIssues.filter((i) => !i.un && !left.some((u) => i.text.includes(u.text))).length;
+    const bits = [r.fix && r.fix.text, r.done && `${many(r.done, "citation")} can now be edited here`].filter(Boolean).join(". ");
     $("opening").innerHTML = '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button>' +
-      `<h2>${!r.convert ? "Papers added" : left.length || r.missing ? "Your document is in Citrello" : "It's all in Citrello"}</h2><p>${text}` +
+      `<h2>${r.fix && r.fix.n ? "Fixed" : "Ready to edit here"}</h2><p>${bits ? bits[0].toUpperCase() + bits.slice(1) + "." : ""}` +
       `${r.addedList ? " A reference list was added at the end." : ""}${r.tracked ? " The changes are tracked: Review → Accept or Reject." : ""}</p>` +
       (r.missing ? `<div class="notice warn"><b>${many(r.missing, "citation wasn't", "citations weren't")} changed.</b> Citrello couldn't match ${r.missing === 1 ? "it" : "them"} to the text in Word. ` +
         `Your text is as it was, but a paper cited only there is missing from the reference list. <button class="link" id="opAgain">Try again</button></div>` +
         (r.lost || []).map((u, i) => `<div class="line"><div><b>${esc(u.text)}</b><span class="small">…${esc(u.before.slice(-45))}</span></div><button data-lost="${i}">Show me</button></div>`).join("") : "") +
-      (r.convert && left.length ? `<h3>${many(left.length, "citation needs", "citations need")} you</h3>` + left.map((u, i) =>
-        `<div class="line"><div><b>${esc(u.text)}</b><span class="small">${esc(u.why)}</span></div><button data-need="${i}">${/;/.test(u.text) ? "Show me" : "Find it"}</button></div>`).join("") : "") + '<div id="opTexts"></div>';
+      (left.length ? `<h3>${many(left.length, "citation needs", "citations need")} you</h3>` + left.map((u, i) =>
+        `<div class="line"><div><b>${esc(u.text)}</b><span class="small">${esc(u.why)}</span></div><button data-need="${i}">${/;/.test(u.text) ? "Show me" : "Find it"}</button></div>`).join("") : "") +
+      (need ? `<div class="line"><div><b>${need} ${left.length ? "more " : ""}${need === 1 ? "thing needs" : "things need"} you</b><span class="small">Citrello can't decide ${need === 1 ? "it" : "them"} for you</span></div><button id="opSee">See ${need === 1 ? "it" : "them"}</button></div>` : "") +
+      (fresh ? `<div class="line"><div><b>Save its papers</b><span class="small">${fresh} ${fresh === 1 ? "isn't" : "aren't"} in your library</span></div><button id="opSave">Add</button></div>` : "") + '<div id="opTexts"></div>';
     drawTexts();
+    if ($("opSave")) $("opSave").onclick = saveItsPapers;
+    if ($("opSee")) $("opSee").onclick = () => go("doc");
     $("opClose").onclick = () => { opening = null; fixing = null; drawOpening(); drawTip(); };
     if ($("opAgain")) $("opAgain").onclick = openDocument;
     $("opening").querySelectorAll("[data-lost]").forEach((b) => { b.onclick = () => showLost(r.lost[+b.dataset.lost]).catch(() => say("Word couldn't go to it.")); });
@@ -963,12 +1004,11 @@
       docNotes = (await post("/api/word-addin/notes", { id: docCheck })).notes;  // what only the writer can fix
     } finally { docBusy = false; }
     renderDoc();
-    // most of the citations aren't Citrello's: the offer has the panel; a few: one line above the papers
-    if (opened) { opening = docPlan.citations && docPlan.citations >= docPlan.already && !later() ? "found" : "result"; drawOpening(); drawTip(); }
+    if (opened) { opening = "result"; drawOpening(); drawTip(); }
   }
   // what converting fixes by itself: duplicates become one reference, the reference list is rebuilt from the citations
   const FIXED_BY_CONVERTING = /listed more than once|reference list has \d+ entries|Refresh the bibliography|No reference list|Listed twice|^Title differs|^Authors differ|^Year differs|was not found; the paper was found by its title/i;
-  let docIssues = [];
+  let docIssues = [], docListFix = false;
   function noteAt(text) {  // where a citation mistake is in the text (docconvert.notes says), when known
     const n = docNotes.find((x) => x.text.includes(text));
     if (n && n.at.kind === "search") return n.at;
@@ -1002,7 +1042,12 @@
   function problemsHtml() {
     const r = docReport, converted = docPlan && docPlan.converted;
     let fixed = 0;
-    const keep = (text) => { if (converted && FIXED_BY_CONVERTING.test(text)) { fixed++; return false; } return true; };
+    docListFix = false;
+    const keep = (text) => {  // what a click on Fix takes care of isn't the person's job (before it: "Citrello can fix")
+      if (!FIXED_BY_CONVERTING.test(text)) return true;
+      if (converted) fixed++; else if (/reference list|bibliography/i.test(text)) docListFix = true;
+      return false;
+    };
     const issues = r.citation_issues.filter((i) => i.level !== "info" && keep(i.text)).map((i) => {
       const un = /^(NOT CONVERTED|Citation )/.test(i.text) && (docPlan.unmatched || []).find((u) => i.text.includes(u.text));  // typed, no paper matched
       const text = un ? `${un.text}: ${un.why}` : i.text.replace(/Refresh the bibliography in .*$/, "Update the reference list.");
@@ -1019,10 +1064,10 @@
     const fixedNote = fixed ? '<p class="small" style="color:var(--ok)">✓ Fixed while converting: duplicate references merged into one, and the reference list rebuilt from the citations.</p>' : "";
     const online = fixedNote + (r.online ? "" : '<p class="small muted">Couldn\'t check the references online (no internet?): only the document itself was checked.</p>');
     docProblems = issues.length; docIssues = issues;
-    if (!issues.length && fixed) return online;
+    if (!issues.length && (fixed || (!converted && fixesNow().n))) return online;
     if (!issues.length) return `<p class="small" style="color:var(--ok)">✓ No problems found in the ${r.references} references${r.online ? " (checked online)" : ""}.</p>` + online;
     const n = issues.length;
-    return `<details ${n <= 6 ? "open" : ""}><summary>${n} thing${n === 1 ? "" : "s"} to check</summary><ul class="issues">` +
+    return `<details ${n <= 6 ? "open" : ""}><summary>${n} thing${n === 1 ? " needs" : "s need"} you</summary><ul class="issues">` +
       issues.map((i, k) => `<li class="lvl-${i.level === "problem" ? "problem" : "check"}">${esc(i.text)}${i.at ? ` <button class="link" data-where="${k}">Show me</button>` : ""}</li>`).join("") + "</ul></details>" + online;
   }
   function renderDoc(done) {
@@ -1030,30 +1075,26 @@
     if (!p) return;
     let html = "";
     if (done) html += `<div class="notice ok">${done}</div>`;
-    if (p.citations) {
-      html += `<p class="big"><b>${p.citations === 1 ? "1 citation isn't" : `${p.citations} citations aren't`} Citrello's.</b> Bring ${p.citations === 1 ? "it" : "them"} in to edit ${p.citations === 1 ? "it" : "them"} here.</p>` +
-        `<div class="row"><button class="primary" id="docConvert">Bring ${p.citations === 1 ? "it" : "them"} into Citrello</button></div>`;
+    const issuesHtml = problemsHtml(), fix = p.converted ? { n: 0 } : fixesNow();  // (reads what is fixable first)
+    if (fix.n) {
+      html += `<p class="big"><b>Citrello can fix ${many(fix.n, "thing")}.</b> ${fix.todo}.</p><div class="row"><button class="primary" id="docFix">${fix.n === 1 ? "Fix it" : "Fix them"}</button></div>` +
+        ((docFixes.list || []).length ? `<ul class="fixlist">${docFixes.list.map((x) => `<li><b>${esc(x.paper)}</b><span class="small">${esc(x.what)}</span></li>`).join("")}</ul>` : "");
+    } else if (p.citations) {
+      html += `<p class="big"><b>${p.citations === 1 ? "1 citation" : `${p.citations} citations`} can't be edited here yet.</b> Checking ${p.citations === 1 ? "it" : "them"} works already.</p>` +
+        `<div class="row"><button class="primary" id="docConvert">Make ${p.citations === 1 ? "it" : "them"} editable</button></div>`;
     } else if (p.already) {
-      html += `<p class="small">All ${p.already} citation${p.already === 1 ? " is a Citrello citation" : "s are Citrello citations"}.</p>`;
+      html += `<p class="small">All ${p.already} citation${p.already === 1 ? "" : "s"} can be edited here.</p>`;
     }
-    const fixN = docFixes ? Object.keys(docFixes.changes || {}).length : 0;
-    if (!p.citations && fixN) {
-      const parts = [docFixes.corrected && `${docFixes.corrected} paper${docFixes.corrected === 1 ? "'s" : "s'"} details corrected from what was found online`,
-                     docFixes.merged && `${docFixes.merged} duplicate${docFixes.merged === 1 ? "" : "s"} merged into one reference`].filter(Boolean);
-      html += `<p class="big"><b>Citrello can fix ${fixN === 1 ? "one thing" : `${fixN} things`}:</b> ${parts.join(", ")}, and the reference list ${p.bibliography ? "rebuilt" : "added at the end of the document"}.</p>` +
-        `<label class="chk"><input type="checkbox" id="docTrack" checked> Show the changes as tracked changes (accept or reject them in Review)</label>` +
-        `<div class="row"><button class="primary" id="docFix">Fix them</button></div>`;
-    }
-    html += problemsHtml();
+    html += issuesHtml;
     if (docNotes.length && !p.citations) html += `<div class="row"><button id="docNotes">Add what needs you as comments</button></div>`;
     html += '<div class="row"><button class="link" id="docAgain">Check again</button></div>';
     docSay(html);
-    if ($("docConvert")) $("docConvert").onclick = askBringIn;
+    if ($("docConvert")) $("docConvert").onclick = askFix;
     wireAgain();
     $("docBody").querySelectorAll("[data-where]").forEach((b) => { b.onclick = () => showIssue(docIssues[+b.dataset.where]).catch(() => say("Word couldn't go to it.")); });
     if (opening === "result") drawOpening();  // fixed, or checked again: the card says what is left
     drawTip();
-    if ($("docFix")) $("docFix").onclick = () => fixDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't fix: " + e.message); });
+    if ($("docFix")) $("docFix").onclick = askFix;
     if ($("docNotes")) $("docNotes").onclick = () => notesDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't add the comments: " + e.message); });
   }
 
@@ -1074,11 +1115,10 @@
 
   // Fix them (citations that are Citrello's already): each citation's papers get the details checked online, the same
   // paper listed twice becomes one, then everything is restyled (and the list rebuilt) with Track Changes on
-  async function fixDoc() {
-    if (docBusy || !docFixes) return;
+  async function fixDoc(track) {
+    if (docBusy || !docFixes) throw new Error("Citrello is still reading the document.");
     docBusy = true;
-    const track = $("docTrack") && $("docTrack").checked;
-    const canTrack = !!(Office.context.requirements && Office.context.requirements.isSetSupported("WordApi", "1.4"));
+    const canTrack = canTrackChanges();
     const changes = docFixes.changes || {};
     let original = null, citations = 0, addedList = false;
     docSay('<p class="small"><span class="spinner"></span>Fixing…</p>');
@@ -1108,11 +1148,9 @@
       if (canTrack && original !== null) await Word.run(async (ctx) => { ctx.document.changeTrackingMode = original; await ctx.sync(); }).catch(() => {});
       docBusy = false;
     }
-    docFixes = { changes: {}, corrected: 0, merged: 0 };
+    docFixes = { changes: {} };
     docPlan = { ...docPlan, converted: true };
-    renderDoc(`Fixed: ${citations} citation${citations === 1 ? "" : "s"} updated` + (addedList ? ", and a reference list added at the end" : "") +
-      (canTrack && track ? ". The changes are tracked: Review → Accept or Reject." : ".") +
-      " Press Check again to see what's left.");
+    return { citations, addedList, tracked: canTrack && track };
   }
 
   // What only the writer can fix, as Word comments next to each problem (a retracted paper on its citations, a typed
@@ -1530,7 +1568,7 @@
     claimSay(found.library.map((r) => `<div class="verdict ${r.verdict}"><b>${esc(r.cand.label)}: ${VERDICT[r.verdict]}</b>${titleHtml(r.cand.title)}<br>${esc(r.reason)}` +
       `${r.quote ? `<q>${esc(r.quote)}</q>` : ""}<span class="small muted">${r.cand.full_text ? "From the full text." : "From the abstract only (no full text in Citrello yet)."}</span>` +
       (current && current.foreign ? "" : `<div class="row"><button data-add="${esc(r.cand.key)}">Add to this citation</button><button data-add="${esc(r.cand.key)}" data-how="replace">Use instead</button></div>`) + "</div>").join("") +
-      (current && current.foreign ? '<p class="small muted">To use one of these here, bring the document into Citrello first.</p>' : ""));
+      (current && current.foreign ? '<p class="small muted">To use one of these here, make this document\'s citations editable first.</p>' : ""));
     wireClaim();
   }
   async function useFound(key, replace) {

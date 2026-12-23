@@ -74,9 +74,11 @@ retracted, preprint); duplicate finding; full texts of papers (text only, never 
 
 **Word: "Citrello for Word", in Microsoft's add-in store since December 2026.** Word on Windows, Mac and the web: Home > Add-ins > More
 Add-ins, search Citrello, Add. The panel: search and press Cite; write "Wang et al." and it offers the paper; click a
-citation to see its papers, check the claim or find another; reference list; 10,000+ styles. A document whose citations
-aren't Citrello's (another reference manager, or typed) can be brought in: every change is tracked. **Never name the
-program that made them.** "Try it with sample papers" works without an account.
+citation to see its papers, check the claim or find another; reference list; 10,000+ styles. Opening any
+document (its citations made with any program, or typed) checks it and shows what Citrello can fix (one button, changes
+tracked), what needs the person, and what else they can do. Nothing changes without a click, and the library only
+changes with "Save its papers". A reviewer can check the claims of somebody else's paper with neither changing. Don't
+say "bring it into Citrello" (it sounds like adding to the library). **Never name the program that made the citations.** "Try it with sample papers" works without an account.
 - "The store is blocked": it's because of the university email used in Word. Switch Word to a personal email (File > Account), tick
   optional connected experiences in the privacy settings, close Word and open it again. Or use Word on the web with a personal account.
 

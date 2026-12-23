@@ -29,7 +29,7 @@ Gloock and Figtree, the lemon slice. `scripts/tutorial.py` does all of this.
 1. **Everything you can do with Citrello** (about 4 minutes): ready in `assets/full-tutorial.json`; five recordings are missing.
 2. Then one feature each, 2 to 3 minutes. Copy the scenes of that part from the full plan and add detail:
    Get started | Bring your Zotero library in | Check a paper before you submit | Check that your sources say what you wrote |
-   Citrello in Word | Bring an old Word document in | Cite with Claude or ChatGPT | Overleaf with Citrello | Your research map |
+   Citrello in Word | Fix the references in a Word document | Review a paper in Word | Cite with Claude or ChatGPT | Overleaf with Citrello | Your research map |
    "The add-in store is blocked" (60 seconds).
    Title on YouTube: "Check your references | Citrello tutorials".
 

@@ -546,11 +546,32 @@ MINOR = re.compile(r"^(No DOI|Preprint|Web page)")  # worth knowing, not worth a
 
 def fixes(plan):
     """For each Citrello citation's paper: the details checked online (when they differ) and the reference it merges
-    into (the same paper listed twice). -> {"changes": {key: {"into", "csl", "what"}}, "corrected", "merged"}"""
+    into (the same paper listed twice). -> {"changes": {key: {"into", "csl", "what"}}, "corrected", "merged", "others":
+    {"corrected", "merged"}, "list": [{"paper", "what"}]}: `others` counts what making the other citations Citrello's
+    corrects on the way; `list` says what each correction is, before anything is changed (a reviewer reads it too)"""
     changes, corrected, merged = {}, 0, 0
+    todo = lambda what: re.sub(r"\bcorrected\b", "to correct", re.sub(r"\badded\b", "to add", re.sub(r"\bcompleted\b", "to complete", "; ".join(what))))  # noqa: E731
+    listed = [{"paper": _label(next(r for r in plan.report["refs"] if r["number"] == d["numbers"][0])),
+               "what": f"listed {len(d['numbers'])} times ({', '.join(f'[{n}]' for n in d['numbers'])})", "numbers": d["numbers"]}
+              for d in plan.report.get("duplicates") or []]
+
+    def say(r, what):  # a paper listed twice has one line
+        same = next((x for x in listed if r["number"] in x["numbers"]), None)
+        if not same:
+            listed.append({"paper": _label(r), "what": what, "numbers": [r["number"]]})
+        elif what not in same["what"]:
+            same["what"] += "; " + what
+    others, dups = set(), sum(len(d["numbers"]) - 1 for d in plan.report.get("duplicates") or [])
     for r in plan.report["refs"]:
         old = r.get("manager_id")
         if old not in plan.own_keys:
+            if r.get("typed_text"):  # its details were read from a line of text: only what the check calls different
+                differs = [c["text"] for c in r.get("checks", []) if FIXED_BY_CORRECTING.search(c["text"])]
+            else:
+                differs = [todo(doccheck._changes(r.get("typed") or {}, r["csl"]))] if r.get("lookup") else []
+            if any(differs):
+                say(r, " ".join(differs))
+                others.add(plan.num_key.get(r["number"], old))  # a paper listed twice counts once
             continue
         new = plan.num_key.get(r["number"], old)
         what = doccheck._changes(r.get("typed") or {}, r["csl"]) if r.get("lookup") else []
@@ -560,7 +581,10 @@ def fixes(plan):
         changes[old] = {"into": new, "csl": csl, "what": (["merged with the same paper"] if new != old else []) + what}
         merged += new != old
         corrected += bool(what) and new == old
-    return {"changes": changes, "corrected": corrected, "merged": merged}
+        if what:
+            say(r, todo(what))
+    return {"changes": changes, "corrected": corrected, "merged": merged,
+            "others": {"corrected": len(others), "merged": max(0, dups - merged)}, "list": listed}
 
 
 def _label(r):
