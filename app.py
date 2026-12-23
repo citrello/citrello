@@ -1037,6 +1037,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"places": research_map.find_institutions(str(qs.get("q", [""])[0])[:120])})
             except research_map.MapError as e:
                 return self.send(400, {"error": str(e)})
+        if path == "/api/library/checking":  # papers Word is checking claims against that aren't in the library
+            return self.send(200, {"items": [item_public(it) for it in library.load().get("checking") or []]})
         if path == "/api/library/item":  # the Library's detail panel
             data = library.load()
             it = library.get(data, qs.get("key", [""])[0])

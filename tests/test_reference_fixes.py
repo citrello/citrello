@@ -239,6 +239,20 @@ def test_cloud_merge_brings_in_corrections_and_deletions(lib):
     assert items[0]["csl"]["author"] == [{"family": "Hsu", "given": "Liyi"}] and items[0]["hand_fields"] == ["author"]
 
 
+def test_cloud_merge_brings_the_papers_word_is_only_checking(lib):
+    """A claim checked in Word on a paper that isn't in the library: an open Citrello tab gets it to fetch its text,
+    beside the library, never in it."""
+    import fulltext
+    import webapp
+    kept = {"id": "abc-1", "key": "Nash2019", "csl": {"title": "Cable recovery at the end of a wind farm"}, "fulltext": {"words": 3}}
+    raw = gzip.compress(json.dumps({"citrello_cloud": 1, "library": {"items": [], "checking": [kept]},
+                                    "fulltext": {"abc-1.txt": "The paper's text"}}).encode())
+    assert webapp.cloud_merge(raw) == 0 and webapp.cloud_merge(raw) == 0
+    data = library.load()
+    assert data["items"] == [] and [c["key"] for c in data["checking"]] == ["Nash2019"]
+    assert fulltext.read(library.get_any(data, "Nash2019")) == "The paper's text"
+
+
 def test_update_word_document_says_what_to_do_when_the_file_isnt_there():
     """An AI often passes a document attached in the chat: the answer says how to get it to Citrello instead."""
     import mcp_server

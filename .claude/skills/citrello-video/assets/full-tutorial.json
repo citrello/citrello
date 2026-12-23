@@ -337,12 +337,12 @@
   {
    "type": "screen",
    "screen": "word-open-existing",
-   "text": "Old document? Bring it in.",
-   "say": "Have a document with citations already? Citrello brings them in, and every change is tracked, so you can accept or reject it.",
+   "text": "Open a document. See what to fix.",
+   "say": "Open any document, and Citrello checks its references. It shows what it can fix, and what needs you. Nothing changes until you click.",
    "steps": [
     {
      "t": 3.4,
-     "click": "bring"
+     "click": "fix"
     }
    ]
   },

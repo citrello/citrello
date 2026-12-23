@@ -219,6 +219,22 @@ def cloud_restore(raw):
     return n
 
 
+def _merge_checking(theirs, texts):
+    """The papers Word is checking claims against (not in the library), with their text."""
+    folder, _ = _fulltext_files()
+    with library.editing() as data:
+        have = {it["id"] for it in data["items"] + (data.get("checking") or [])}
+        for it in theirs.get("checking") or []:
+            if not isinstance(it, dict) or not isinstance(it.get("csl"), dict) or it.get("id") in have:
+                continue
+            name = re.sub(r"[^\w\-]", "_", str(it.get("id"))) + ".txt"
+            if isinstance(texts.get(name), str):
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+                    fh.write(texts[name])
+            data.setdefault("checking", []).append(it)
+
+
 def cloud_merge(raw):
     """Bring what Claude or ChatGPT did to the cloud copy while no tab was open (bridge/src/offline.js: adding
     references, putting them in projects, correcting and deleting references) into this browser's library, keeping
@@ -232,6 +248,7 @@ def cloud_merge(raw):
         raise ValueError("That isn't a Citrello cloud copy.")
     theirs = bundle.get("library") or {}
     added = 0
+    _merge_checking(theirs, bundle.get("fulltext") or {})
     gone = set(theirs.get("connector_deleted") or [])
     with library.editing() as data:
         if gone:

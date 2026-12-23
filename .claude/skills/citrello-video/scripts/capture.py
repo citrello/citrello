@@ -336,6 +336,7 @@ def word(b):
     p = d.add_paragraph("The end-of-life options were reviewed recently ")
     add_field(p, csl_field([VETTERS], zotero=True), "(Vetters 2024)")
     p.add_run(".")
+    d.add_paragraph("Blades are the hard part [@Beauson2021x].")
     d.add_heading("References", level=1)
     d.add_paragraph("Topham E (2017) Sustainable decommissioning of an offshore wind farm.")
     d.add_paragraph("Vetters J (2024) Sailing through end-of-life challenges.")
@@ -380,16 +381,23 @@ def word(b):
     page = panel(old)
     T.sign_in(page, email)
     op = page.locator("#opening")
-    expect(op).to_contain_text("Not Citrello citations yet", timeout=180000)
-    s.take(page, "word-open-existing", "A document with other citations: Citrello offers to bring them in", {"bring": "#opGo", "later": "#opLater", "numbers": "#opening .nums"})
+    # "word-checking" (the panel while it checks) goes by too fast here with saved answers: the picture there is kept
+    kept = json.load(open(os.path.join(OUT, "screens.json")))["screens"].get("word-checking")
+    if kept:
+        s.meta["word-checking"] = kept
+    expect(op).to_contain_text("You can also", timeout=180000)
+    s.take(page, "word-open-existing", "After the check: what Citrello can fix, what needs you, and what else you can do. Nothing changes until you click",
+           {"fix": "#opFix", "needs": "#opening .kinds", "claim": "#opClaim", "save": "#opSave"})
+    page.click("#opFixSee")
+    page.wait_for_timeout(800)
+    s.take(page, "word-document-check", "See them: each correction, before anything is changed", {"list": "#doc .fixlist", "fix": "#docFix"})
+    page.click("#back")
+    page.click("#opFix")
+    s.take(page, "word-before-fixing", "Before the text changes: what will happen. The library stays as it is", {"track": "#opTrack", "fix": "#opGo", "back": "#opLater"})
     page.click("#opGo")
-    expect(op).to_contain_text("It's all in Citrello", timeout=90000)
+    expect(op).to_contain_text("Fixed", timeout=90000)
     page.wait_for_timeout(3000)
-    s.take(page, "word-brought-in", "Done: live citations, and every change is tracked", {"done": "#opening"})
-    page.click("#gear")
-    page.click("#openDoc")
-    page.wait_for_timeout(1500)
-    s.take(page, "word-document-check", "This document: what was found and fixed", {"document": "#doc"})
+    s.take(page, "word-fixed", "Fixed, with the changes tracked; saving its papers to the library is a separate button", {"done": "#opening", "save": "#opSave"})
     page.context.close()
     return s.meta
 

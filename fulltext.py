@@ -142,7 +142,7 @@ def attach(key, text, source="pdf"):
     if len(text) < MIN_CHARS:
         raise ValueError("That's too little text for a paper (an abstract or a cover page?).")
     with library.editing() as data:
-        it = library.get(data, key)
+        it = library.get_any(data, key)
         if not it:
             raise KeyError(f"No reference {key}")
         os.makedirs(folder(), exist_ok=True)
@@ -155,7 +155,7 @@ def attach(key, text, source="pdf"):
 
 def remove(key):
     with library.editing() as data:
-        it = library.get(data, key)
+        it = library.get_any(data, key)
         if not it:
             raise KeyError(f"No reference {key}")
         it.pop("fulltext", None)
@@ -182,7 +182,7 @@ def attach_pdf(data, key=None, items=None, check_title=False):
     text, title = pdf_text(data)
     if key:
         if check_title:
-            it = library.get(library.load(), key)
+            it = library.get_any(library.load(), key)
             if it and not same_paper(it, text):
                 raise ValueError("This PDF seems to be a different paper (its title isn't in it), so it wasn't kept.")
         return dict(attach(key, text), how="chosen")
@@ -312,8 +312,8 @@ def find_free(keys=None, progress=None):
     """For references without full text (all, or the given keys) that have a DOI: look for a free copy (Europe PMC,
     then Unpaywall's open-access locations) and keep its text. Returns a summary; never stops over one paper."""
     data = library.load()
-    items = [it for it in data["items"] if not it.get("fulltext") and it["csl"].get("DOI")
-             and (not keys or it["key"] in keys)]
+    items = [it for it in data["items"] + ((data.get("checking") or []) if keys else [])
+             if not it.get("fulltext") and it["csl"].get("DOI") and (not keys or it["key"] in keys)]
     found, missing, tried, n = [], [], [], len(items)
     for i, it in enumerate(items):
         if progress:

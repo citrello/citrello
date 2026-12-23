@@ -207,6 +207,9 @@ def test_fixes_and_notes_for_a_document_with_citrello_citations(tmp_path, lib, m
     assert f["changes"]["topham-a"]["csl"]["issued"] == {"date-parts": [[2017]]}
     assert f["changes"]["topham-b"]["into"] == "topham-a" and "merged with the same paper" in f["changes"]["topham-b"]["what"]
     assert "vetters" not in f["changes"] and f["merged"] == 1 and f["corrected"] == 1
+    assert f["others"] == {"corrected": 0, "merged": 0}
+    said = [x["what"] for x in f["list"]]                                # before anything is changed
+    assert any("listed 2 times" in w for w in said) and any("year to correct (2016 → 2017)" in w for w in said)
 
     notes = docconvert.notes(plan)
     marker = [n for n in notes if n["at"] == {"kind": "search", "text": "[@Nobody2020"}]

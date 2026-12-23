@@ -756,6 +756,24 @@
     ]
    }
   },
+  "app-connect-allow": {
+   "group": "app",
+   "shows": "Connecting Claude: one button allows it and opens Citrello, signed in",
+   "size": [
+    2560,
+    1800
+   ],
+   "spots": {}
+  },
+  "app-connected": {
+   "group": "app",
+   "shows": "Home right after connecting Claude: import your library to check your claims",
+   "size": [
+    2560,
+    1800
+   ],
+   "spots": {}
+  },
   "word-sign-in": {
    "group": "word",
    "shows": "The panel's first screen: sign in, or try it with sample papers",
@@ -900,66 +918,6 @@
     ]
    }
   },
-  "word-open-existing": {
-   "group": "word",
-   "shows": "A document with other citations: Citrello offers to bring them in",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "bring": [
-     36,
-     1020,
-     1008,
-     121
-    ],
-    "later": [
-     36,
-     1165,
-     1008,
-     121
-    ],
-    "numbers": [
-     36,
-     325,
-     1008,
-     130
-    ]
-   }
-  },
-  "word-brought-in": {
-   "group": "word",
-   "shows": "Done: live citations, and every change is tracked",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "done": [
-     36,
-     132,
-     1008,
-     454
-    ]
-   }
-  },
-  "word-document-check": {
-   "group": "word",
-   "shows": "This document: what was found and fixed",
-   "size": [
-    1080,
-    2160
-   ],
-   "spots": {
-    "document": [
-     36,
-     150,
-     1008,
-     212
-    ]
-   }
-  },
   "word-checking": {
    "group": "word",
    "shows": "The moment the panel opens: it says it is checking the document",
@@ -969,32 +927,111 @@
    ],
    "spots": {}
   },
-  "word-found-problems": {
+  "word-open-existing": {
    "group": "word",
-   "shows": "What the check found, by kind, with Show me",
+   "shows": "After the check: what Citrello can fix, what needs you, and what else you can do. Nothing changes until you click",
    "size": [
     1080,
     2160
    ],
-   "spots": {}
+   "spots": {
+    "fix": [
+     711,
+     411,
+     255,
+     103
+    ],
+    "needs": [
+     75,
+     707,
+     921,
+     179
+    ],
+    "claim": [
+     729,
+     1067,
+     267,
+     103
+    ],
+    "save": [
+     827,
+     1287,
+     169,
+     103
+    ]
+   }
   },
-  "app-connect-allow": {
-   "group": "app",
-   "shows": "Connecting Claude: one button allows it and opens Citrello, signed in",
+  "word-document-check": {
+   "group": "word",
+   "shows": "See them: each correction, before anything is changed",
    "size": [
-    2560,
-    1800
+    1080,
+    2160
    ],
-   "spots": {}
+   "spots": {
+    "list": [
+     36,
+     437,
+     1008,
+     354
+    ],
+    "fix": [
+     36,
+     304,
+     255,
+     103
+    ]
+   }
   },
-  "app-connected": {
-   "group": "app",
-   "shows": "Home right after connecting Claude: import your library to check your claims",
+  "word-before-fixing": {
+   "group": "word",
+   "shows": "Before the text changes: what will happen. The library stays as it is",
    "size": [
-    2560,
-    1800
+    1080,
+    2160
    ],
-   "spots": {}
+   "spots": {
+    "track": [
+     75,
+     641,
+     54,
+     54
+    ],
+    "fix": [
+     75,
+     986,
+     930,
+     121
+    ],
+    "back": [
+     75,
+     1131,
+     930,
+     121
+    ]
+   }
+  },
+  "word-fixed": {
+   "group": "word",
+   "shows": "Fixed, with the changes tracked; saving its papers to the library is a separate button",
+   "size": [
+    1080,
+    2160
+   ],
+   "spots": {
+    "done": [
+     36,
+     132,
+     1008,
+     839
+    ],
+    "save": [
+     875,
+     668,
+     169,
+     103
+    ]
+   }
   }
  }
 }

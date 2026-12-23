@@ -42,6 +42,9 @@
   .steps .spinner { margin: 0; width: 12px; height: 12px; } .steps .n { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .kinds li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 5px 0; } .kinds b { color: var(--warn); margin-right: 5px; } .kinds b.bad { color: var(--err); } .kinds button { flex: none; font-size: 13px; }
   .dcard.warnb { border-color: var(--lemon); box-shadow: 3px 3px 0 var(--lemon); margin-right: 3px; } .dcard .wide { margin-top: 4px; }
+  .dcard h2 .v { color: var(--ok); } .dcard h3 { margin: 12px 0 2px; } .dcard .line:first-of-type { border-top: 0; }
+  .canfix { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: var(--ok-soft, #e6f1ea); border-radius: 10px; padding: 9px 10px; margin-top: 9px; } .canfix button { flex: none; }
+  .canfix .small { display: block; margin: 0; } .fixlist { list-style: none; padding: 0; margin: 10px 0 4px; font-size: 13px; } .fixlist li { padding: 6px 0; border-top: 1px solid var(--line); } .fixlist .small { display: block; margin: 0; } .will { margin: 8px 0 4px; padding-left: 18px; font-size: 13px; } .will li { padding: 2px 0; }
   .dcard.fine { display: flex; gap: 10px; align-items: center; border-color: var(--line); padding: 8px 12px; } .dcard.fine .v { font-size: 19px; } .dcard.fine b { color: var(--ok); } .dcard.fine .small { display: block; margin: 0; color: var(--muted); } .dcard.fine .x { margin-left: auto; float: none; }
   .badge { display: inline-block; background: var(--sky); color: var(--cobalt); border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
@@ -162,7 +165,7 @@
       <div id="citeFind" style="margin-top:10px"></div>
       <div id="claimOut" aria-live="polite"></div>
       <div class="wide"><button class="primary" id="claimCheck">Check the claim <span class="cost" id="claimCost">3 credits</span></button><button id="findAnother">Find another reference <span class="cost">8 credits</span></button></div>
-      <div class="card hidden" id="foreignBox" style="margin-top:14px"><b>Want to edit this citation?</b><p class="small muted">Bring the document into Citrello first.</p><button id="foreignIn">Bring it into Citrello</button></div>
+      <div class="card hidden" id="foreignBox" style="margin-top:14px"><b>Want to edit this citation?</b><p class="small muted">Checking it works already. To edit it, make this document's citations editable here. Your library stays as it is.</p><button id="foreignIn">Make them editable</button></div>
     </div></div>
 
     <!-- this document -->
