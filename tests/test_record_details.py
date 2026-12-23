@@ -115,3 +115,51 @@ def test_a_library_that_lost_the_year_gets_it_back(tmp_path, monkeypatch):
     with library.editing() as data:  # the same paper from a document that has its year
         library.add_csl(data, dict(other, issued={"date-parts": [[2011]]}))
     assert core.year_of(library.load()["items"][1]["csl"]) == "2011"
+
+
+BOOK = {"type": "edited-book", "title": ["Nonimaging Optics"], "publisher": "Elsevier", "DOI": "10.1016/b978-0-12-759751-5.x5000-3",
+        "published-print": {"date-parts": [[2005]]}}  # Elsevier's record of a book with three authors names nobody
+CLEO = "2020 Conference on Lasers and Electro-Optics (CLEO) : proceedings : San Jose, California, USA, 10-15 May 2020."
+
+
+@pytest.mark.parametrize("line", [
+    "[29] R. Winston, J. C. Miñano, and P. Benítez, Nonimaging Optics. Elsevier, 2005, pp. 1–497. doi: 10.1016/b978-0-12-759751-5.x5000-3.",
+    "Winston, R., Miñano, J.C. and Benítez, P. (2005) Nonimaging Optics. Elsevier. doi: 10.1016/b978-0-12-759751-5.x5000-3"])
+def test_your_authors_stay_when_the_publishers_record_names_nobody(line, monkeypatch):
+    monkeypatch.setattr(core, "http_json", lambda *a, **k: ({"message": BOOK}, {}))
+    r = core.resolve_reference(29, line)
+    core.assess_references([r])
+    assert [a["family"] for a in r["csl"]["author"]] == ["Winston", "Miñano", "Benítez"]
+    assert r["checks"] == []
+
+
+def test_a_documents_authors_stay_and_reach_the_library(tmp_path, monkeypatch):
+    monkeypatch.setattr(library, "HOME", str(tmp_path / "lib"))
+    monkeypatch.setattr(core, "http_json", lambda *a, **k: ({"message": BOOK}, {}))
+    record = core.crossref_to_csl(BOOK)
+    whole = dict(record, id="w", author=[person("Winston", "R."), person("Miñano", "J. C."), person("Benítez", "P.")])
+    d = docx.Document()
+    d.add_paragraph("See ")._p.append(_mendeley_cite_citation([whole], "[29]"))
+    path = str(tmp_path / "x.docx")
+    d.save(path)
+    ref = doccheck.check(path)["refs"][0]
+    assert len(ref["csl"]["author"]) == 3 and not any("No author" in c["text"] for c in ref["checks"])
+    with library.editing() as data:  # a library that has the book without them
+        data["items"].append({"id": "1", "key": "Elsevier2005", "csl": record, "projects": []})
+        library.add_csl(data, ref["csl"])
+    assert len(library.load()["items"]) == 1 and len(library.load()["items"][0]["csl"]["author"]) == 3
+
+
+def test_a_whole_proceedings_has_its_year_in_its_title():
+    for kind in ("book", "paper-conference", "article-journal", "webpage"):
+        assert core.year_of(core.with_year({"type": kind, "title": CLEO})) == "2020"
+    for title in ("Growth of conference papers from 1990 to 2020", "Vision 2020 for wind energy", "The conference series 2010-2020"):
+        assert core.year_of(core.with_year({"type": "article-journal", "title": title})) == ""
+    line = "[107] Institute of Electrical and Electronics Engineers, “" + CLEO + "”."
+    assert core.parse_reference(line)["author"] == [{"literal": "Institute of Electrical and Electronics Engineers", "family": ""}]
+
+
+def test_names_before_a_title_are_only_names():
+    assert core.names_before_title("Published in 2005 by 3 people, Nonimaging Optics", "Nonimaging Optics") == []
+    assert core.names_before_title("Nonimaging Optics. Elsevier, 2005", "Nonimaging Optics") == []
+    assert core.names_before_title("Something else", "Nonimaging Optics") == []

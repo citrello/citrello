@@ -253,6 +253,8 @@ def add_csl(data, csl, project=None, source="manual", raw=None, extra=None, key=
             ec["container-title-short"] = csl["container-title-short"]
         if core.year_of(csl) and not core.year_of(ec) and "issued" not in (existing.get("hand_fields") or []):
             ec["issued"] = csl["issued"]  # the library's copy had no year
+        if csl.get("author") and not ec.get("author") and not ec.get("editor") and "author" not in (existing.get("hand_fields") or []):
+            ec["author"] = csl["author"]  # ...or nobody's name
         return existing, False, how
     taken = {i["key"] for i in data["items"]}
     if not (key and KEY_OK_RE.match(key) and key not in taken):

@@ -167,6 +167,10 @@ def parse_name(raw):
 
 def parse_authors(seg, style):
     seg = re.sub(r"\bet al\.?", "", seg)
+    whole = _clean(seg)
+    if re.match(r"(Institute|International|National|Ministry|Department|European|World|Association|Society|Organi[sz]ation) "
+                r"(?!.*(,|\b[A-Z]\.))", whole):  # "Institute of Electrical and Electronics Engineers": one name, not two people
+        return [{"literal": whole, "family": ""}]
     if style == "apa":  # Harvard/APA: "Smith, J.A., Lee, K. and Liv Stranddorf"
         toks = [x.strip() for x in re.split(r",|;|\s+and\s+|\s*&\s*", seg) if x.strip(" .")]
         # "J.", "D.-C.", "A. M.", "D. K.", "M.Jr.", "JA" - but not short surnames like "Hu" or "Li"
@@ -192,7 +196,7 @@ def parse_authors(seg, style):
 
 def parse_reference(text):
     item = {"type": "article-journal"}
-    t = text.strip()
+    t = re.sub(r"^\[\d{1,4}\]\s+", "", text.strip())  # "[29] R. Winston, ...": its number in the list
     m = DOI_RE.search(t)
     if m:
         item["DOI"] = clean_doi(m.group(1))
@@ -553,12 +557,33 @@ def _first(v):
 
 def with_year(csl):
     """The same record with its year, when the publisher's record has none (many older conference papers): the one in
-    the conference's name ("... Specialists Conference, 2005.") or in an IEEE DOI (10.1109/iecec.1997.658216)."""
-    if not csl or year_of(csl) or csl.get("type") not in ("paper-conference", "chapter"):
+    the conference's name ("... Specialists Conference, 2005.") or in an IEEE DOI (10.1109/iecec.1997.658216). A whole
+    proceedings has it in its title ("2020 Conference on Lasers and Electro-Optics: proceedings ... 10-15 May 2020")."""
+    if not csl or year_of(csl):
+        return csl
+    title = csl.get("title") if isinstance(csl.get("title"), str) else ""
+    if re.search(r"\b(proceedings|conference|symposium|congress)\b", title, re.I):
+        years = set(re.findall(r"(?<![\d-])(?:19|20)\d{2}(?![\d-])", title))
+        if len(years) == 1:  # two different years: one of them is not its date
+            return dict(csl, issued={"date-parts": [[int(years.pop())]]})
+    if csl.get("type") not in ("paper-conference", "chapter"):
         return csl
     year = (re.search(r"^10\.1109/[a-z\-]+\.((?:19|20)\d{2})\.", csl.get("DOI") or "", re.I)
             or re.search(r"\b((?:19|20)\d{2})\b", csl.get("container-title") or ""))
     return dict(csl, issued={"date-parts": [[int(year.group(1))]]}) if year else csl
+
+
+def names_before_title(raw, title):
+    """The authors of a typed reference whose title is known: "[29] R. Winston and P. Benítez, Nonimaging Optics. ..."."""
+    words = re.findall(r"\w+", title or "")
+    m = re.search(r"\W+".join(map(re.escape, words)), raw or "", re.I) if words else None
+    if not m:
+        return []
+    seg = re.sub(r"^\s*(?:\[\d+\]|\(\d+\)|\d+[.)])\s*", "", raw[:m.start()])
+    seg = re.sub(r"\(?\b(?:19|20)\d{2}[a-z]?\b\)?\W*$", "", seg).strip(" \t,.:;\"'“”‘’(")
+    if not seg or re.search(r"\d|https?:", seg):  # more than names stands before it
+        return []
+    return parse_authors(seg, "apa" if re.match(r"(?![A-Z]\.)[^\s,]+(?: [^\s,]+)?,\s*[A-Z]\.", seg) else "ieee")
 
 
 def crossref_to_csl(m):
@@ -755,7 +780,8 @@ def resolve_reference(num, text, offline=False, email=None):
     csl, source, meta = (None, None, {}) if offline else crossref_lookup(text, parsed, email)
     if not csl:
         csl, source = parsed, "parsed"
-    return {"number": num, "raw": text, "source": source, "csl": csl, "typed": parsed, "meta": meta}
+    return {"number": num, "raw": text, "source": source, "csl": csl, "typed": parsed, "meta": meta,
+            "typed_text": True}  # typed = read from a line of text, not from a reference manager
 
 
 # --------------------------------------------------------------------------
@@ -820,6 +846,10 @@ def assess_references(refs):
             if typed_ref and tf and cf and tf[0] not in cf and cf[0] not in tf:
                 add("check", f"Authors differ from the publisher record: you had {', '.join(tf[:3])}; "
                              f"the record says {', '.join(cf[:3])}")
+            if c is not typed and not c.get("author") and not c.get("editor"):  # the record names nobody: your names stay
+                yours = names_before_title(raw, c.get("title", "")) if r.get("typed_text") else typed.get("author")
+                if yours:
+                    r["csl"] = c = dict(c, author=yours)
             ty, cy = year_of(typed), year_of(c)
             if ty and (meta.get("undated") or not cy) and c is not typed:  # the publisher's record has no date: yours stays
                 r["csl"] = c = dict(c, issued=typed["issued"])
