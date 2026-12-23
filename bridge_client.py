@@ -120,7 +120,7 @@ def put_text(path, text, token, timeout=60):
 
 def start_sign_in(email):
     """Emails a 6-digit code."""
-    return api("POST", "/api/auth/start", {"email": email})
+    return api("POST", "/api/auth/start", {"email": email, "device_name": device_name()})  # where: web, Word or desktop
 
 
 def device_name():
