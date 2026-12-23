@@ -392,3 +392,31 @@ def test_extension_list_of_papers_without_text(web):
     assert keys["Blade"] not in got and keys["Susta"] in got                     # the one with text isn't listed
     assert got[keys["Susta"]]["doi"] == "10.1016/j.renene.2016.10.066"
     assert got[keys["Susta"]]["title"] == "sustainable decommissioning of an offshore wind farm"
+
+
+def test_online_requests_in_the_browser_keep_their_time_limit():
+    """pyodide_http ignores urlopen's timeout: a server that never answers would freeze the web app."""
+    import types
+    import webapp
+    seen = []
+
+    class JsException(Exception):
+        name = "TimeoutError"
+
+    def send(request, stream=False):
+        seen.append(request.timeout)
+        if "slow" in request.url:
+            raise JsException("the operation timed out")
+        return "ok"
+    part = types.SimpleNamespace(send=send)
+    part.urlopen = lambda url, *a, **k: part.send(types.SimpleNamespace(url=url, body=None, timeout=0))
+    req = types.SimpleNamespace(OpenerDirector=type("OpenerDirector", (), {}))
+    webapp.use_time_limits(part, req)
+    assert req.urlopen("https://x.org/a", timeout=8) == "ok" and seen[-1] == 8
+    assert req.OpenerDirector().open("https://x.org/a", timeout=20) == "ok" and seen[-1] == 20
+    req.urlopen("https://x.org/a")
+    assert seen[-1] == 60                                     # never without a limit
+    req.urlopen("https://mcp.citrello.app/api/cloud/data", timeout=25)
+    assert seen[-1] == 115                                    # a whole library on a slow connection
+    with pytest.raises(TimeoutError):
+        req.urlopen("https://x.org/slow", timeout=8)

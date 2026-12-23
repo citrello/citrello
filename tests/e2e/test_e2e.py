@@ -43,7 +43,7 @@ BIB = r"""@article{topham2017,
   journal = {Renewable and Sustainable Energy Reviews}, year = {2024}, volume = {199},
   doi = {10.1016/j.rser.2024.114486}}
 @book{burton2011, title = {Wind Energy Handbook}, author = {Burton, Tony and Jenkins, Nick},
-  publisher = {Wiley}, year = {2011}}
+  publisher = {Wiley}}
 """
 
 
