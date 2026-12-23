@@ -911,7 +911,15 @@ def test_word_addin_try_it_without_an_account(tmp_path):
         page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
         page.click("#siVerify")
         expect(page.locator("#libInfo")).to_contain_text("3 references in your library", timeout=60000)
+        # back at the citation that was being checked, ready to check it; Back stays at home, also once the document
+        # has been read again
+        expect(page.locator("#pgCite")).to_be_visible()
+        expect(page.locator("#claimOut")).not_to_contain_text("needs a free Citrello account")
+        page.click("#back")
+        expect(page.locator("#pgHome")).to_be_visible()
         expect(page.locator("#demoBar")).to_be_hidden()
+        page.wait_for_function("!/Reading|Checking/.test(document.getElementById('doc').textContent)", timeout=60000)
+        page.wait_for_timeout(1000)
         expect(page.locator("#pgHome")).to_be_visible()
         expect(page.locator("#results li")).to_have_count(3, timeout=30000)
         assert not errors, errors
