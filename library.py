@@ -106,6 +106,9 @@ def load():
     data.setdefault("version", 1)
     data.setdefault("items", [])
     data.setdefault("projects", [])
+    for it in data["items"]:  # added before the year was read from the conference's name or the DOI (core.with_year)
+        if isinstance(it.get("csl"), dict) and "issued" not in (it.get("hand_fields") or []):
+            it["csl"] = core.with_year(it["csl"])
     return data
 
 
@@ -248,6 +251,8 @@ def add_csl(data, csl, project=None, source="manual", raw=None, extra=None, key=
                 and core.norm(csl.get("container-title")) == core.norm(ec.get("container-title"))
                 and "container-title-short" not in (existing.get("hand_fields") or [])):
             ec["container-title-short"] = csl["container-title-short"]
+        if core.year_of(csl) and not core.year_of(ec) and "issued" not in (existing.get("hand_fields") or []):
+            ec["issued"] = csl["issued"]  # the library's copy had no year
         return existing, False, how
     taken = {i["key"] for i in data["items"]}
     if not (key and KEY_OK_RE.match(key) and key not in taken):

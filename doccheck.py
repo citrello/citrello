@@ -430,7 +430,7 @@ def check(path, offline=False, email=None, progress=None):
                 if ident not in order:
                     order.append(ident)
         for n, ident in enumerate(order, 1):
-            c = dict(fields["items"][ident])
+            c = dict(core.with_year(fields["items"][ident]))
             for role in ("author", "editor"):
                 if isinstance(c.get(role), list):
                     c[role] = core.whole_names(c[role])
