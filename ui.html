@@ -1129,7 +1129,9 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(data.error || r.statusText);
   return data;
 }
-const post = (path, body) => api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+// a sign-up says where they found Citrello, as one word (site/public/from.js)
+const withFrom = (path, body) => /^\/api\/account\/(verify|google)$/.test(path) && window.citrelloFrom ? {...body, from: window.citrelloFrom()} : body || {};
+const post = (path, body) => api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(withFrom(path, body))});
 // anonymous feature counts (usage.py): only the feature's name, counted on this computer; off with the usage switch
 const track = (name) => { post("/api/usage/feature", {name}).catch(() => {}); };
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
