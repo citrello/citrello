@@ -12,11 +12,12 @@ def read(name):
 
 
 def test_the_store_comes_first_then_the_way_for_university_laptops():
-    """Citrello is in Microsoft's add-in store since 23 Dec 2026. Where a university turns add-ins off, the page gives
-    one way only: Word on the web with a personal account (Armin's choice; the by-hand pages stay at their addresses)."""
+    """Citrello is in Microsoft's add-in store since 23 Dec 2026. Where a university turns add-ins off, the page says
+    how to get the store back: a personal account inside Word (Armin found it works; the by-hand pages stay at their
+    addresses)."""
     html = read("index.html")
     assert "Coming soon" not in html and html.index('id="add"') < html.index('id="university"')
-    assert "personal Microsoft account" in html and "/word/windows" not in html and "/word/mac" not in html
+    assert "personal Microsoft account" in html and "optional connected experiences" in html and "/word/windows" not in html and "/word/mac" not in html
     for slug in ("web", "windows", "mac"):
         assert 'href="/word/#add"' in read(slug + ".html")
 
