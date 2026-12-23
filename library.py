@@ -456,7 +456,13 @@ def resolve_clip(url, title="", meta=None, selection="", email=None):
         except Exception:
             doi = None
     if doi:
-        return resolve("doi:" + doi, email=email)
+        rec = resolve("doi:" + doi, email=email)
+        if not rec["csl"].get("title"):  # Crossref didn't answer: the page itself says what the paper is
+            csl, scholarly = _csl_from_meta(meta, title, url)
+            if scholarly and csl.get("title"):
+                rec["csl"] = {**csl, **{k: v for k, v in rec["csl"].items() if v}, "DOI": doi}
+                core.assess_references([rec])
+        return rec
     csl, scholarly = _csl_from_meta(meta, title, url)
     if not csl.get("title"):
         raise ValueError("No paper details were found on this page. Select the reference text and click the button again.")

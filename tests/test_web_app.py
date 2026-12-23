@@ -695,7 +695,7 @@ def test_web_app_full_texts(browser_name, tmp_path):
 
         # many PDFs at once: matched, or said that they fit nothing
         tab(page, "papers")  # its own tab in the sidebar
-        expect(page.locator("#ftSumText")).to_contain_text("None of your 2 references", timeout=30000)
+        expect(page.locator("#ftSumText")).to_contain_text("None of your 2 references", timeout=90000)  # after the online lookups, slow on a bad day
         expect(page.locator("#ftMissing .ftrow")).to_have_count(2)
         page.uncheck("#ftAdd")
         page.set_input_files("#ftFiles", [pdfs["topham.pdf"], pdfs["bees.pdf"]])
