@@ -266,6 +266,59 @@ def test_word_addin_brings_in_a_document_typed_by_hand(tmp_path):
         b.close()
 
 
+def test_word_addin_converts_a_long_document_in_groups(tmp_path):
+    """34 paragraphs: few trips to Word, every citation converted and the text as it was, also when Word refuses a
+    group (then one by one). Meanwhile the panel shows what can be done next."""
+    import docx
+    from playwright.sync_api import expect, sync_playwright
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    d = docx.Document()
+    for i in range(34):
+        d.add_paragraph(f"Statement number {i} about costs " + ("(Topham and McMillan, 2017)." if i % 2 else "(Vetters, 2024)."))
+    d.add_heading("References", level=1)
+    d.add_paragraph("Topham, E. and McMillan, D. (2017). Sustainable decommissioning of an offshore wind farm. "
+                    "Renewable Energy, 102, 470-480. https://doi.org/10.1016/j.renene.2016.10.066")
+    d.add_paragraph("Vetters, J. (2024). Sailing through end-of-life challenges.")
+    path = str(tmp_path / "long.docx")
+    d.save(path)
+    errors = []
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        for refuse in (False, True):
+            page = b.new_page(viewport={"width": 360, "height": 620})
+            page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"{BASE}/word/taskpane.html")
+            page.evaluate("d => __doc.load(d)", word_document(path))
+            page.click("#tryDemo", timeout=90000)
+            page.wait_for_selector("#opGo", timeout=120000)
+            page.evaluate("window.__syncMs = 150")
+            before = page.evaluate("__doc.syncs()")
+            if refuse:
+                page.evaluate("window.__failSync = () => __doc.syncs() === %d" % (before + 6))
+            page.click("#opGo")
+            tour = page.locator("#opening .tour")
+            expect(tour).to_be_visible()
+            if not refuse:
+                page.wait_for_function("/\\d+ of 34/.test(document.getElementById('opStep').textContent)", timeout=60000)
+                expect(tour).to_have_count(1)                                        # not started again at each step
+                page.wait_for_timeout(300)
+                page.screenshot(path=os.path.join(shots, "word-bringing-in.png"))
+            page.wait_for_selector(".op.done", timeout=60000)
+            expect(tour).to_have_count(0)
+            expect(page.locator("#opening")).to_contain_text("34 citations are now Citrello's")
+            text = page.evaluate("__doc.text()")
+            for i in range(34):
+                who = "(Topham & McMillan, 2017)" if i % 2 else "(Vetters"
+                assert f"Statement number {i} about costs {who}" in text, text[:3000]
+            trips = page.evaluate("__doc.syncs()") - before
+            print("trips to Word:", trips)
+            assert trips < (45 if refuse else 30)
+            page.close()
+        assert not errors, errors
+        b.close()
+
+
 def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
     from playwright.sync_api import expect, sync_playwright
     email = f"word-{int(time.time())}@example.com"

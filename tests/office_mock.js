@@ -166,6 +166,7 @@
     getOoxml() { return { value: paraXml[this.k] || "" }; }
   }
   let tracking = "Off";
+  let syncs = 0;              // the trips to Word (each takes long in the real one)
   const ctx = {
     document: {
       get changeTrackingMode() { return tracking; },
@@ -188,7 +189,8 @@
         return { items: segs.filter((s) => s.k === "cc").map((s) => new CC(s)), load() { return this; } };
       },
     },
-    sync: () => new Promise((r) => setTimeout(r, 1)),
+    sync: () => { syncs++; if (window.__failSync && window.__failSync()) return Promise.reject(new Error("RequestPayloadSizeLimitExceeded"));
+                  return new Promise((r) => setTimeout(r, window.__syncMs || 1)); },
   };
 
   window.Word = { run: async (fn) => fn(ctx) };
@@ -211,6 +213,7 @@
   // for tests
   setCursor(0);
   window.__doc = {
+    syncs: () => syncs,
     type(t) {
       if (inCC) setCursor(startOf(inCC) + segLen(inCC));
       new Range(cursorPos(), cursorPos()).insertText(t, "End"); fire();

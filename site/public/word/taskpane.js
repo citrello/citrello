@@ -777,7 +777,10 @@
   }
   async function bringIn(lib, convert, tracked) {
     opening = "busy"; drawOpening();
-    const step = (t) => { $("opening").innerHTML = `<h2>Bringing it into Citrello</h2>${spin(t)}`; };
+    $("opening").innerHTML = '<h2>Bringing it into Citrello</h2><div id="opStep"></div>';
+    const step = (t) => { $("opStep").innerHTML = spin(t); };
+    let stopTour = () => {};
+    if (convert) try { stopTour = window.citrelloTour($("opening")); } catch { /* the work goes on without it */ }
     const out = { added: 0, done: 0, missing: 0, convert };
     try {
       if (lib) { step("Adding the papers to your library…"); out.added = await addPapers(null, docName()); }
@@ -787,6 +790,7 @@
       docBusy = false; opening = "found";
       say("Couldn't finish: " + e.message);
     }
+    stopTour();
     drawOpening(); renderDoc();
     stayHome = true;  // the result shows, also when the cursor is in a citation
     await updateContext().catch(() => {});
@@ -1127,13 +1131,32 @@
           ccs.items.filter((c) => (c.tag || "").toUpperCase().startsWith(bib.tag)).forEach((c) => { c.tag = BIB; c.title = "Citrello reference list"; });
         }
         await ctx.sync();
-        for (const t of docPlan.paragraphs) {
-          const p = find(t);
-          if (!p) { missing += t.count; continue; }
-          const ox = p.getOoxml(); await ctx.sync();
-          const r = await post("/api/word-addin/convert", { id: docCheck, ooxml: ox.value });
-          if (r.count) { p.getRange("Content").insertOoxml(r.ooxml, "Replace"); await ctx.sync(); done += r.count; }
-          step(`Making the citations Citrello's… ${done} of ${docPlan.citations}`);
+        // Each wait for Word takes long, so paragraphs go in groups. A group Word refuses (too large) goes one by one.
+        const together = async (list, fn) => {
+          try { const out = list.map(fn); await ctx.sync(); return out; } catch (e) {
+            if (list.length === 1) throw e;
+            const out = [];
+            for (const x of list) { out.push(fn(x)); await ctx.sync(); }
+            return out;
+          }
+        };
+        const todo = [];
+        for (const t of docPlan.paragraphs) { const p = find(t); if (p) todo.push(p); else missing += t.count; }
+        for (let i = 0; i < todo.length; i += 10) {
+          const group = todo.slice(i, i + 10), read = await together(group, (p) => p.getOoxml());
+          let put = [], size = 0;
+          const write = async () => {
+            if (put.length) await together(put, (x) => x.p.getRange("Content").insertOoxml(x.ooxml, "Replace"));
+            done += put.reduce((n, x) => n + x.count, 0); put = []; size = 0;
+            step(`Making the citations Citrello's… ${done} of ${docPlan.citations}`);
+          };
+          for (let j = 0; j < group.length; j++) {
+            const r = await post("/api/word-addin/convert", { id: docCheck, ooxml: read[j].value });
+            if (!r.count) continue;
+            if (size && size + r.ooxml.length > 2e6) await write();  // Word on the web takes 5 MB at a time
+            put.push({ p: group[j], ooxml: r.ooxml, count: r.count }); size += r.ooxml.length;
+          }
+          await write();
         }
         step("Updating the citations and the reference list…");
         if (canTrack && tracked) { doc.changeTrackingMode = "TrackAll"; await ctx.sync(); }
