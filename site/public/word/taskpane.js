@@ -974,7 +974,7 @@
     });
     for (const ref of r.refs) {
       if (ref.reliability !== "problem" && ref.reliability !== "check") continue;
-      const left = (ref.checks || []).filter((c) => keep(c.text) && !/^Web page \/ grey/.test(c.text));  // (nothing to do about that)
+      const left = (ref.checks || []).filter((c) => keep(c.text) && !/^(Web page \/ grey|No DOI$)/.test(c.text));  // (nothing to do about that: it was looked for)
       if (!left.length && (ref.checks || []).length) continue;
       const what = left.map((c) => c.text.replace(/([^.!?)])$/, "$1.")).join(" ");
       issues.push({ level: ref.reliability, text: `[${ref.number}] ${ref.authors || cutTitle(ref.title)}${ref.year ? " (" + ref.year + ")" : ""}: ${what || titleText(ref.title)}`,

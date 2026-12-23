@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("CITRELLO_BRIDGE_E2E") != "1" or 
 
 import saved_lookups  # noqa: E402
 import test_bridge_e2e as B  # noqa: E402  (its OAuth helpers)
-from test_web_app import skip_welcome, BROWSERS, LOAD, LATEX_BIB  # noqa: E402
+from test_web_app import skip_welcome, BROWSERS, LOAD, bridge_blip, LATEX_BIB  # noqa: E402
 
 BASE = os.environ.get("CITRELLO_WEB_CHECK", "").rstrip("/")
 
@@ -478,7 +478,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
     with sync_playwright() as pw:
         b = getattr(pw, browser_name).launch()
         page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
-        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("pageerror", lambda e: None if bridge_blip(e) else errors.append(str(e)))
         page.on("dialog", on_dialog)
         open_app(page)
         page.click('.side button.navb[data-tab="library"]')
@@ -493,6 +493,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         # signing out: saved to the account, then gone from this browser
         with page.expect_navigation(timeout=60000):  # it saves, empties this browser and reloads
             sign_out(page)
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)  # (leaving mid-load is an error in WebKit)
         open_app(page)  # (again with the local server: the page's own reload goes to the real one)
         expect(library_count(page)).to_have_count(0, timeout=30000)
         assert cloud_items(page, first)["items"] == 2
@@ -504,6 +505,7 @@ def test_other_account_in_the_same_browser(browser_name, tmp_path):
         assert not dialogs, dialogs
         with page.expect_navigation(timeout=60000):  # it saves, empties this browser and reloads
             sign_out(page)
+        page.wait_for_selector("#webCover", state="detached", timeout=LOAD)  # (leaving mid-load is an error in WebKit)
         open_app(page)  # (again with the local server: the page's own reload goes to the real one)
 
         # the first account again: its library comes back, also when a sync that began before the sign-in (and saw

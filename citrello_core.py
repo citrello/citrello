@@ -551,6 +551,16 @@ def _first(v):
     return (v[0] if v else "") if isinstance(v, list) else (v or "")
 
 
+def with_year(csl):
+    """The same record with its year, when the publisher's record has none (many older conference papers): the one in
+    the conference's name ("... Specialists Conference, 2005.") or in an IEEE DOI (10.1109/iecec.1997.658216)."""
+    if not csl or year_of(csl) or csl.get("type") not in ("paper-conference", "chapter"):
+        return csl
+    year = (re.search(r"^10\.1109/[a-z\-]+\.((?:19|20)\d{2})\.", csl.get("DOI") or "", re.I)
+            or re.search(r"\b((?:19|20)\d{2})\b", csl.get("container-title") or ""))
+    return dict(csl, issued={"date-parts": [[int(year.group(1))]]}) if year else csl
+
+
 def crossref_to_csl(m):
     """Crossref /works record -> CSL-JSON (the subset Mendeley uses)."""
     people = lambda lst: [{"family": p["family"], "given": p.get("given", "")} if p.get("family")
@@ -565,7 +575,7 @@ def crossref_to_csl(m):
            "container-title-short": _first(m.get("short-container-title"))}
     if date:
         csl["issued"] = {"date-parts": date}
-    return trim_csl(csl)
+    return with_year(trim_csl(csl))
 
 
 def crossref_meta(m):
@@ -575,6 +585,7 @@ def crossref_meta(m):
     return {"retracted": any("retraction" in u for u in updates) or bool(re.match(r"^\s*retracted\b", title, re.I)),
             "is_notice": any("retraction" in u.get("type", "") for u in m.get("update-to") or [])
                          or bool(re.match(r"^\s*(retraction|withdrawal)( notice)?\s*[:\-]", title, re.I)),
+            "undated": not any(m.get(k, {}).get("date-parts", [[None]])[0][0] for k in ("issued", "published-print", "published-online")),
             "preprint": m.get("type") == "posted-content" or m.get("subtype") == "preprint",
             "corrected": any(u in ("correction", "erratum", "corrigendum") for u in updates)}
 
@@ -588,7 +599,7 @@ def _doi_org_csl(doi, headers):
     h = dict(headers, Accept="application/vnd.citationstyles.csl+json")
     try:
         csl, _ = http_json(DOI_ORG + "/" + urllib.parse.quote(doi, safe="/"), h)
-        return (trim_csl(csl), "found") if isinstance(csl, dict) and csl.get("title") else (None, "unknown")
+        return (with_year(trim_csl(csl)), "found") if isinstance(csl, dict) and csl.get("title") else (None, "unknown")
     except urllib.error.HTTPError as e:
         return None, "missing" if e.code == 404 else "unknown"
 
@@ -810,6 +821,9 @@ def assess_references(refs):
                 add("check", f"Authors differ from the publisher record: you had {', '.join(tf[:3])}; "
                              f"the record says {', '.join(cf[:3])}")
             ty, cy = year_of(typed), year_of(c)
+            if ty and (meta.get("undated") or not cy) and c is not typed:  # the publisher's record has no date: yours stays
+                r["csl"] = c = dict(c, issued=typed["issued"])
+                cy = ty
             if ty and cy and ty != cy:
                 add("check", f"Year differs: you wrote {ty}, the publisher record says {cy}"
                              + (" (often online vs print date)" if abs(int(ty) - int(cy)) == 1 else ""))
