@@ -24,14 +24,14 @@
   </nav></header>
 <main class="wrap narrow policy">
 <h1 id="tTitle">Thank you</h1>
-<p id="tText">Your plan is ready. Its credits appear in Citrello by themselves within a minute: in Word, in the web app and in the desktop app.</p>
+<p id="tText">Your plan is ready. Its credits appear in Citrello by themselves within a minute: in the web app and in Word.</p>
 <p>You can close this tab and go back to what you were writing.</p>
 <p><a class="btn" href="/app/">Open Citrello</a></p>
 <p class="date">Manage your plan (switch, change card, cancel) any time with "Manage plan" next to your credits in Citrello. Questions: <a href="mailto:hello@citrello.app">hello@citrello.app</a>.</p>
 <script>
 (() => {
   const q = new URLSearchParams(location.search), set = (id, t) => { document.getElementById(id).textContent = t; };
-  const ready = (n, c) => set("tText", `Your ${n} plan is ready: ${c} credits a month. They appear in Citrello by themselves within a minute: in Word, in the web app and in the desktop app.`);
+  const ready = (n, c) => set("tText", `Your ${n} plan is ready: ${c} credits a month. They appear in Citrello by themselves within a minute: in the web app and in Word.`);
   if (q.get("cancelled")) { set("tTitle", "No payment made"); set("tText", "You left Stripe's page before paying, so nothing was charged. You can choose a plan again any time from Citrello."); }
   else if (q.get("managed")) { set("tTitle", "All set"); set("tText", "Your changes are saved. Citrello shows them by itself within a minute."); }
   else if (q.get("plan") === "researcher") ready("Researcher", "4,000");
