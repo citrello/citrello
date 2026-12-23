@@ -945,17 +945,17 @@
      75,
      707,
      921,
-     179
+     99
     ],
     "claim": [
      729,
-     1067,
+     1060,
      267,
      103
     ],
     "save": [
      827,
-     1287,
+     1280,
      169,
      103
     ]
@@ -985,7 +985,7 @@
   },
   "word-before-fixing": {
    "group": "word",
-   "shows": "Before the text changes: what will happen. The library stays as it is",
+   "shows": "Before the text changes: what will happen. The library stays as it is unless you tick it",
    "size": [
     1080,
     2160
@@ -999,13 +999,13 @@
     ],
     "fix": [
      75,
-     986,
+     1168,
      930,
      121
     ],
     "back": [
      75,
-     1131,
+     1312,
      930,
      121
     ]
