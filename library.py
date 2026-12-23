@@ -1260,8 +1260,9 @@ def repair_verified():
     return fixed
 
 
-def verify(keys=None, include_verified=False, email=None, progress=None):
-    """Verify library items (all, or the given keys). Saves after each item.
+def verify(keys=None, include_verified=False, email=None, progress=None, seconds=None):
+    """Verify library items (all, or the given keys). Saves after each item. After `seconds` it stops before the next
+    item, and "remaining_keys" lists the ones not looked at.
 
     Returns {"checked", "verified", "check", "problem", "not_found", "changed": [{key, changes}]}.
     """
@@ -1271,8 +1272,11 @@ def verify(keys=None, include_verified=False, email=None, progress=None):
              and (include_verified or it.get("reliability") != "verified")]
     out = {"checked": 0, "verified": 0, "check": 0, "problem": 0, "not_found": 0, "changed": [], "problems": [],
            "to_check": len(items), "stopped": None, "repaired": repaired}
-    failures = 0
+    failures, started = 0, time.monotonic()
     for i, it in enumerate(items, 1):
+        if seconds is not None and i > 1 and time.monotonic() - started > seconds:
+            out["remaining_keys"] = [x["key"] for x in items[i - 1:]]
+            break
         if progress:
             progress(i, len(items), it["key"])
         try:
