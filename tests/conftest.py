@@ -14,3 +14,11 @@ os.environ["CITRELLO_DOIORG"] = "http://127.0.0.1:9"
 os.environ["CITRELLO_ACCOUNT_FILE"] = os.path.join(_tmp, "account.json")
 os.environ["CITRELLO_INSTALL_FILE"] = os.path.join(_tmp, "install.json")  # usage and feature counts
 os.environ.setdefault("CITRELLO_BRIDGE", "http://127.0.0.1:9")  # the end-to-end test sets a real one
+
+if os.environ.get("CITRELLO_WEB_CHECK") and not os.environ.get("CITRELLO_LIVE_LOOKUPS"):
+    try:  # the browser tests: Crossref's and doi.org's answers as saved in tests/saved_lookups
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import saved_lookups
+        saved_lookups.install()
+    except ImportError:
+        pass  # no Playwright: the browser tests skip
