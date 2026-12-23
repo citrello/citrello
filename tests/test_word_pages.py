@@ -1,4 +1,4 @@
-"""citrello.app/word: a page with three cards, and one page per Word (web, Windows, Mac) with its steps and what to do
+"""citrello.app/word: how to add it from Microsoft's store and on university laptops, and one page per Word (web, Windows, Mac) with the steps by hand and what to do
 when something goes wrong (add-ins greyed out above all)."""
 import os
 import re
@@ -11,16 +11,12 @@ def read(name):
         return f.read()
 
 
-def test_hub_links_the_three_words():
+def test_the_store_comes_first_then_the_way_for_university_laptops():
+    """Citrello is in Microsoft's add-in store since 23 Dec 2026. Where a university turns add-ins off, the page gives
+    one way only: Word on the web with a personal account (Armin's choice; the by-hand pages stay at their addresses)."""
     html = read("index.html")
-    for slug in ("web", "windows", "mac"):
-        assert f'href="/word/{slug}"' in html and os.path.exists(os.path.join(WORD, slug + ".html"))
-
-
-def test_the_store_comes_first():
-    """Citrello is in Microsoft's add-in store since 23 Dec 2026: adding it by hand is the way for when that's off."""
-    html = read("index.html")
-    assert "Coming soon" not in html and html.index('id="add"') < html.index('href="/word/web"')
+    assert "Coming soon" not in html and html.index('id="add"') < html.index('id="university"')
+    assert "personal Microsoft account" in html and "/word/windows" not in html and "/word/mac" not in html
     for slug in ("web", "windows", "mac"):
         assert 'href="/word/#add"' in read(slug + ".html")
 
