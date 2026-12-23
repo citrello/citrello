@@ -73,6 +73,24 @@ def answer(route):
     route.fulfill(status=a["status"], headers={**CORS, "content-type": a["type"] or "application/json"}, body=a["body"])
 
 
+contexts = []  # the open browser contexts, so while_answering can keep their lookups moving
+
+
+def while_answering(fn):
+    """Run fn (a request to the bridge that the browser tab answers) without stopping the saved answers: Playwright
+    hands them over on the test's own thread, so a test that just waited for fn would wait for ever if the tab looks
+    something up."""
+    pages = [p for c in contexts for p in c.pages]
+    if not pages:
+        return fn()
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        job = pool.submit(fn)
+        while not job.done():
+            pages[0].wait_for_timeout(50)
+        return job.result()
+
+
 def install():
     """Every browser context opened from now on uses the saved answers (Browser.new_page opens a context too)."""
     from playwright.sync_api import Browser
@@ -83,6 +101,8 @@ def install():
     def with_answers(self, **kw):
         ctx = new_context(self, **kw)
         ctx.route(HOSTS, answer)
+        contexts.append(ctx)
+        ctx.on("close", lambda *_: contexts.remove(ctx) if ctx in contexts else None)
         return ctx
 
     def new_page(self, **kw):
