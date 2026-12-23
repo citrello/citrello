@@ -263,6 +263,10 @@ manifest: `site/public/word/manifest.xml` (id ef6ca1ae-67cf-48fb-89a7-189c074612
   (`/api/clip/missing`, cached 5 min, only from an already-open Citrello tab): DOI from citation tags or the address,
   else the citation title. Match: orange "+" badge and a box on the page, "Add its text" (grab or linked PDF →
   `/api/clip/fulltext`). Privacy page and store listing updated. Needs the extension republished to reach people.
+- **Sign-in steps (24 Dec 2026):** `/admin/signins` and the dashboard's "Sign-ins that stopped": who asked for a code by
+  email and has no account yet (address masked, about a day), where, whether the email went out, wrong codes; and daily
+  totals of each step (`usage_counts` `signin:<step>:<place>`). Google sign-ins aren't in it. `/api/oa-pdf` gives up
+  after 20 seconds, so a repository that never answers doesn't hold the app up.
 - **What to check, by kind (23 Dec 2026):** the Word panel's card and "This document" show one line for each kind of
   problem (`KINDS` in taskpane.js, a colour each, a count), with ⚠ on references not found online and retracted papers.
   A citation whose paper wasn't found online (`missing` in the plan's `papers`) has a red box: find another in the

@@ -782,10 +782,12 @@ async function oaPdf(request, env) {
   const d = await up.json();
   const urls = [...new Set([d.best_oa_location, ...(d.oa_locations || [])]
     .filter((l) => l && l.url_for_pdf).map((l) => l.url_for_pdf))].slice(0, 4);
+  const end = AbortSignal.timeout(20000);  // a site that never answers: the app's library waits for this, so not for long
   for (const u of urls) {
+    if (end.aborted) break;
     try {
       if (!/^https?:\/\//.test(u)) continue;
-      const r = await fetch(u, { headers: { "User-Agent": OA_UA, Accept: "application/pdf" }, redirect: "follow" });
+      const r = await fetch(u, { headers: { "User-Agent": OA_UA, Accept: "application/pdf" }, redirect: "follow", signal: end });
       if (!r.ok) continue;
       const buf = await r.arrayBuffer();
       if (buf.byteLength > 40e6 || new TextDecoder().decode(new Uint8Array(buf.slice(0, 5))) !== "%PDF-") continue;
@@ -1139,6 +1141,26 @@ async function byAi(env, all, d1, d7, d30) {
       since: (await env.DB.prepare("SELECT MIN(day) AS d FROM tool_calls_ai").first() || {}).d || null,
     };
   } catch (e) { console.error("by_ai", e && e.message); return null; }
+}
+
+// Sign-ins that didn't finish (the last day or so; older codes are deleted), and each step's count per day (kept). The
+// address is masked: what matters is when, where, whether the email went out, and what happened then.
+async function adminSignins(request, env) {
+  requireReader(request, env);
+  const { results } = await env.DB.prepare(`SELECT l.*, ${TEST_EMAIL_SQL} AS test, EXISTS (SELECT 1 FROM users u WHERE u.email = l.email) AS has_account
+      FROM login_codes l WHERE l.code_hash != '' ORDER BY l.expires_at DESC LIMIT 200`).all();
+  const steps = (await env.DB.prepare("SELECT day, what, n FROM usage_counts WHERE what LIKE 'signin:%' ORDER BY day, what").all()).results;
+  const iso = (t) => t ? new Date(t * 1000).toISOString() : null;
+  return json({
+    unfinished: results.map((r) => {
+      const [who, domain] = String(r.email).split("@");
+      return { who: `${who.slice(0, 2)}…(${who.length})`, domain, test: !!r.test, has_account: !!r.has_account, place: r.place,
+               last_code_at: iso(r.sent_at || r.expires_at - LOGIN_CODE_TTL), first_code_at: iso(r.window_start),
+               codes_that_hour: r.sent_count, wrong_codes: r.attempts, email_sent: r.email_ok === null ? null : !!r.email_ok,
+               still_valid: r.expires_at > now() };
+    }),
+    steps: steps.map((r) => { const [, step, place] = r.what.split(":"); return { day: r.day, step, place, n: r.n }; }),
+  });
 }
 
 // The newest accounts, for the dashboard: who signed up, when, and whether they use Citrello with their AI or a plan.

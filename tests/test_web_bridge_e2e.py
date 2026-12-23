@@ -181,7 +181,7 @@ def test_find_free_full_texts_in_the_browser(browser_name, tmp_path):
         page.wait_for_timeout(8000)  # the third one, if it is free now
         paywalled = "2 of 3" in page.locator("#ftSumText").inner_text()
         page.click('.side button.navb[data-tab="library"]')
-        expect(page.locator('#libRows .ref[data-sel="vetters2024"] .ftmark')).to_be_visible()
+        expect(page.locator('#libRows .ref[data-sel="vetters2024"] .ftmark')).to_be_visible(timeout=40000)  # (still looking for the third one)
         expect(page.locator('#libRows .ref[data-sel="plos2007"] .ftmark')).to_be_visible()
         expect(page.locator('#libRows .ref[data-sel="lecun2015"] .ftmark')).to_have_count(0 if paywalled else 1)
         assert not errors, errors
