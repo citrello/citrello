@@ -319,6 +319,47 @@ def test_word_addin_converts_a_long_document_in_groups(tmp_path):
         b.close()
 
 
+def test_word_addin_finds_paragraphs_word_shows_differently(tmp_path):
+    """Word's text of a paragraph can differ from the file's (an equation in it): the words beside its citation find
+    it. What still can't be matched is listed with "Show me", and stays as it was."""
+    import docx
+    from playwright.sync_api import expect, sync_playwright
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    d = docx.Document()
+    d.add_paragraph("The efficiency follows from the band gap and the temperature of the cell (Topham and McMillan, 2017).")
+    d.add_paragraph("A second statement about the costs of turbines and of their blades (Vetters, 2024).")
+    d.add_paragraph("Short one (Vetters, 2024).")
+    d.add_heading("References", level=1)
+    d.add_paragraph("Topham, E. and McMillan, D. (2017). Sustainable decommissioning of an offshore wind farm. "
+                    "Renewable Energy, 102, 470-480. https://doi.org/10.1016/j.renene.2016.10.066")
+    d.add_paragraph("Vetters, J. (2024). Sailing through end-of-life challenges.")
+    path = str(tmp_path / "equation.docx")
+    d.save(path)
+    word = word_document(path)
+    word["paragraphs"][0]["text"] = word["paragraphs"][0]["text"].replace("The efficiency", "The efficiency \U0001d702 = J V F / P")
+    word["paragraphs"][2]["text"] = "Quite short one (Vetters, 2024)."
+    errors = []
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 360, "height": 900})
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{BASE}/word/taskpane.html")
+        page.evaluate("d => __doc.load(d)", word)
+        page.click("#tryDemo", timeout=90000)
+        page.click("#opGo", timeout=120000)
+        op = page.locator("#opening")
+        expect(op).to_contain_text("1 citation wasn't changed", timeout=60000)
+        expect(op).to_contain_text("2 citations are now Citrello's")
+        expect(op.locator("[data-lost]")).to_have_count(1)
+        expect(op).to_contain_text("Short one")
+        page.screenshot(path=os.path.join(shots, "word-not-changed.png"))
+        text = page.evaluate("__doc.text()")
+        assert "temperature of the cell (Topham & McMillan, 2017)" in text and "Quite short one (Vetters, 2024)." in text
+        assert not errors, errors
+        b.close()
+
+
 def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
     from playwright.sync_api import expect, sync_playwright
     email = f"word-{int(time.time())}@example.com"

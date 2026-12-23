@@ -275,3 +275,21 @@ def test_unmatched_typed_citations(tmp_path, lib):
     d.add_paragraph("Nothing cited yet.")
     d.save(path)
     assert docconvert.look(path) == {"foreign": False, "own": False}
+
+
+def test_a_text_box_in_a_paragraph_is_not_its_text(tmp_path, lib):
+    """A figure's caption in a text box is anchored in a paragraph: Word's paragraph.text doesn't have it."""
+    from docx.oxml import parse_xml
+    d = docx.Document()
+    p = d.add_paragraph("Decommissioning is costly ")
+    add_field(p, csl_field([TOPHAM], zotero=True), "(Topham, 2017)")
+    p.add_run()._r.append(parse_xml(
+        '<w:pict xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:v="urn:schemas-microsoft-com:vml">'
+        '<v:shape><v:textbox><w:txbxContent><w:p><w:r><w:t>Figure 1: a caption</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict>'))
+    p.add_run(" today.")
+    path = str(tmp_path / "box.docx")
+    d.save(path)
+    _, summary = docconvert.make_plan(path, doccheck.check(path, offline=True))
+    assert [t["sig"] for t in summary["paragraphs"]] == ["decommissioningiscostlytopham2017today"]
+    cite = summary["paragraphs"][0]["cites"][0]
+    assert cite["before"] == "Decommissioning is costly " and cite["text"] == "(Topham, 2017)"
