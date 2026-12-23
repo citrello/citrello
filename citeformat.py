@@ -215,13 +215,28 @@ def _csl_for_citeproc(csl, key, initials=True):
         c["type"] = "article-journal"
     for role in ("author", "editor"):
         if role in c:
-            c[role] = [{k: v for k, v in p.items() if k in ("family", "given", "literal")} for p in c[role]]
+            c[role] = [{k: v for k, v in p.items() if k in ("family", "given", "literal", *core.PARTICLES)} for p in c[role]]
             c[role] = core.tidy_people(c[role])  # also for references saved before the tidying existed
             if initials:
                 for p in c[role]:
                     if p.get("given"):
                         p["given"] = _initial_after_hyphen(p["given"])
     return c
+
+
+_LEAD_RE = re.compile(r"^(?P<lead>.+?)(?P<mid>\.? \([^()]*\)\. )(?P<rest>.+)$", re.S)
+
+
+def _title_once(entry):
+    """A work without an author is listed under its title, which then isn't given again (the CSL rule; citeproc-py
+    repeats it): "Annual report. (2020). Annual report. IEA." -> "Annual report. (2020). IEA." """
+    m = _LEAD_RE.match(entry)
+    if not m:
+        return entry
+    bare = lambda t: re.sub(r"<[^>]+>", "", t).strip().rstrip(".")  # noqa: E731
+    lead, rest = bare(m["lead"]), m["rest"]
+    again = re.match(r"((?:<[^>]+>)*)" + re.escape(lead) + r"((?:</[^>]+>)*)\. (?=\S)", rest) if len(lead) > 3 else None
+    return m["lead"] + m["mid"] + rest[again.end():] if again else entry
 
 
 class Renderer:
@@ -273,7 +288,7 @@ class Renderer:
             s = str(e)
             s = re.sub(r"^(\[\d+\]|\(\d+\)|\d+\.)(?=\S)", r"\1 ", s)  # "[1]Title" -> "[1] Title"
             s = re.sub(r"^<sup>(\d+)</sup>(?=\S)", r"\1. ", s)
-            entries.append(s)
+            entries.append(_title_once(s))
         return entries
 
 

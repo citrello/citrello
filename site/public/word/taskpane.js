@@ -962,6 +962,7 @@
     });
     if (!found) say("Citrello couldn't find it in the text. Was the document edited since the check?");
   }
+  const cutTitle = (t) => { t = titleText(t || ""); return t.length > 45 ? t.slice(0, 44).trim() + "…" : t; };
   function problemsHtml() {
     const r = docReport, converted = docPlan && docPlan.converted;
     let fixed = 0;
@@ -973,10 +974,10 @@
     });
     for (const ref of r.refs) {
       if (ref.reliability !== "problem" && ref.reliability !== "check") continue;
-      const left = (ref.checks || []).filter((c) => keep(c.text));
+      const left = (ref.checks || []).filter((c) => keep(c.text) && !/^Web page \/ grey/.test(c.text));  // (nothing to do about that)
       if (!left.length && (ref.checks || []).length) continue;
-      const what = left.map((c) => c.text).join(" ");
-      issues.push({ level: ref.reliability, text: `[${ref.number}] ${ref.authors || ""}${ref.year ? " (" + ref.year + ")" : ""}: ${what || titleText(ref.title)}`,
+      const what = left.map((c) => c.text.replace(/([^.!?)])$/, "$1.")).join(" ");
+      issues.push({ level: ref.reliability, text: `[${ref.number}] ${ref.authors || cutTitle(ref.title)}${ref.year ? " (" + ref.year + ")" : ""}: ${what || titleText(ref.title)}`,
         at: { ref: true, id: ref.manager_id, doi: (ref.csl || {}).DOI || ref.doi || "", raw: ref.raw || "" } });
     }
     const fixedNote = fixed ? '<p class="small" style="color:var(--ok)">✓ Fixed while converting: duplicate references merged into one, and the reference list rebuilt from the citations.</p>' : "";
