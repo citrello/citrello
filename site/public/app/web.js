@@ -221,6 +221,7 @@
       else worker.postMessage({ type: "request", id, method,
                                 path: url.pathname + url.search, headers, body }, body ? [body.buffer] : []);
     });
+    if (method !== "GET" && m.status < 400 && url.pathname.startsWith("/api/library/")) stateSoon();  // papers added or removed
     return new Response(m.body, { status: m.status, headers: { "Content-Type": m.ctype, ...m.headers } });
   }
 
@@ -265,7 +266,10 @@
 
   // ---------- backup and restore (Settings → Library), and the reminder in the Library ----------
   const DAY = 86400;
+  let stateAsked = 0, stateTimer = null;
+  const stateSoon = () => { clearTimeout(stateTimer); stateTimer = setTimeout(() => backupState().catch(() => {}), 500); };
   async function backupState() {
+    const asked = ++stateAsked;  // several can be waiting at once: only the latest one's answer counts
     const r = await fetch("/api/web/state");
     const s = await r.json();
     const info = document.getElementById("webBackupInfo");
@@ -276,6 +280,7 @@
     if (nag) {
       const session = await (await fetch("/api/ai/session")).json().catch(() => ({}));
       const ready = await cloudAvailable(session.bridge);
+      if (asked !== stateAsked) return;
       // without the cloud copy switched on, signing in keeps nothing: then it's the backup reminder, as before
       const signedIn = !ready || !!session.signed_in, off = !ready || cloudOff();
       const old = !s.last_backup || Date.now() / 1000 - s.last_backup > 7 * DAY;
@@ -302,7 +307,9 @@
   let cloudReady = null;  // is the cloud copy switched on at Citrello's server? (asked once per visit)
   async function cloudAvailable(bridge) {
     if (cloudReady !== null || !bridge) return !!cloudReady;
-    try { cloudReady = !!(await (await realFetch(bridge + "/api/cloud/available")).json()).ready; } catch { return false; }
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);  // no answer: as when it's unreachable
+    try { cloudReady = !!(await (await realFetch(bridge + "/api/cloud/available", { signal: stop.signal })).json()).ready; }
+    catch { return false; } finally { clearTimeout(t); }
     return cloudReady;
   }
   let cloudBusy = false, cloudTimer = null, cloudLast = null;
