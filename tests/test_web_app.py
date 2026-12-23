@@ -63,6 +63,45 @@ def tab(page, name):
 
 
 @pytest.mark.parametrize("browser_name", BROWSERS)
+def test_reminder_survives_a_slow_answer(browser_name, tmp_path):
+    """The Library's "sign in so you don't lose it": Citrello's server answers the page's first question late (asked
+    while the library was still empty), and that old answer must not hide the reminder again. It also comes without
+    clicking a tab, right after the first reference is added."""
+    from playwright.sync_api import expect, sync_playwright
+    bib = tmp_path / "refs.bib"
+    bib.write_text(BIB, encoding="utf-8")
+    with sync_playwright() as pw:
+        b = getattr(pw, browser_name).launch()
+        ctx = b.new_context(viewport={"width": 1280, "height": 860})
+        held = []
+
+        def available(route):
+            if not held:
+                return held.append(route)  # the first one waits
+            route.fulfill(json={"ready": True}, headers={"access-control-allow-origin": "*"})
+        ctx.route("**/api/cloud/available", available)
+        page = ctx.new_page()
+        open_app(page)
+        skip_welcome(page)
+        page.click('.side button.navb[data-tab="library"]')
+        page.wait_for_timeout(600)
+        assert held
+        nag = page.locator("#webBackupNag")
+        expect(nag).to_be_hidden()  # nothing to lose yet
+        page.click("#openImport")
+        page.click('[data-guide="imp-file"]')
+        page.set_input_files("#importFile", str(bib))
+        expect(page.locator("#gResult")).to_contain_text("1 added", timeout=60000)
+        page.keyboard.press("Escape")  # closed without "Done", which would click a tab
+        expect(nag).to_be_visible(timeout=10000)
+        held[0].fulfill(json={"ready": True}, headers={"access-control-allow-origin": "*"})
+        page.wait_for_timeout(1500)
+        expect(nag).to_be_visible()
+        expect(nag).to_contain_text("Sign in so you don't lose it")
+        b.close()
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
 def test_web_app(browser_name, tmp_path):
     from playwright.sync_api import expect, sync_playwright
     sys.path.insert(0, os.path.dirname(__file__))
