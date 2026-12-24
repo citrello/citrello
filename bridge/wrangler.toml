@@ -5,6 +5,16 @@ compatibility_date = "2025-09-01"
 workers_dev = false  # served only at mcp.citrello.app
 routes = [{ pattern = "mcp.citrello.app", custom_domain = true }]
 
+# Citation styles, their locales and the list of all styles (src/citestyle.js)
+[[rules]]
+type = "Text"
+globs = ["**/*.csl", "**/*.xml"]
+fallthrough = true
+[[rules]]
+type = "Data"
+globs = ["**/*.json.gz"]
+fallthrough = true
+
 [vars]
 PUBLIC_URL = "https://mcp.citrello.app"
 MAIL_FROM = "Citrello <hello@citrello.app>"
