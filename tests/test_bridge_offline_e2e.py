@@ -304,3 +304,35 @@ def test_formatting_a_project_one_reference_and_mistakes():
     err, out = _tool(token, "list_styles", {"query": "Journal of Cleaner Production"})  # the same list as the app finds
     app = [s for s in citeformat.search_styles("Journal of Cleaner Production", 25) if s["usable"]]
     assert not err and [(s["id"], s["title"], s["format"]) for s in out["styles"]] == [(s["id"], s["title"], s["format"]) for s in app]
+
+
+def test_a_library_too_big_for_memory_is_still_read():
+    """More than 25 MB of papers' texts: searching, reading and formatting work as it streams (bridge/src/bigcopy.js);
+    changing it needs Citrello open, and the copy stays as it was."""
+    import base64
+    import os
+    email, device, claude = _account()
+    items = [{"id": f"i{i}", "key": f"Berg{i}", "added": "2026-01-01", "projects": ["Big"] if i < 3 else [],
+              "csl": {"type": "article-journal", "title": f"Wind paper {i}", "author": [{"family": "Berg", "given": "Jan"}],
+                      "issued": {"date-parts": [[2011]]}, "container-title": "Journal of Wind"}, "fulltext": {"words": 9}} for i in range(40)]
+    texts = {f"i{i}.txt": base64.b64encode(os.urandom(700_000)).decode() for i in range(39)}  # doesn't compress much
+    texts["i39.txt"] = PAPER
+    bundle = {"citrello_cloud": 1, "library": {"items": items, "projects": ["Big"]}, "fulltext": texts}
+    assert len(gzip.compress(json.dumps(bundle).encode(), 1)) > 26 * 1024 * 1024
+    _put_cloud(device, bundle)
+
+    wrong, r = _tool(claude, "search_references", {"query": "wind paper 39"})
+    assert not wrong and [x["key"] for x in r["references"]] == ["Berg39"] and r["total_in_library"] == 40, r
+    wrong, r = _tool(claude, "list_projects")
+    assert not wrong and r["projects"] == [{"name": "Big", "references": 3}]
+    wrong, r = _tool(claude, "format_references", {"keys": ["Berg39"], "style": "apa"})
+    assert not wrong and "Wind paper 39" in json.dumps(r)
+    wrong, r = _tool(claude, "read_paper", {"key": "Berg39", "query": "decommissioning costs underestimated"})
+    assert not wrong and "Decommissioning costs are often underestimated" in json.dumps(r["passages"])
+    wrong, r = _tool(claude, "find_in_papers", {"query": "decommissioning costs underestimated"})
+    assert not wrong and r["results"][0]["key"] == "Berg39" and r["searched"] == 40, r
+    wrong, r = _tool(claude, "delete_references", {"keys": ["Berg1"]})
+    assert wrong and "too big to be changed" in r
+    wrong, r = _tool(claude, "create_word_document", {"text": "x"})
+    assert wrong and "Citrello itself writes the .docx" in r
+    assert len(_get_cloud(device)["library"]["items"]) == 40
