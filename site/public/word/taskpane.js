@@ -773,8 +773,8 @@
   const fixesNow = () => {  // what a click on Fix changes: papers corrected, duplicates merged, the reference list
     const f = docFixes || {}, o = f.others || {}, corrected = (f.corrected || 0) + (o.corrected || 0), merged = (f.merged || 0) + (o.merged || 0);
     return { corrected, merged, n: corrected + merged || (docListFix ? 1 : 0),
-      text: [corrected && `${many(corrected, "reference")} corrected from the publisher's record`, merged && `${many(merged, "duplicate")} merged`,
-        !corrected && !merged && docListFix && "the reference list rebuilt"].filter(Boolean).join(", "),
+      did: [corrected && `${many(corrected, "reference")} corrected from the publisher's record`, merged && `${many(merged, "duplicate")} merged`,
+        !corrected && !merged && docListFix && "Reference list rebuilt"].filter(Boolean),
       todo: [corrected && `Correct ${many(corrected, "reference")} from the publisher's record`, merged && `${corrected ? "merge" : "Merge"} ${many(merged, "duplicate")}`,
         !corrected && !merged && docListFix && "Rebuild the reference list"].filter(Boolean).join(", ") };
   };
@@ -794,12 +794,12 @@
     const checked = `${many(refs, "reference")}${online ? " checked online" : "; not checked online (no internet?)"}`;
     const groups = byKind();
     $("opening").innerHTML = `<div class="dcard${n || fix.n ? " warnb" : ""}">${x}<h2>${n || fix.n ? "What Citrello found" : '<span class="v">✓</span> No problems found'}</h2><p class="nm">${checked}</p>` +
-      (fix.n ? `<div class="canfix"><div><b>Citrello can fix ${fix.n}</b><span class="small">${fix.todo}</span>${(docFixes.list || []).length ? '<button class="link small" id="opFixSee">See them</button>' : ""}</div><button class="primary" id="opFix">${fix.n === 1 ? "Fix it" : "Fix them"}</button></div>` : "") +
+      (fix.n ? `<div class="canfix"><div><b>Citrello can fix ${fix.n}</b>${(docFixes.list || []).length ? `<button class="link small" id="opFixSee">See ${fix.n === 1 ? "it" : "them"}</button>` : `<span class="small">${fix.todo}</span>`}</div><button class="primary" id="opFix">${fix.n === 1 ? "Fix it" : "Fix them"}</button></div>` : "") +
       (n ? `<h3>${n} to check</h3>${kindsHtml(groups)}<button class="link small" id="opAll">See ${n === 1 ? "the details" : `all ${n}`}</button>` : "") +
-      `<h3>You can also</h3>` +
-      act("opClaim", "Check a claim", "Does the paper say it? Click any citation.", "Show me") +
+      '<div class="also">' +
+      act("opClaim", "Check a claim", "Click any citation", "Show me") +
       (p.citations && !fix.n ? act("opEdit", "Edit the citations here", "Change the style, add or remove papers", "Set up") : "") +
-      addAllHtml("opSave") + '<div id="opTexts"></div></div>';
+      addAllHtml("opSave") + '</div><div id="opTexts"></div></div>';
     drawTexts();
     if ($("opAll")) $("opAll").onclick = () => go("doc");
     if ($("opFixSee")) $("opFixSee").onclick = () => go("doc");
@@ -920,10 +920,10 @@
   }
   function drawDone(p) {
     const r = broughtIn || {}, left = p.unmatched || [], groups = byKind((i) => i.un), need = groups.reduce((a, g) => a + g.at.length, 0);
-    const bits = [r.fix && r.fix.text, r.done && `${many(r.done, "citation")} can now be edited here`, r.added && `${many(r.added, "paper")} added to your library`].filter(Boolean).join(". ");
+    const did = [...((r.fix && r.fix.did) || []), r.done && `${many(r.done, "citation")} can now be edited here`, r.added && `${many(r.added, "paper")} added to your library`,
+      r.addedList && "Reference list added at the end", r.tracked && "Changes tracked: accept or reject them in Word's Review tab"].filter(Boolean);
     $("opening").innerHTML = '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button>' +
-      `<h2>${r.fix && r.fix.n ? "Fixed" : "Ready to edit here"}</h2><p>${bits ? bits[0].toUpperCase() + bits.slice(1) + "." : ""}` +
-      `${r.addedList ? " A reference list was added at the end." : ""}${r.tracked ? " The changes are tracked: Review → Accept or Reject." : ""}</p>` +
+      `<h2>${r.fix && r.fix.n ? "Fixed" : "Ready to edit here"}</h2><ul class="will">${did.map((t) => `<li>${t}</li>`).join("")}</ul>` +
       (r.missing ? `<div class="notice warn"><b>${many(r.missing, "citation wasn't", "citations weren't")} changed.</b> Citrello couldn't match ${r.missing === 1 ? "it" : "them"} to the text in Word. ` +
         `Your text is as it was, but a paper cited only there is missing from the reference list. <button class="link" id="opAgain">Try again</button></div>` +
         (r.lost || []).map((u, i) => `<div class="line"><div><b>${esc(u.text)}</b><span class="small">…${esc(u.before.slice(-45))}</span></div><button data-lost="${i}">Show me</button></div>`).join("") : "") +

@@ -133,11 +133,13 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
 
         op = page.locator("#opening")
         expect(op).to_contain_text("What Citrello found", timeout=180000)
-        expect(op.locator(".canfix")).to_contain_text(re.compile(r"Citrello can fix \d+.*merge 1 duplicate", re.S))
+        expect(op.locator(".canfix")).to_have_text(re.compile(r"^Citrello can fix 3\s*See them\s*Fix them$"))
         expect(op).not_to_contain_text("Nothing is changed")
         expect(op).to_contain_text(re.compile("Add all references to my library.*1 isn't in it yet", re.S))                        # Topham is there already
         assert not re.search("Zotero|Mendeley", page.locator("#main").inner_text())
         expect(page.locator("#homeFind")).to_be_visible()
+        tall = page.eval_on_selector_all("#opening .also .line", "els => els.map((e) => e.offsetHeight)")
+        assert len(tall) >= 2 and max(tall) < 70, tall                               # one under the other, each on its own line
         page.screenshot(path=os.path.join(shots, "word-found.png"))
         page.click("#opClaim")                                                       # the way to a claim: a citation
         expect(page.locator("#claimCheck")).to_be_visible(timeout=10000)
@@ -184,7 +186,8 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         page.click("#docFix")
         page.click("#opGo")
         expect(op).to_contain_text("Fixed", timeout=60000)
-        expect(op).to_contain_text("2 citations can now be edited here")
+        expect(op.locator(".will li")).to_have_text(["2 references corrected from the publisher's record", "1 duplicate merged",
+                                                     "2 citations can now be edited here", re.compile("^Changes tracked")])
         expect(op).to_contain_text("1 isn't in it yet")
         assert len(cloud_library(token)["items"]) == 3                                # nothing was added
         page.screenshot(path=os.path.join(shots, "word-fixed.png"))
@@ -202,7 +205,7 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         expect(page.locator("#status")).to_contain_text("1 paper added to your library")
         expect(card).not_to_contain_text("Add all references")
         page.click("#back")
-        expect(op).to_contain_text("The changes are tracked")
+        expect(op).to_contain_text("Changes tracked: accept or reject")
         expect(page.locator("#homeFind")).to_be_visible()
         expect(page.locator("#opTexts")).to_contain_text("of 2 papers", timeout=90000)
         expect(page.locator("#opTextsGo")).to_be_visible(timeout=90000)  # free copies looked for
@@ -894,7 +897,7 @@ def test_word_addin_fixes_its_own_citations_and_comments_the_rest(tmp_path):
         assert "2017" in cits[0]["text"] and "2016" not in cits[0]["text"]          # the year from Crossref
         assert "TrackAll" in page.evaluate("__doc.trackLog")
         # the document had no reference list: one is added at the end, under a heading
-        expect(op).to_contain_text("A reference list was added at the end")
+        expect(op).to_contain_text("Reference list added at the end")
         expect(op).to_contain_text("1 citation needs you")
         expect(op).not_to_contain_text("more thing")                                 # the same one isn't counted twice
         assert {"text": "References", "style": "Heading1"} in page.evaluate("__doc.added()")
@@ -949,7 +952,7 @@ def test_word_addin_claims_in_a_paper_being_reviewed(tmp_path):
             page.evaluate("d => __doc.load(d)", word_document(path))
             sign_in(page, email)
             op = page.locator("#opening")
-            expect(op).to_contain_text("You can also", timeout=180000)
+            expect(op).to_contain_text("Check a claim", timeout=180000)
             before = page.evaluate("[__doc.text(), __doc.controls().length]")
             page.click("#opClaim")                                                   # goes to a citation
             page.click("#claimCheck", timeout=10000)
