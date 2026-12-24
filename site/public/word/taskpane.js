@@ -768,7 +768,7 @@
     ["doi", "red", /DOI (points|seems to point)|DOI .* (was not found|does not exist)/, "wrong DOI", "wrong DOIs"],
     ["nocite", "orange", /^Cited but not|NOT CONVERTED|^Citation |Markers for|couldn't be (read|matched)/, "citation with no matching paper", "citations with no matching paper"],
     ["differs", "yellow", /(Title|Authors|Year) differs?|Found online by title/, "different from the publisher's record", "different from the publisher's record"],
-    ["details", "yellow", /No date|No author|could not be read/, "reference with details missing", "references with details missing"],
+    ["details", "yellow", /No date|No author|could not be read|look like a name/, "reference with details missing", "references with details missing"],
     ["erratum", "blue", /correction\/erratum/, "paper with a published correction", "papers with a published correction"],
     ["preprint", "blue", /^.*Preprint:/, "preprint: is it published by now?", "preprints: are they published by now?"],
     ["web", "grey", /Web page \/ grey/, "web page or report: check its link", "web pages or reports: check their links"],
@@ -1140,7 +1140,8 @@
     }));
     for (const ref of r.refs) {
       if (ref.reliability !== "problem" && ref.reliability !== "check") continue;
-      const left = (ref.checks || []).filter((c) => keep(c.text) && !/^(Web page \/ grey|No DOI$)/.test(c.text) && (r.online || !/^Could not be checked online/.test(c.text)));  // (nothing to do about that: it was looked for)
+      const left = (ref.checks || []).filter((c) => keep(c.text) && !/^(Web page \/ grey|No DOI$)/.test(c.text) && (r.online || !/^Could not be checked online/.test(c.text))
+        && !(ref.web_page && /^No (date|author)/.test(c.text)));  // (nothing to do about that: it was looked for)
       if (!left.length && (ref.checks || []).length) continue;
       const what = left.map((c) => c.text.replace(/([^.!?)])$/, "$1.")).join(" ");
       const web = (ref.checks || []).some((c) => /^Web page/.test(c.text)) && !/may not exist/.test(what);  // no publisher's record to find
@@ -1325,11 +1326,12 @@
         }
         await ctx.sync();
         // Each wait for Word takes long, so paragraphs go in groups. A group Word refuses (too large) goes one by one.
+        const written = new Set();
         const together = async (list, fn) => {
           try { const out = list.map(fn); await ctx.sync(); return out; } catch (e) {
             if (list.length === 1) throw e;
             const out = [];
-            for (const x of list) { out.push(fn(x)); await ctx.sync(); }
+            for (const x of list) { out.push(fn(x)); await ctx.sync(); written.add(x); }
             return out;
           }
         };
@@ -1339,8 +1341,15 @@
           const group = todo.slice(i, i + 10), read = await together(group, (x) => x.p.getOoxml());
           let put = [], size = 0;
           const write = async () => {
-            if (put.length) await together(put, (x) => x.p.getRange("Content").insertOoxml(x.ooxml, "Replace"));
-            done += put.reduce((n, x) => n + x.count, 0); put = []; size = 0;
+            const into = (x) => x.p.getRange("Content").insertOoxml(x.ooxml, "Replace");
+            try { if (put.length) await together(put, into); done += put.reduce((n, x) => n + x.count, 0); } catch {
+              // Word refused one: the others still go in (it used to stop here, with half the citations changed)
+              for (const x of put) {
+                if (written.has(x)) { done += x.count; continue; }
+                try { into(x); await ctx.sync(); done += x.count; } catch { missing += x.count; lost.push(...(x.t.cites || [])); }
+              }
+            }
+            put = []; size = 0;
             step(`Making the citations Citrello's… ${done} of ${docPlan.citations}`);
           };
           for (let j = 0; j < group.length; j++) {
@@ -1351,7 +1360,7 @@
             }
             if (!r.count) continue;
             if (size && size + r.ooxml.length > 2e6) await write();  // Word on the web takes 5 MB at a time
-            put.push({ p: group[j].p, ooxml: r.ooxml, count: r.count }); size += r.ooxml.length;
+            put.push({ p: group[j].p, t: group[j].t, ooxml: r.ooxml, count: r.count }); size += r.ooxml.length;
           }
           await write();
         }

@@ -92,6 +92,7 @@
       return { getFirst: () => new Range(sp[0], sp[1]) };
     }
     insertOoxml(pkg, where) {  // the paragraph's runs and content controls from Word's XML
+      if (window.__refuseOoxml && window.__refuseOoxml(pkg)) { window.__refused = true; return this; }
       const out = segsFromXml(pkg);
       const i = removeRange(this.s, this.e);
       segs.splice(i, 0, ...out);
@@ -191,7 +192,8 @@
         return { items: segs.filter((s) => s.k === "cc").map((s) => new CC(s)), load() { return this; } };
       },
     },
-    sync: () => { syncs++; if (window.__failSync && window.__failSync()) return Promise.reject(new Error("RequestPayloadSizeLimitExceeded"));
+    sync: () => { syncs++; if (window.__refused) { window.__refused = false; return Promise.reject(new Error("GeneralException")); }
+                  if (window.__failSync && window.__failSync()) return Promise.reject(new Error("RequestPayloadSizeLimitExceeded"));
                   return new Promise((r) => setTimeout(r, window.__syncMs || 1)); },
   };
 
