@@ -58,7 +58,20 @@ def test_claude_checks(claude):
     # finding a better source in the library: 8 credits a sentence, open to everyone with credits
     two = [dict(ITEM["papers"][0], ref=str(i)) for i in range(2)]
     st, _, raw = call("POST", "/api/ai/judge", {"kind": "library", "items": [dict(ITEM, papers=two)]}, headers=me)
-    assert st == 200 and json.loads(raw)["quota"]["credits"] == 89
+    r = json.loads(raw)
+    assert st == 200 and r["quota"]["credits"] == 89
+    # the same sentence again (open-access papers, when the library has none): not charged again, a few times at most
+    find = {"kind": "library", "find": r["find"], "items": [ITEM]}
+    st, _, raw = call("POST", "/api/ai/find-words", {"claim": ITEM["claim"], "find": r["find"]}, headers=me)
+    assert st == 200 and len(json.loads(raw)["queries"]) == 4
+    other = dict(find, items=[dict(ITEM, claim="Another sentence altogether, about something else.")])
+    assert call("POST", "/api/ai/judge", other, headers=me)[0] == 409     # paid for this sentence only
+    for _ in range(4):
+        st, _, raw = call("POST", "/api/ai/judge", find, headers=me)
+        assert st == 200 and json.loads(raw)["quota"]["credits"] == 89 and json.loads(raw)["find"] == r["find"]
+    n = len(claude)
+    st, _, raw = call("POST", "/api/ai/judge", find, headers=me)
+    assert st == 409 and json.loads(raw)["error"] == "find_over" and len(claude) == n
 
     # not enough credits left: a plain message, nothing sent to Claude
     email = json.loads(call("GET", "/api/me", headers=me)[2])["user"]["email"]
@@ -70,6 +83,7 @@ def test_claude_checks(claude):
     st, _, raw = call("POST", "/api/ai/judge", {"items": [ITEM]}, headers=me)
     d = json.loads(raw)
     assert st == 402 and d["error"] == "no_credits" and "Choose a plan" in d["error_description"] and len(claude) == n
+    assert call("POST", "/api/ai/find-words", {"claim": ITEM["claim"]}, headers=me)[0] == 402 and len(claude) == n
     # credits given by hand (support, testers)
     assert json.loads(call("POST", "/admin/credits", {"email": email, "credits": 500}, headers=admin)[2])["balance"]["credits"] == 501
     assert call("POST", "/admin/credits", {"email": "nobody@example.com", "credits": 5}, headers=admin)[0] == 404

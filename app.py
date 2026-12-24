@@ -1601,6 +1601,24 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sources/library-candidates":  # papers in the library that may support a sentence
             b = self.json_body()
             return self.send(200, {"papers": sources.library_candidates(str(b.get("claim", ""))[:1200], [str(k) for k in b.get("exclude", [])])})
+        if path == "/api/sources/open-candidates":  # open-access papers that may support it (Find another reference)
+            b = self.json_body()
+            many = lambda k: [str(x)[:300] for x in b.get(k) or []][:80]  # noqa: E731
+            try:
+                return self.send(200, {"papers": sources.open_candidates(str(b.get("claim", ""))[:1200], many("queries"),
+                                                                         many("exclude"), many("seen"))})
+            except ValueError as e:
+                return self.send(502, {"error": str(e)})
+        if path == "/api/sources/open-keep":  # the one the person chose
+            b = self.json_body()
+            try:
+                return self.send(200, sources.open_keep(str(b.get("doi", "")), b.get("library") is True,
+                                                        str(b.get("project") or "").strip()[:120] or None))
+            except ValueError as e:
+                return self.send(400, {"error": str(e)})
+        if path == "/api/sources/open-read":  # its free copy (the PDF is the body, if there is one): what Claude reads of it
+            head = lambda k: urllib.parse.unquote(self.headers.get(k, ""))  # noqa: E731
+            return self.send(200, sources.open_read(head("X-Doi"), head("X-Claim")[:1200], self.body()))
         m = re.fullmatch(r"/api/doccheck/(\w+)/ai-items", path)
         if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("sources"):  # what Claude reads for each cited sentence
             return self.send(200, {"items": sources.ai_items(CHECKS[m.group(1)]["sources"])})

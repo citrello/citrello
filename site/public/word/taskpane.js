@@ -353,7 +353,10 @@
     if (current && current.foreign && current.strict) return say("The cursor is inside a citation that isn't Citrello's. Click next to it first, or make this document's citations editable here.");
     let placed = null;
     const items = await itemsFor(keys);
-    keys.forEach((k) => { if (!items.some((it) => it.key === k) && docCsl.has(k)) items.push({ key: k, csl: docCsl.get(k) }); });  // cited here, not in the library
+    keys.forEach((k) => {  // cited here, or just found among open-access papers: not in the library
+      const csl = (openKept.get(k) || {}).csl || docCsl.get(k);
+      if (csl && !items.some((it) => it.key === k)) items.push({ key: k, csl });
+    });
     if (!items.length) return say("That reference isn't in your library any more.");
     track("word_cite");
     try {
@@ -581,27 +584,24 @@
     $("claimCost").textContent = `${its.length * ((quota && quota.costs && quota.costs.claim) || 3)} credits`;  // 3 for each paper
     $("curList").innerHTML = its.map((ci, i) => {
       const c = ci.itemData || {}, ny = nameYear(c);
-      const names = (c.author || []).map((x) => x.literal || [x.given, x.family].filter(Boolean).join(" ")).filter(Boolean);
       const link = c.DOI ? "https://doi.org/" + c.DOI : /^https?:/.test(c.URL || "") ? c.URL : "";
       return `<li><div><span class="who">${who(ny)}</span><span class="t">${titleHtml(c.title)}</span>` +
-        `<div class="links">` + inLibraryHtml(ci.id) + (foreign ? "" : `<button class="link" data-edit="${i}" aria-expanded="false">${ci.locator ? `Page ${esc(ci.locator)}` : "Add page"}</button>` +
+        `<div class="links">` + inLibraryHtml(ci.id) + (foreign ? "" : `<button class="link" data-sup="${i}" title="For when the author's name is already in your sentence">${ci["suppress-author"] ? "Show author" : "Year only"}</button>` +
         `<button class="link" data-rm="${i}" title="Remove this paper from the citation">Remove</button>`) +
         `${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Open paper</a>` : ""}</div>` +
-        (foreign ? "</div></li>" : `<div class="edit small hidden" id="edit${i}">` +
-        `<label>Page <input type="text" data-loc="${i}" value="${esc(ci.locator || "")}" placeholder="e.g. 12–14" style="width:110px"></label>` +
-        `<label class="chk"><input type="checkbox" data-sup="${i}" ${ci["suppress-author"] ? "checked" : ""}> Leave the author's name out (I wrote it in the sentence)</label>` +
-        `<p class="muted">${names.length ? esc(names.join(", ")) + "<br>" : ""}${c["container-title"] ? "<i>" + esc(c["container-title"]) + "</i>" : ""}` +
-        `${c.volume ? ", " + esc(c.volume) : ""}${c.issue ? "(" + esc(c.issue) + ")" : ""}${c.page ? ", " + esc(c.page) : ""}</p></div></div></li>`);
+        "</div></li>";
     }).join("");
     $("curList").querySelectorAll("[data-lib]").forEach((b) => { b.onclick = () => { b.disabled = true; addPapers([b.dataset.lib]).then(() => { say("Added to your library."); renderCurrent(); }).catch((e) => { b.disabled = false; say(e.message); }); }; });
-    $("curList").querySelectorAll("[data-edit]").forEach((b) => { b.onclick = () => {
-      const box = $("edit" + b.dataset.edit), open = box.classList.toggle("hidden") === false;
-      b.setAttribute("aria-expanded", String(open));
-      if (open) box.querySelector("input").focus();
+    $("curList").querySelectorAll("[data-open]").forEach((b) => { b.onclick = async () => {
+      b.disabled = true;
+      try { await pullLibrary(true); await keepOpen(openKept.get(b.dataset.open).doi, true); say("Added to your library."); search(); renderCurrent(); }
+      catch (e) { b.disabled = false; say(e.message); }
     }; });
     $("curList").querySelectorAll("[data-rm]").forEach((b) => { b.onclick = () => editCurrent((p) => p.citationItems.splice(+b.dataset.rm, 1)); });
-    $("curList").querySelectorAll("[data-sup]").forEach((b) => { b.onchange = () => editCurrent((p) => { const ci = p.citationItems[+b.dataset.sup]; if (b.checked) ci["suppress-author"] = true; else delete ci["suppress-author"]; }); });
-    $("curList").querySelectorAll("[data-loc]").forEach((b) => { b.onchange = () => editCurrent((p) => { const ci = p.citationItems[+b.dataset.loc]; if (b.value.trim()) { ci.locator = b.value.trim(); ci.label = "page"; } else { delete ci.locator; delete ci.label; } }); });
+    $("curList").querySelectorAll("[data-sup]").forEach((b) => { b.onclick = () => editCurrent((p) => {
+      const ci = p.citationItems[+b.dataset.sup];
+      if (ci["suppress-author"]) delete ci["suppress-author"]; else ci["suppress-author"] = true;
+    }); });
   }
 
   // Change the citation the cursor is in (no papers left: the citation goes)
@@ -627,7 +627,9 @@
 
   function inLibraryHtml(key) {
     const p = docPlan && (docPlan.papers || {})[key];
-    if (!p || demo) return "";
+    if (demo) return "";
+    if (openKept.has(key)) return `<button class="link" data-open="${esc(key)}">Add to my library</button>`;
+    if (!p) return "";
     return p.lib ? '<span class="muted">In your library</span>' : `<button class="link" data-lib="${esc(key)}">Add to my library</button>`;
   }
   // papers of the citation clicked that the check didn't find online: what to do about them
@@ -640,7 +642,7 @@
     const q = encodeURIComponent((m[0].itemData || {}).title || "");
     $("missingBox").innerHTML = `<b><span class="alert" aria-hidden="true">⚠</span> ${names} ${m.length === 1 ? "wasn't" : "weren't"} found online</b>` +
       `<p class="small">It may be a thesis, a book, or a paper that doesn't exist. Make sure it's real, or cite another one.</p>` +
-      `<button id="missingFind">Find another in my library <span class="cost">${findCost()} credits</span></button>` +
+      `<button id="missingFind">Find another reference <span class="cost">${findCost()} credits</span></button>` +
       (q ? `<a class="small" href="https://scholar.google.com/scholar?q=${q}" target="_blank" rel="noopener">Look for it on Google Scholar</a>` : "");
     $("missingFind").onclick = () => $("findAnother").onclick();
   }
@@ -1496,7 +1498,7 @@
   function wireClaim() {
     if ($("getAccess")) $("getAccess").onclick = () => getWithAccess().catch(claimFail);
     $("claimOut").querySelectorAll("[data-pdf]").forEach((b) => { b.onclick = () => pickPdf(b.dataset.pdf); });
-    $("claimOut").querySelectorAll("[data-add]").forEach((b) => { b.onclick = () => useFound(b.dataset.add, b.dataset.how === "replace"); });
+    $("claimOut").querySelectorAll("[data-add]").forEach((b) => { b.onclick = () => { b.disabled = true; useFound(+b.dataset.add, b.dataset.how === "replace").catch(claimFail); }; });
   }
 
   $("claimCheck").onclick = () => checkClaim().catch((e) => { claimBusy = false; claimFail(e); });
@@ -1601,50 +1603,62 @@
     } catch (e) { claimBusy = false; claimFail(e); }
   };
 
-  // ----- find another reference: in the library, where Citrello has the papers' full text -----
-  // (Not on the web: a web search can't show that no paper supports the sentence, so it was taken out, 14 Nov.)
-  let found = { library: [] };
+  // ----- find another reference: the library first, then open-access papers read in full (/app/find.js) -----
+  // (Never from a web search's snippets: every paper shown was read, and its exact words are quoted.)
+  let found = { papers: [] };
   const foundFor = new Map();  // the sentence → what was found: asked again (say, after making the citations editable), it isn't paid twice
+  const findMemo = new Map();  // the sentence → a search that was cut short: trying again carries on, without paying again
+  const openKept = new Map();  // key → { doi, csl } of the open-access papers cited from here that aren't in the library
   $("findAnother").onclick = async () => {
     if (!session || !session.signed_in) return needAccount("Finding another reference with Claude");
     if (current && foundFor.size) {
       const claim = await claimOfCurrent().catch(() => ""), had = foundFor.get(claim);
-      if (had) { foundFor.delete(claim); found.library = had; return drawFoundPapers(); }  // (asked once more: a new search)
+      if (had) { foundFor.delete(claim); found = had; return drawFoundPapers(); }  // (asked once more: a new search)
     }
     const need = findCost();
     if (!quota || quota.credits < need) await loadQuota();  // just bought a plan?
     if (quota && quota.credits < need) return showPro(`Finding another reference needs ${need} credits and ${quota.credits} are left. Choose a plan to keep going.`);
-    findInLibrary().catch(claimFail);
+    findPapers().catch(claimFail);
   };
   async function claimOfCurrent() {
     return (await post("/api/word-addin/claim-item", { paragraph: current.paragraph, at: current.at, keys: [] })).claim;
   }
-  async function findInLibrary() {
-    claimSay(spin("Looking through your library…"));
+  async function findPapers() {
+    const cit = current, here = () => current && current.payload.citationID === cit.payload.citationID;
+    const step = (t) => { if (here()) claimSay(spin(esc(t))); };
+    step("Looking through your library…");
     const claim = await claimOfCurrent();
-    const cands = (await post("/api/sources/library-candidates", { claim, exclude: current.payload.citationItems.map((c) => c.id) })).papers;
-    const more = '<p class="small muted">Papers without their full text in Citrello are only checked from their abstract: add their text (Full texts in Citrello) to include them fully.</p>';
-    if (!cands.length) return claimSay('<div class="notice">Nothing in your library seems to say this.</div>' + more);
-    claimSay(spin(`Claude is reading ${cands.length} paper${cands.length === 1 ? "" : "s"} from your library…`));
-    const res = await bridgeAi("POST", "/api/ai/judge", { kind: "library", items: [{ id: "lib", claim, papers: cands }] });
-    found.library = res.results.filter((r) => r.verdict === "supports" || r.verdict === "partly")
-      .map((r) => ({ ...r, cand: cands.find((c) => c.ref === r.paper) })).filter((r) => r.cand)
-      .sort((a, b) => (b.cand.full_text ? 1 : 0) - (a.cand.full_text ? 1 : 0) || (a.verdict === "supports" ? -1 : 1));
-    if (!found.library.length) return claimSay(`<div class="notice">None of the ${cands.length} closest papers in your library clearly says this.</div>` + more);
-    foundFor.set(claim, found.library);
+    if (!findMemo.has(claim)) findMemo.set(claim, {});
+    const r = await window.citrelloFind({ claim, memo: findMemo.get(claim), post, bridge: session.bridge, step,
+      exclude: cit.payload.citationItems.flatMap((c) => [c.id, (c.itemData || {}).DOI]).filter(Boolean),
+      postPdf: (path, bytes, headers) => api("POST", path, bytes, headers), ai: (path, body) => bridgeAi("POST", path, body) });
+    if (r.papers.length) foundFor.set(claim, r);
+    if (!here()) return;
+    if (!r.papers.length) return claimSay(`<div class="notice">${window.citrelloFindNone(r)}</div>`);
+    found = r;
     drawFoundPapers();
   }
   function drawFoundPapers() {
     const out = missingIn(), several = current && current.payload.citationItems.length > 1;
     const instead = out.length && several ? `Use instead of ${out.map((ci) => who(nameYear(ci.itemData || {}))).join(", ")}` : "Use instead";
-    claimSay(found.library.map((r) => `<div class="verdict ${r.verdict}"><b>${esc(r.cand.label)}: ${VERDICT[r.verdict]}</b>${titleHtml(r.cand.title)}<br>${esc(r.reason)}` +
-      `${r.quote ? `<q>${esc(r.quote)}</q>` : ""}<span class="small muted">${r.cand.full_text ? "From the full text." : "From the abstract only (no full text in Citrello yet)."}</span>` +
-      (current && current.foreign ? "" : `<div class="row"><button data-add="${esc(r.cand.key)}">Add to this citation</button><button data-add="${esc(r.cand.key)}" data-how="replace">${instead}</button></div>`) + "</div>").join("") +
+    claimSay(found.papers.map((r, i) => `<div class="verdict ${r.verdict}"><b>${esc(r.label)}: ${VERDICT[r.verdict]}</b>${titleHtml(r.title)}<br>${esc(r.reason)}` +
+      `${r.quote ? `<q>${esc(r.quote)}</q>` : ""}<span class="small muted">${r.open ? "Open access" : "In your library"}, from the ${r.full_text ? "full text" : "abstract only"}` +
+      `${r.open ? ` · <a href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener">Open paper</a>` : ""}</span>` +
+      (current && current.foreign ? "" : `<div class="row"><button data-add="${i}">Add to this citation</button><button data-add="${i}" data-how="replace">${instead}</button></div>`) + "</div>").join("") +
+      (found.note ? `<p class="small muted">${esc(found.note)}</p>` : "") +
       (current && current.foreign ? '<p class="small muted">To use one of these here, make this document\'s citations editable first. What was found is kept: you won\'t pay again.</p><button id="foundEdit">Make them editable</button>' : ""));
     if ($("foundEdit")) $("foundEdit").onclick = askFix;
     wireClaim();
   }
-  async function useFound(key, replace) {
+  async function keepOpen(doi, library) {  // an open-access paper that was chosen: cited, or added to the library
+    const r = await post("/api/sources/open-keep", { doi, library: !!library });
+    if (r.in_library) openKept.delete(r.key); else openKept.set(r.key, { doi, csl: r.csl });
+    libChanged = true;
+    pushLibrary().catch(() => { libChanged = true; });
+    return r.key;
+  }
+  async function useFound(i, replace) {
+    const p = found.papers[i], key = p.open ? await keepOpen(p.doi) : p.key;
     const out = replace ? missingIn().map((ci) => ci.id) : [], card = opening;
     if (replace) await editCurrent((p) => { p.citationItems = p.citationItems.filter((ci) => out.length && !out.includes(ci.id)); });
     await citeHere([key], replace);

@@ -67,8 +67,9 @@ def clean_page(text):
     return "\n\n".join(l for l in lines if len(l) > 2 and not drop.match(l))[:MAX_CHARS]
 
 
-def pdf_text(data):
-    """PDF bytes -> (text, metadata title). Raises ValueError with a plain message."""
+def pdf_text(data, seconds=None):
+    """PDF bytes -> (text, metadata title). Raises ValueError with a plain message. `seconds`: stop there and keep the
+    pages read so far (some files take minutes: scans with a text layer, very detailed figures)."""
     from pypdf import PdfReader
     if not data.startswith(b"%PDF"):
         raise ValueError("That isn't a PDF.")
@@ -76,7 +77,11 @@ def pdf_text(data):
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             reader.decrypt("")
-        pages = [p.extract_text() or "" for p in reader.pages]
+        pages, end = [], time.monotonic() + seconds if seconds else None
+        for p in reader.pages:
+            pages.append(p.extract_text() or "")
+            if end and time.monotonic() > end:
+                break
         title = ((reader.metadata or {}).get("/Title") or "") if reader.metadata else ""
     except Exception as e:
         raise ValueError(f"This PDF couldn't be read ({e.__class__.__name__}).")
@@ -258,15 +263,15 @@ def _get(url, accept="application/json", timeout=40):
         return r.read()
 
 
-def _epmc_text(doi):
+def _epmc_text(doi, timeout=40):
     """Europe PMC's open full text (life sciences, medicine): XML -> paragraphs. None when there isn't one."""
     import json as _json
     import urllib.parse
-    hits = _json.loads(_get(EPMC + "search?format=json&resultType=lite&query=" + urllib.parse.quote(f'DOI:"{doi}"')))
+    hits = _json.loads(_get(EPMC + "search?format=json&resultType=lite&query=" + urllib.parse.quote(f'DOI:"{doi}"'), timeout=timeout))
     rec = next((r for r in hits.get("resultList", {}).get("result", []) if r.get("pmcid") and r.get("isOpenAccess") == "Y"), None)
     if not rec:
         return None
-    xml = _get(EPMC + rec["pmcid"] + "/fullTextXML", "application/xml").decode("utf-8", "replace")
+    xml = _get(EPMC + rec["pmcid"] + "/fullTextXML", "application/xml", timeout).decode("utf-8", "replace")
     body = xml.split("<body", 1)[1] if "<body" in xml else xml
     paras = [re.sub(r"<[^>]+>", " ", p) for p in re.findall(r"<(?:p|title)[^>]*>(.*?)</(?:p|title)>", body, re.S)]
     text = "\n\n".join(re.sub(r"\s+", " ", p).strip() for p in paras if p.strip())

@@ -418,6 +418,21 @@ Decisions for Armin are in its section 3.
   Library (cloud copy, backup file, Overleaf link, install as app). Removed: the Claude Code tile and guide, the
   Crossref email field (lookups use hello@citrello.app), the sidebar's connector status line.
 
+## Find another reference: the library, then open-access papers (24 Dec 2026)
+- Armin's rule: the library first; when nothing there **clearly** supports the sentence (not only when it's empty), try
+  hard among open-access papers, because Citrello must show the exact words. 8 credits once for all of it.
+- Steps in `site/public/app/find.js` (the web app and Word use the same): library candidates → Claude; then Claude's 4
+  search words (`/api/ai/find-words`, not charged) → OpenAlex (`sources.open_candidates`; only the words are sent) →
+  free copies through `/api/oa-pdf` side by side, else Europe PMC, else the abstract (`open_read`, 10 s a paper) →
+  Claude reads up to 6; a second round with other words when none clearly supports it. A quote that isn't in the paper is
+  dropped (server). The first reading opens a "find" (`finds` table, a fingerprint of the sentence, 30 minutes, 4 more
+  readings), so the rounds and a retry aren't charged again; nothing read = nothing charged; asking again within 30
+  minutes after "none" shows the same answer.
+- The paper chosen (`open_keep`, with Crossref's record) stays beside the library in Word ("Add to my library" is its own
+  button); in the web app it joins the library, where the fixed copy takes its references from.
+- Tested with a pretend Claude and real papers; Claude's own choice of words and verdicts not measured yet.
+- Word panel: "Add page" removed (nobody types pages there; pages already in a document are kept); "Year only" stays.
+
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix
    what breaks; then launch posts (r/PhD, Hacker News...) led by the free checker ("find fake and retracted

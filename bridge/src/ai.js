@@ -1,4 +1,4 @@
-// Claude checks ("What your sources say", library and web finds, paper cards). The real file is private
+// Claude checks ("What your sources say", finding another reference, paper cards). The real file is private
 // (citrello/citrello-private: server/ai.js) and replaces this one when mcp.citrello.app is deployed. This stand-in keeps
 // a copy of the server working without it: every Claude check answers that it isn't part of this copy.
 import * as credits from "./credits.js";
@@ -16,3 +16,4 @@ const notHere = () => { throw new AiError(503, "ai_not_set_up", "Claude checks a
 export async function judge() { notHere(); }
 export async function card() { notHere(); }
 export async function findOnWeb() { notHere(); }
+export async function findWords() { notHere(); }

@@ -64,6 +64,8 @@ class Handler(BaseHTTPRequestHandler):
         user = body["messages"][0]["content"]
         if any(t.get("type", "").startswith("web_search") for t in body.get("tools", [])):
             text = "I searched and found these.\n" + json.dumps({"papers": WEB_PAPERS})
+        elif '"queries"' in json.dumps(body.get("output_config") or {}):  # search words
+            text = json.dumps({"queries": ["export cable removal cost", "offshore decommissioning cost", "subsea cable recovery", "wind farm end of life"]})
         elif "paper cards" in str(body.get("system", "")):
             text = json.dumps(cards(user))
         else:

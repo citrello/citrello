@@ -475,6 +475,7 @@ async function apiDeleteAccount(request, env) {
     env.DB.prepare("DELETE FROM oauth_tokens WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM oauth_codes WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM connect_tickets WHERE user_id = ?").bind(d.user_id),
+    env.DB.prepare("DELETE FROM finds WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM devices WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM activity_days WHERE user_id = ?").bind(d.user_id),
     env.DB.prepare("DELETE FROM login_codes WHERE email = ?").bind(user ? user.email : ""),
@@ -1386,10 +1387,12 @@ async function route(request, env, ctx) {
   if (path === "/api/ai/quota" && m === "GET") return aiCall(request, env, (d) => ai.quota(env, d.user_id));
   if (path === "/api/ai/card" && m === "POST") return aiCall(request, env, async (d) => ai.card(env, d.user_id, await readBody(request)));
   if (path === "/api/ai/judge" && m === "POST") return aiCall(request, env, async (d) => ai.judge(env, d.user_id, await readBody(request)));
+  // search words for the open-access papers of "Find another reference" (not charged: the reading is)
+  if (path === "/api/ai/find-words" && m === "POST") return aiCall(request, env, async (d) => ai.findWords(env, d.user_id, await readBody(request)));
   // Finding papers on the web is switched off (Armin, 14 Nov): a web search can't show that no paper supports a
-  // sentence, so Citrello finds better sources only in the person's library, where it has the full texts.
+  // sentence, so Citrello finds better sources only among papers it reads: the library's, then open-access ones.
   if (path === "/api/ai/find-web" && m === "POST") {
-    if (env.AI_WEB_FIND !== "1") return json({ error: "not_offered", error_description: "Finding papers on the web isn't part of Citrello. Find another reference in your library instead." }, 410);
+    if (env.AI_WEB_FIND !== "1") return json({ error: "not_offered", error_description: "Searching the web isn't part of Citrello. Find another reference reads your library and open-access papers instead." }, 410);
     return aiCall(request, env, async (d) => ai.findOnWeb(env, d.user_id, await readBody(request)));
   }
   if (path === "/admin/credits" && m === "POST") return adminCredits(request, env);
@@ -1456,6 +1459,7 @@ export default {
       env.DB.prepare("DELETE FROM oauth_codes WHERE expires_at < ?").bind(t),
       env.DB.prepare("DELETE FROM connect_tickets WHERE expires_at < ?").bind(t),
       env.DB.prepare("DELETE FROM oauth_tokens WHERE expires_at < ?").bind(t),
+      env.DB.prepare("DELETE FROM finds WHERE at < ?").bind(t - 86400),
       env.DB.prepare("DELETE FROM login_codes WHERE window_start < ? AND expires_at < ?").bind(t - 86400, t),
       // installs not seen for two years are forgotten
       env.DB.prepare("DELETE FROM installs WHERE last_seen < ?").bind(t - 2 * 365 * 86400),
