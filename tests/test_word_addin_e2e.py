@@ -510,6 +510,48 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         b.close()
 
 
+def test_word_addin_close_names(tmp_path):
+    """A name half typed or misspelt, "'s", "van der Berg", a co-author, "Wang et al. (": the paper is offered, and the
+    sentence reads right after Cite."""
+    from playwright.sync_api import expect, sync_playwright
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    email = f"names-{int(time.time())}@example.com"
+    lib = {"projects": [], "items": LIBRARY["items"] + [item("berg2015", "Tidal sites", [("van der Berg", "Jan")], 2015, "Energy")]}
+    save_cloud_copy(email, lib)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 360, "height": 900}, device_scale_factor=2)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
+        sign_in(page, email)
+        expect(page.locator("#libInfo")).to_contain_text("4 references", timeout=60000)
+
+        def offered(typed, where, paper, reads, shot=""):
+            page.evaluate("t => __doc.type(t)", typed)
+            li = page.locator(f"{where} li", has_text=paper)
+            expect(li).to_be_visible(timeout=10000)
+            if shot:
+                page.screenshot(path=os.path.join(shots, shot))
+            li.locator("button").click()
+            page.wait_for_function("t => __doc.text().includes(t)", arg=reads, timeout=30000)
+            expect(page.locator("#suggest")).to_be_hidden(timeout=10000)
+
+        offered("It is costly, as shown by Toph", "#sugClose", "Sustainable decommissioning", "as shown by Topham (2017)", "word-close.png")
+        offered(". Later work by Tophm and McMilan ", "#sugClose", "Sustainable decommissioning", "Later work by Topham and McMillan (2017)")
+        offered(". We follow Topham's", "#sugList", "Sustainable decommissioning", "We follow Topham's (2017)")
+        offered(". We agree with van der Berg", "#sugList", "Tidal sites", "We agree with van der Berg (2015)")
+        offered(". Blades were studied by Wang et al. (2020", "#sugList", "Blade recycling", "studied by Wang et al. (2020)")
+        offered(". This is also said by Zhou", "#sugClose", "Zhou is a co-author", "also said by Zhou (Wang et al., 2020)")
+        page.evaluate("__doc.type('. We visited sites in March')")
+        page.wait_for_timeout(1500)
+        expect(page.locator("#suggest")).to_be_hidden()
+        assert page.evaluate("__doc.text()").count("Tophm") == 0 and not errors, errors
+        b.close()
+
+
 def test_word_addin_checks_a_claim_and_finds_another(tmp_path):
     """Click a citation: Check the claim (3 credits a paper), a paper without text gets its PDF added, Find another
     reference (8 credits): the Plans card when the credits run short (Stripe's page opens in the browser); with
