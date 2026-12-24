@@ -455,11 +455,8 @@ def convert(job, push, styles, style_id=None, project=None):
     job.state, job.message = "done", ""
 
 
-_LETTERS = str.maketrans({"ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ı": "i", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "ß": "ss"})
-
-
 def _surname(name):
-    return core.norm(str(name or "").translate(_LETTERS))
+    return core.norm(str(name or "").translate(library._LATIN))
 
 
 def _typo(a, b):

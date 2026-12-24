@@ -269,6 +269,23 @@ def _now():
 KEY_OK_RE = re.compile(r"^[A-Za-z0-9_][\w:.+\-/]{0,79}$")
 
 
+def _same_but_accents(old, new):
+    """`new` is `old` with its accents: "Muller" or 'M"uller' (what .bib imports once made of it) and "Müller"."""
+    if not old or not new or type(old) is not type(new):
+        return False
+    if isinstance(old, list):
+        if len(old) != len(new):
+            return False
+        f = lambda people: "|".join(" ".join(str(p.get(k) or "") for k in ("given", "family", "literal")) for p in people)  # noqa: E731
+        old, new = f(old), f(new)
+    marks = lambda t: sum(ord(ch) > 127 and ch.isalpha() for ch in t)  # noqa: E731
+
+    def bare(t):
+        t = re.sub(r"\\[uvHckdbr](?=[^\W\d_])|\\(?=[ij])", "", unicodedata.normalize("NFKD", t))
+        return re.sub(r"[^a-z0-9|]", "", "".join(ch for ch in t if not unicodedata.combining(ch)).translate(_LATIN).lower())
+    return marks(new) > marks(old) and bare(old) == bare(new)
+
+
 def add_csl(data, csl, project=None, source="manual", raw=None, extra=None, key=None, index=None):
     """Add one CSL item (or return the existing copy). Returns (item, created, how_matched).
     `key`: the key to use if it is free (e.g. the BibTeX key from an imported .bib)."""
@@ -292,6 +309,9 @@ def add_csl(data, csl, project=None, source="manual", raw=None, extra=None, key=
             ec["issued"] = csl["issued"]  # the library's copy had no year
         if csl.get("author") and not ec.get("author") and not ec.get("editor") and "author" not in (existing.get("hand_fields") or []):
             ec["author"] = csl["author"]  # ...or nobody's name
+        for k in ("author", "editor", "title", "container-title"):  # ...or had lost its accents (an older .bib import)
+            if k not in (existing.get("hand_fields") or []) and _same_but_accents(ec.get(k), csl.get(k)):
+                ec[k] = csl[k]
         return existing, False, how
     taken = {i["key"] for i in data["items"]}
     if not (key and KEY_OK_RE.match(key) and key not in taken):
@@ -625,16 +645,54 @@ BIB_TO_CSL = {"article": "article-journal", "book": "book", "inbook": "chapter",
               "inproceedings": "paper-conference", "conference": "paper-conference", "phdthesis": "thesis",
               "mastersthesis": "thesis", "techreport": "report", "online": "webpage", "misc": "article",
               "unpublished": "manuscript", "proceedings": "book", "manual": "book", "dataset": "dataset"}
-LATEX = {r"\"o": "ö", r"\"a": "ä", r"\"u": "ü", r"\"O": "Ö", r"\"A": "Ä", r"\"U": "Ü", r"'e": "é", r"'a": "á",
-         r"'i": "í", r"'o": "ó", r"'u": "ú", r"`e": "è", r"`a": "à", r"^e": "ê", r"~n": "ñ", r"c c": "ç",
-         r"ss": "ß", r"o": "ø", r"aa": "å", r"l": "ł", r"'c": "ć", r"'s": "ś", r"'n": "ń", r"'z": "ź"}
+# LaTeX accents (\"{u}, {\"u}, \"u, {\v s}, \'{\i}...) as the marks Unicode puts after a letter
+_ACCENTS = {'"': "\u0308", "'": "\u0301", "`": "\u0300", "^": "\u0302", "~": "\u0303", "=": "\u0304", ".": "\u0307",
+            "u": "\u0306", "v": "\u030c", "H": "\u030b", "c": "\u0327", "k": "\u0328", "d": "\u0323", "b": "\u0331", "r": "\u030a"}
+_COMMANDS = {"ss": "ß", "o": "ø", "O": "Ø", "l": "ł", "L": "Ł", "aa": "å", "AA": "Å", "ae": "æ", "AE": "Æ", "oe": "œ", "OE": "Œ",
+             "i": "ı", "j": "ȷ", "dh": "ð", "DH": "Ð", "dj": "đ", "DJ": "Đ", "th": "þ", "TH": "Þ", "ng": "ŋ", "NG": "Ŋ",
+             "textendash": "–", "textemdash": "—", "textquoteright": "’", "textquoteleft": "‘", "textquotedblleft": "“",
+             "textquotedblright": "”", "textquotesingle": "'", "textdegree": "°", "textregistered": "®", "texttrademark": "™",
+             "ldots": "…", "dots": "…", "textunderscore": "_", "textasciitilde": "\0t", "slash": "/"}
+_ACCENT_RE = re.compile(r"""\\(?:([\"'`^~=.])\s*(?:\{\s*(\\[ij]|[^\W\d_])\s*\}|(\\[ij])(?![A-Za-z])\s*|([^\W\d_]))
+                            |([uvHckdbr])(?:\s*\{\s*(\\[ij]|[^\W\d_])\s*\}|\s*(\\[ij])(?![A-Za-z])\s*|\s+([^\W\d_])))""", re.X)
+_COMMAND_RE = re.compile(r"\\(" + "|".join(sorted(_COMMANDS, key=len, reverse=True)) + r")(?![A-Za-z])(?:\{\}|\s*)")
+_ESCAPED = {"{": "\0o", "}": "\0c"}
+
+
+def _accent(m):
+    mark, letter = m.group(1) or m.group(5), next(g for g in m.group(2, 3, 4, 6, 7, 8) if g)
+    return unicodedata.normalize("NFC", letter.lstrip("\\") + _ACCENTS[mark])
 
 
 def _delatex(s):
-    s = re.sub(r"\{\\([^{}]+?)\}", lambda m: LATEX.get(m.group(1).replace("{", "").replace("}", ""), m.group(1)), s)
-    s = re.sub(r"\\([\"'`^~])\{?([A-Za-z])\}?", lambda m: LATEX.get(m.group(1) + m.group(2), m.group(2)), s)
-    s = s.replace("\\&", "&").replace("--", "–").replace("~", " ")
-    return re.sub(r"\s+", " ", s.replace("{", "").replace("}", "")).strip()
+    """The text a BibTeX field prints: accents and special letters as real letters, no braces or formatting."""
+    parts = re.split(r"((?<!\\)\$[^$]*\$)", s)
+    for i in range(0, len(parts), 2):  # not inside $formulas$
+        t = parts[i]
+        while True:  # twice for a letter with two accents: \'{\^e}
+            new = _ACCENT_RE.sub(_accent, t)
+            if new == t:
+                break
+            t = new
+        t = re.sub(r"\\~\{\s*\}", "\0t", t)
+        t = _COMMAND_RE.sub(lambda m: _COMMANDS[m.group(1)], t)
+        t = re.sub(r"\\text(super|sub)script\s*\{([^{}]*)\}", lambda m: "<{0}>{1}</{0}>".format(m.group(1)[:3], m.group(2)), t)
+        t = re.sub(r"\\(?:emph|text(?:it|bf|sc|rm|tt|sf|up|sl|normal)|[mh]box|url)\s*(?=\{)", "", t)
+        t = re.sub(r"\\(?:em|it|bf|sc|rm|tt|sf|sl)(?![A-Za-z])\s*", "", t)
+        t = re.sub(r"\\([&%$#_{}])", lambda m: _ESCAPED.get(m.group(1), m.group(1)), t)
+        t = re.sub(r"\\[-/]", "", t)
+        t = re.sub(r"\\[ ,;:\\]", " ", t)
+        parts[i] = re.sub(r"\{\\([A-Za-z]+)\s*\}", r"\1", t)
+    s = "".join(parts).replace("---", "—").replace("--", "–").replace("~", " ").replace("{", "").replace("}", "")
+    return re.sub(r"\s+", " ", s.replace("\0t", "~").replace("\0o", "{").replace("\0c", "}")).strip()
+
+
+def _address(s):
+    """A link or DOI from a BibTeX field: only LaTeX's escapes go ("--" and "~" belong to the address)."""
+    s = re.sub(r"^\s*\\url\s*(?=\{)", "", s)
+    s = re.sub(r"\{?\\textasciitilde(?:\{\})?\s*\}?|\\~\{\s*\}|\$\\sim\$", "~", s)
+    s = re.sub(r"\{?\\textunderscore(?:\{\})?\s*\}?", "_", s)
+    return re.sub(r"\s+", " ", re.sub(r"\\([&%$#_~])", r"\1", s).replace("{", "").replace("}", "")).strip()
 
 
 def parse_bibtex(text):
@@ -657,11 +715,15 @@ def parse_bibtex(text):
                     k += 1
                 val = body[j + 1:k - 1]
             elif j < len(body) and body[j] == '"':
-                k = body.find('"', j + 1)
+                d, k = 0, j + 1
+                while k < len(body) and (d or body[k] != '"' or body[k - 1] == "\\"):  # {\"u} doesn't end it
+                    d = max(0, d + {"{": 1, "}": -1}.get(body[k], 0))
+                    k += 1
                 val = body[j + 1:k]
             else:
                 val = re.match(r"[^,\n]*", body[j:]).group(0)
-            fields.setdefault(fm.group(1).lower(), _delatex(val))
+            field = fm.group(1).lower()
+            fields.setdefault(field, (_address if field in ("url", "doi") else _delatex)(val))
         c = {"type": BIB_TO_CSL.get(etype, "article"), "title": fields.get("title"),
              "container-title": fields.get("journal") or fields.get("journaltitle") or fields.get("booktitle"),
              "volume": fields.get("volume"), "issue": fields.get("number") or fields.get("issue"),
