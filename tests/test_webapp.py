@@ -3,6 +3,7 @@
 In the browser the same code runs in Pyodide; tests/test_web_app.py drives that end to end in Chromium and WebKit.
 """
 import json
+import urllib.parse
 import os
 
 import pytest
@@ -351,6 +352,36 @@ WANG = b"""@article{Wang2020,
 """
 
 
+NAMES = """@article{b1, author = {van der Berg, Jan and Müller, Eva}, title = {Tidal sites}, journal = {Energy}, year = {2015}}
+@article{o1, author = {Østergaard, Poul and Li, Qiang}, title = {Grid balance}, journal = {Energy}, year = {2016}}
+@article{y1, author = {Yang, Bo}, title = {Short names}, journal = {Energy}, year = {2014}}
+"""
+
+
+def test_word_addin_suggests_close_names(web):
+    """Names half typed, misspelt, with small words, and co-authors: offered under the exact ones, spelt right."""
+    call(web, "POST", "/api/library/import", BIB + WANG + NAMES.encode(), {"X-Filename": "refs.bib"})
+
+    def ask(**q):
+        d = call(web, "GET", "/api/word-addin/suggest?" + urllib.parse.urlencode(q))[1]
+        return [it["title"] for it in d["items"]], [(it["title"], it.get("correct", [""])[0] or ("coauthor" if it.get("coauthor") else "")) for it in d["close"]]
+
+    top = lambda name: ask(first=name)[1]  # noqa: E731
+    assert [c for _, c in top("Tophm")] == ["Topham"] and [c for _, c in top("Tohpam")] == ["Topham"]    # a slip
+    assert ask(first="Toph", typing=1)[1][0][1] == "Topham"
+    assert ask(first="Toph") == ([], [])                                                   # finished: not half a name
+    assert ask(first="Tophm", guess=0) == ([], [])
+    exact, close = ask(first="Wang")
+    assert exact == ["Blade recycling at scale", "Composite waste from wind turbines"]     # as before, and first
+    assert close == [("Not by Wang first", "coauthor")]                                    # not Yang
+    assert ask(first="Wag") == ([], []) and ask(first="Yan", typing=1)[1] == [("Short names", "Yang")]
+    for name in ("van der Berg", "Van der Berg", "Berg"):
+        assert ask(first=name)[0] == ["Tidal sites"]
+    assert ask(first="Muller")[1] == [("Tidal sites", "coauthor")]
+    assert ask(first="Ostergaard")[0] == ask(first="Østergaard")[0] and "Grid balance" in ask(first="Ostergaard")[0]
+    assert ask(first="Wang", second="Chn") == ([], []) and ask(first="Li", second="Wang")[0] == ["Not by Wang first"]
+
+
 def test_word_addin_suggest_items_and_render(web):
     """The Word add-in: papers by the first author typed, a citation's stored details, formatted citations."""
     call(web, "POST", "/api/library/import", BIB + WANG, {"X-Filename": "refs.bib"})
@@ -360,7 +391,7 @@ def test_word_addin_suggest_items_and_render(web):
     assert [it["year"] for it in d["items"]] == ["2018"]
     _, d, _ = call(web, "GET", "/api/word-addin/suggest?first=Wang&year=2018")          # the year typed comes first
     assert d["items"][0]["year"] == "2018"
-    assert call(web, "GET", "/api/word-addin/suggest?first=Nobody")[1]["items"] == []
+    assert call(web, "GET", "/api/word-addin/suggest?first=Nobody")[1] == {"items": [], "close": []}
 
     keys = {it["title"][:5]: it["key"] for it in call(web, "GET", "/api/library?project=*")[1]["items"]}
     _, d, _ = call(web, "POST", "/api/word-addin/items", {"keys": [keys["Blade"], "missing"]})

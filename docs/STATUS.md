@@ -433,6 +433,9 @@ Decisions for Armin are in its section 3.
 - Tested with a pretend Claude and real papers; Claude's own choice of words and verdicts not measured yet.
 - Word panel: "Add page" and "Year only" removed (nobody edits those by hand; what a document already has is kept). A name
   typed in the sentence ("Wang et al.") and cited from the suggestion still leaves the author out by itself.
+- Word's name suggestions (`word_suggest`): exact first authors on top; under them close matches: half typed, misspelt
+  (names of 5 letters or more), co-authors. "Topham's" and "van der Berg" count as exact. Cite puts a misspelt name
+  right in the sentence; for a co-author it writes the paper's own authors.
 
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix

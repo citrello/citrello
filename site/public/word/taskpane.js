@@ -284,11 +284,12 @@
     renderResults($("results"), lastResults.filter((it) => !keys.has(it.key)));
   }
   function who(it) { return `${esc(it.authors || "No author")}${it.year ? " (" + esc(it.year) + ")" : ""}`; }
-  function renderResults(ul, items, opts = {}) {
+  function renderResults(ul, items, opts = {}, note = null) {  // opts: how to cite, or a function giving it for each paper
     const verb = current && !current.foreign ? "Add" : "Cite";
-    ul.innerHTML = items.map((it) => `<li title="${esc(titleText(it.title))}"><div><span class="who">${who(it)}</span><span class="t">${titleHtml(it.title)}</span></div>` +
+    ul.innerHTML = items.map((it) => `<li title="${esc(titleText(it.title))}"><div><span class="who">${who(it)}</span><span class="t">${titleHtml(it.title)}</span>` +
+      `${note && note(it) ? `<span class="t">${esc(note(it))}</span>` : ""}</div>` +
       `<button data-key="${esc(it.key)}" title="${verb === "Add" ? "Add this paper to the citation you're in" : "Insert a citation at the cursor"}">${verb}</button></li>`).join("");
-    ul.querySelectorAll("button[data-key]").forEach((b) => { b.onclick = () => cite([b.dataset.key], opts); });
+    ul.querySelectorAll("button[data-key]").forEach((b, i) => { b.onclick = () => cite([b.dataset.key], typeof opts === "function" ? opts(items[i]) : opts); });
   }
 
   // the papers cited in the document, the last one cited first; and whether it has a reference list
@@ -375,11 +376,27 @@
           // text that is selected stays, unless it's the typed citation this paper is for ("Find it")
           placed = fixing && (sel.text || "").trim() === fixing.text ? fixing : null;
           let at = placed ? sel : sel.getRange("End");
-          if (opts.replaceTail) {  // "Wang et al. (" typed: the citation takes the "(" and what follows
-            const hits = opts.replaceTail.range.search("(", { matchCase: true });
+          const upToCursor = () => {  // read again here: Word doesn't take a range from an earlier run
+            const s = ctx.document.getSelection();
+            return s.paragraphs.getFirst().getRange("Start").expandTo(s.getRange("Start"));
+          };
+          for (const [typed, name] of (opts.names || { pairs: [] }).pairs) {  // "Tophm" -> "Topham"
+            if (!typed || !name) continue;
+            const hits = upToCursor().search(typed, { matchCase: true });
             hits.load("items");
             await ctx.sync();
-            if (hits.items.length) at = hits.items[hits.items.length - 1].expandTo(sel.getRange("Start"));
+            const second = opts.names.pairs[1][0], k = typed !== second && second.includes(typed) ? 2 : 1;  // "Wan and Wang": not inside Wang
+            if (hits.items.length < k) continue;
+            const put = hits.items[hits.items.length - k].insertText(name, "Replace");
+            await ctx.sync();
+            // the cursor was right after the name: the citation goes after the new one
+            at = (opts.names.after.endsWith(typed) ? put : ctx.document.getSelection()).getRange("End");
+          }
+          if (opts.replaceTail) {  // "Wang et al. (" typed: the citation takes the "(" and what follows
+            const hits = upToCursor().search("(", { matchCase: true });
+            hits.load("items");
+            await ctx.sync();
+            if (hits.items.length) at = hits.items[hits.items.length - 1].expandTo(ctx.document.getSelection().getRange("Start"));
           }
           const payload = { citationID: newId(), citationItems: items.map((it) => ({ id: it.key, itemData: it.csl,
             ...(opts.narrative ? { "suppress-author": true } : {}) })), properties: { noteIndex: 0 } };
@@ -502,17 +519,24 @@
 
   // ---------- what's at the cursor: the citation you're in, or the author you just typed ----------
   let current = null;  // { tag, payload } of the citation the cursor is in
-  const AUTHOR_RE = /(?:^|[^\p{L}])(\p{Lu}[\p{L}'’-]+)(?:(\s+et\s+al\.?)|\s+(?:and|&)\s+(\p{Lu}[\p{L}'’-]+))?(\s*\(\s*(\d{4})?\s*)?$/u;
+  const SMALL = "(?:(?:[Vv]an|[Vv]on|[Dd]en|[Dd]er|[Dd]ella|[Dd]el|[Dd]e|[Dd]i|[Dd]a|[Dd]os|[Dd]u|[Ll]a|[Ll]e|[Tt]en|[Tt]er|[Ee]l|[Bb]in|[Ii]bn)\\s+){0,3}";  // "van der Berg"
+  const NAME = SMALL + "\\p{Lu}[\\p{L}'’-]+";
+  const AUTHOR_RE = new RegExp(`(?:^|[^\\p{L}])(${NAME})(?:(\\s+et\\s+al\\.?(?:['’]s)?)|\\s+(?:and|&)\\s+(${NAME}))?(\\s*\\(\\s*(\\d{4})?\\s*)?$`, "u");
+  const NOT_NAMES = /^(January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|North|South|East|West|\p{Lu}+)$/u;
   function typedAuthor(textBefore) {
     const t = textBefore.slice(-90).replace(/\s+$/, (sp) => (sp.length ? " " : ""));
     const m = AUTHOR_RE.exec(t.replace(/\s+$/, ""));
     if (!m) return null;
-    const [whole, first, etal, second, paren, year] = m;
-    const before = t.slice(0, t.length - whole.length + (whole.startsWith(first) ? 0 : 1)).replace(/\s+$/, "");
+    const own = (s) => (s || "").replace(/['’]s?$/, "");  // "Topham's" is Topham
+    const [whole, , etal, , paren, year] = m, first = own(m[1]), second = own(m[3]);
+    const before = t.slice(0, t.length - whole.length + (whole.startsWith(m[1]) ? 0 : 1)).replace(/\s+$/, "");
     // a lone capitalised word only counts mid-sentence ("as shown by Wang"), not "The" at a sentence's start
     if (!etal && !second && !paren && (!before || /[.!?:]$/.test(before))) return null;
     if (/^(The|This|These|That|Those|In|On|At|We|It|Our|Table|Figure|Fig|Section|Chapter|Equation)$/.test(first)) return null;
-    return { first, second: second || "", year: year || "", paren: !!paren, label: whole.trim(), endsWithSpace: /\s$/.test(textBefore) };
+    const endsWithSpace = /\s$/.test(textBefore);
+    return { first, second, year: year || "", paren: !!paren, label: whole.trim().replace(/\s*\($/, ""), endsWithSpace,
+      typing: !etal && !paren && !endsWithSpace && own(m[3] || m[1]) === (m[3] || m[1]),  // the cursor is still on the name
+      guess: !!(etal || second || !NOT_NAMES.test(first)) };
   }
 
   async function updateContext() {
@@ -526,7 +550,7 @@
         const before = para.getRange("Start").expandTo(sel.getRange("Start"));
         before.load("text"); para.load("text"); sel.load("text");
         await ctx.sync();
-        ctxInfo = { tag: inside.isNullObject ? null : inside.tag, before: before.text || "", range: before };
+        ctxInfo = { tag: inside.isNullObject ? null : inside.tag, before: before.text || "" };
         const own = ctxInfo.tag && payloadOf(ctxInfo.tag), at = (before.text || "").length;
         const other = own ? null : foreignAt(ctxInfo.tag || "", para.text || "", at, !!(sel.text || "").trim());
         const p = own || (other && other.payload);
@@ -648,15 +672,23 @@
   async function suggest(info) {
     const a = typedAuthor(info.before);
     if (!a || page !== "home") { show("suggest", false); lastSuggestFor = ""; return; }
-    const sig = [a.first, a.second, a.year].join("|");
+    const sig = [a.first, a.second, a.year, a.typing, a.paren, a.endsWithSpace].join("|");
     if (sig === lastSuggestFor && !$("suggest").classList.contains("hidden")) return;
     lastSuggestFor = sig;
-    const d = await get(`/api/word-addin/suggest?first=${encodeURIComponent(a.first)}&second=${encodeURIComponent(a.second)}&year=${encodeURIComponent(a.year)}`);
-    if (!d.items.length) { show("suggest", false); return; }
-    $("sugTitle").textContent = `You wrote “${a.label}”: cite ${d.items.length === 1 ? "this paper" : "one of these"}?`;
+    const d = await get(`/api/word-addin/suggest?first=${encodeURIComponent(a.first)}&second=${encodeURIComponent(a.second)}&year=${encodeURIComponent(a.year)}` +
+      `&typing=${a.typing ? 1 : 0}&guess=${a.guess ? 1 : 0}`);
+    if (sig !== lastSuggestFor) return;  // the writer has gone on
+    const close = d.close.slice(0, Math.max(2, 6 - d.items.length));
+    if (!d.items.length && !close.length) { show("suggest", false); return; }
+    $("sugTitle").textContent = d.items.length ? `You wrote “${a.label}”: cite ${d.items.length === 1 ? "this paper" : "one of these"}?` : "";
+    $("sugCloseTitle").textContent = close.length ? (d.items.length ? "Close matches" : `Close to “${a.label}”`) : "";
     // "Wang et al." then Cite gives "Wang et al. (2020)": the name is already in the sentence
-    renderResults($("sugList"), d.items.slice(0, 6), { narrative: !a.paren, replaceTail: a.paren ? { range: info.range } : null,
-      space: !a.paren && !a.endsWithSpace });
+    const how = { narrative: true, replaceTail: a.paren, space: !a.paren && !a.endsWithSpace };
+    renderResults($("sugList"), d.items.slice(0, 6), how);
+    // a misspelt or half-typed name is put right in the sentence; a co-author's paper is cited with its authors' names
+    renderResults($("sugClose"), close, (it) => (it.coauthor ? { ...how, narrative: false }
+      : { ...how, names: { after: info.before, pairs: [[a.first, it.correct[0]], [a.second, it.correct[1]]] } }),
+      (it) => (it.coauthor ? `${a.first} is a co-author` : ""));
     show("suggest", true);
   }
 

@@ -455,25 +455,74 @@ def convert(job, push, styles, style_id=None, project=None):
     job.state, job.message = "done", ""
 
 
-def word_suggest(first, second="", year=""):
-    """Library papers whose first author is `first` (and second author `second`, when given): what the Word
-    add-in offers when the writer types "Wang et al." or "Wang and Li (2020)". Best matches first."""
-    first, second, year = core.norm(first), core.norm(second), str(year or "").strip()
+_LETTERS = str.maketrans({"ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ı": "i", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "ß": "ss"})
+
+
+def _surname(name):
+    return core.norm(str(name or "").translate(_LETTERS))
+
+
+def _typo(a, b):
+    """One slip apart (a letter missing, extra, wrong, or two swapped); two for long names. Short names ("Wang",
+    "Yang") are too alike to guess."""
+    n = min(len(a), len(b))
+    most = 2 if n >= 9 else 1 if n >= 5 else 0
+    if not most or a[0] != b[0] or abs(len(a) - len(b)) > most:
+        return False
+    before, row = None, list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        new = [i]
+        for j, y in enumerate(b, 1):
+            v = min(row[j] + 1, new[j - 1] + 1, row[j - 1] + (x != y))
+            if before and i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                v = min(v, before[j - 2] + 1)
+            new.append(v)
+        before, row = row, new
+    return row[-1] <= most
+
+
+def word_suggest(first, second="", year="", typing=False, guess=True):
+    """What the Word add-in offers when the writer types "Wang et al." or "Wang and Li (2020)", from the library.
+    items: the papers by exactly these first authors, the year typed first. close: a name half typed (`typing`: the
+    cursor is still on it) or misspelt, with the right spelling in "correct"; and papers it is a co-author of
+    ("coauthor"). `guess` off: only the names as typed (for words like "March")."""
+    first, second, year = _surname(first), _surname(second), str(year or "").strip()
     if not first:
-        return []
-    fam = lambda a: core.norm(a.get("family") or a.get("literal") or "")  # noqa: E731
-    out = []
+        return {"items": [], "close": []}
+
+    def forms(a):  # "van der Berg" is also found as "Berg"
+        full = " ".join(str(a.get(k) or "") for k in ("non-dropping-particle", "family")).strip() or str(a.get("literal") or "")
+        whole = _surname(full)
+        parts = re.match(r"(?:(?:van|von|de|den|der|del|della|di|da|dos|du|la|le|ten|ter|el|bin|ibn) )+(.+)", whole)
+        return full, [whole] + ([parts.group(1)] if parts else [])
+
+    # typed "de Berg" or "van den Berg" for a name kept without its small words
+    def same(typed, a):
+        return typed in forms(a)[1] or _surname(a.get("family")) == typed
+
+    def near(typed, a, half):
+        return same(typed, a) or any((half and len(typed) >= 3 and f.startswith(typed)) or _typo(typed, f) for f in forms(a)[1])
+
+    exact, close = [], []
     for it in library.load()["items"]:
         c = it["csl"]
         authors = c.get("author") or c.get("editor") or []
-        if not authors or fam(authors[0]) != first:
-            continue
-        if second and (len(authors) < 2 or fam(authors[1]) != second):
+        if not authors:
             continue
         y = core.year_of(c)
-        out.append((0 if year and y == year else 1, -(int(y) if y.isdigit() else 0), it))
-    out.sort(key=lambda t: (t[0], t[1]))
-    return [item_public(t[2]) for t in out[:20]]
+        order = (0 if year and y == year else 1, -(int(y) if y.isdigit() else 0))
+        two = authors[1] if len(authors) > 1 else None
+        if same(first, authors[0]) and (not second or (two and same(second, two))):
+            exact.append((order, it, {}))
+        elif guess and near(first, authors[0], typing and not second) and (not second or (two and near(second, two, typing))):
+            close.append(((0,) + order, it, {"correct": [forms(authors[0])[0] if not same(first, authors[0]) else "",
+                                                         forms(two)[0] if second and not same(second, two) else ""]}))
+        elif any(same(first, a) for a in authors[1:]) and (not second or any(same(second, a) for a in authors)):
+            close.append(((1,) + order, it, {"coauthor": True}))
+    if exact:  # the name is somebody's: not a misspelling of another ("Wan" can still become "Wang")
+        close = [x for x in close if "coauthor" in x[2] or (typing and _surname(x[2]["correct"][0]).startswith(first))]
+    out = lambda found, n: [{**item_public(it), **more} for _, it, more in sorted(found, key=lambda x: x[0])[:n]]  # noqa: E731
+    return {"items": out(exact, 20), "close": out(close, 6)}
 
 
 def word_render(style_id, citations):
@@ -1083,8 +1132,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, body, "application/octet-stream",
                              {"Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(name)})
         if path == "/api/word-addin/suggest":  # the Word add-in: papers by the author the writer just typed
-            return self.send(200, {"items": word_suggest(qs.get("first", [""])[0], qs.get("second", [""])[0],
-                                                         qs.get("year", [""])[0])})
+            q = lambda k: qs.get(k, [""])[0]  # noqa: E731
+            return self.send(200, word_suggest(q("first"), q("second"), q("year"), typing=q("typing") == "1", guess=q("guess") != "0"))
         if path == "/api/ai/session":  # the page calls Citrello's server for Claude checks with this account's token
             a = bridge_client.load_account()
             return self.send(200, {"signed_in": bool(a), "token": a and a.get("token"), "email": a and a.get("email"),
