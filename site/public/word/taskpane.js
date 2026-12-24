@@ -584,7 +584,7 @@
       const names = (c.author || []).map((x) => x.literal || [x.given, x.family].filter(Boolean).join(" ")).filter(Boolean);
       const link = c.DOI ? "https://doi.org/" + c.DOI : /^https?:/.test(c.URL || "") ? c.URL : "";
       return `<li><div><span class="who">${who(ny)}</span><span class="t">${titleHtml(c.title)}</span>` +
-        `<div class="links">` + (foreign ? inLibraryHtml(ci.id) : `<button class="link" data-edit="${i}" aria-expanded="false">${ci.locator ? `Page ${esc(ci.locator)}` : "Add page"}</button>` +
+        `<div class="links">` + inLibraryHtml(ci.id) + (foreign ? "" : `<button class="link" data-edit="${i}" aria-expanded="false">${ci.locator ? `Page ${esc(ci.locator)}` : "Add page"}</button>` +
         `<button class="link" data-rm="${i}" title="Remove this paper from the citation">Remove</button>`) +
         `${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Open paper</a>` : ""}</div>` +
         (foreign ? "</div></li>" : `<div class="edit small hidden" id="edit${i}">` +
@@ -781,11 +781,14 @@
   // the document's papers that could go to the library: one not found online is never added with the others
   const newKeys = () => (demo || !docPlan ? [] : Object.entries(docPlan.papers || {}).filter(([, x]) => !x.lib && !x.missing).map(([k]) => k));
   const leftOut = () => { const n = Object.values((docPlan && docPlan.papers) || {}).filter((x) => !x.lib && x.missing).length; return n ? `. ${n} not found online ${n === 1 ? "is" : "are"} left out` : ""; };
+  // only this button adds the document's references to the library, all at once (one by one: on each citation)
+  const addAllHtml = (id) => { const n = newKeys().length;
+    return n ? `<div class="line"><div><b>Add all references to my library</b><span class="small">${n} ${n === 1 ? "isn't" : "aren't"} in it yet${leftOut()}</span></div><button id="${id}">Add all</button></div>` : ""; };
   // What the scan found and what the person can do, for whoever opened it: its author, a co-author, a reviewer. Looking,
   // checking claims and "Show me" change nothing; the text, and the library, each change only with their own button.
   function drawResult() {
     const n = docIssues.length, refs = docReport ? docReport.references : 0, online = docReport && docReport.online;
-    const p = docPlan || {}, fix = fixesNow(), fresh = newKeys().length;
+    const p = docPlan || {}, fix = fixesNow();
     const x = '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button>';
     const act = (id, title, sub, button) => `<div class="line"><div><b>${title}</b><span class="small">${sub}</span></div><button id="${id}">${button}</button></div>`;
     const checked = `${many(refs, "reference")}${online ? " checked online" : "; not checked online (no internet?)"}`;
@@ -794,9 +797,9 @@
       (fix.n ? `<div class="canfix"><div><b>Citrello can fix ${fix.n}</b><span class="small">${fix.todo}</span>${(docFixes.list || []).length ? '<button class="link small" id="opFixSee">See them</button>' : ""}</div><button class="primary" id="opFix">${fix.n === 1 ? "Fix it" : "Fix them"}</button></div>` : "") +
       (n ? `<h3>${n} to check</h3>${kindsHtml(groups)}<button class="link small" id="opAll">See ${n === 1 ? "the details" : `all ${n}`}</button>` : "") +
       `<h3>You can also</h3>` +
-      act("opClaim", "Check a claim", "Does the paper say it? Click any citation. Nothing is changed or added to your library.", "Show me") +
+      act("opClaim", "Check a claim", "Does the paper say it? Click any citation.", "Show me") +
       (p.citations && !fix.n ? act("opEdit", "Edit the citations here", "Change the style, add or remove papers", "Set up") : "") +
-      (fresh ? act("opSave", "Save its papers", `${fresh} ${fresh === 1 ? "isn't" : "aren't"} in your library${leftOut()}`, "Add") : "") + '<div id="opTexts"></div></div>';
+      addAllHtml("opSave") + '<div id="opTexts"></div></div>';
     drawTexts();
     if ($("opAll")) $("opAll").onclick = () => go("doc");
     if ($("opFixSee")) $("opFixSee").onclick = () => go("doc");
@@ -807,14 +810,14 @@
     wireKinds($("opening"), groups);
     $("opClose").onclick = () => { opening = null; drawOpening(); drawTip(); };
   }
-  async function saveItsPapers() {
-    const b = $("opSave"); b.disabled = true; b.textContent = "Adding…";
+  async function saveItsPapers(ev) {
+    const b = ev.currentTarget; b.disabled = true; b.textContent = "Adding…";
     try {
       const added = await addPapers(newKeys(), docName());
       say(`${many(added, "paper")} added to your library.`);
-      drawOpening();
+      drawOpening(); renderDoc();
       getTexts().catch(() => {});
-    } catch (e) { b.disabled = false; b.textContent = "Add"; say(e.message); }
+    } catch (e) { b.disabled = false; b.textContent = "Add all"; say(e.message); }
   }
   async function showFirstCitation() {  // selects it: the panel shows its papers and Check the claim
     let found = false;
@@ -854,12 +857,11 @@
     $("opening").innerHTML = `<div class="dcard"><h2>${fix.n ? `Fix ${fix.n === 1 ? "it" : `${fix.n} things`} in this document` : "Edit the citations here"}</h2>` +
       '<ul class="will">' + (fix.n ? `<li>${fix.todo}</li>` : "") +
       (other ? `<li>${other === 1 ? "The citation becomes a Citrello citation" : `${other} citations become Citrello citations`}, so you can edit ${other === 1 ? "it" : "them"} and change the style here</li>` : "") +
-      `<li>${docHasList || p.bibliography ? "The reference list is updated" : "The reference list is made from the citations"}</li><li id="opStays">Your library stays as it is</li></ul>` +
+      `<li>${docHasList || p.bibliography ? "The reference list is updated" : "The reference list is made from the citations"}</li></ul>` +
       (tick ? '<label class="tick"><input type="checkbox" id="opTrack" checked><span><b>Track the changes</b><span class="small">Accept or reject them in Word\'s Review tab</span></span></label>' : "") +
       (fresh ? `<label class="tick"><input type="checkbox" id="opLib"><span><b>Also add its papers to my library</b><span class="small">${many(fresh, "paper")}${project ? `, in the project “${esc(project)}”` : ""}${leftOut()}</span></span></label>` : "") +
       (other ? '<p class="small">Does someone else edit it with another reference manager? Their program won\'t recognise these citations any more. Work on a copy, or go back.</p>' : "") +
       `<div class="wide"><button class="primary" id="opGo">${fix.n ? (fix.n === 1 ? "Fix it" : "Fix them") : "Make them editable"}</button><button id="opLater">Back</button></div></div>`;
-    if ($("opLib")) $("opLib").onchange = () => show("opStays", !$("opLib").checked);
     $("opGo").onclick = () => bringIn(!!($("opTrack") && $("opTrack").checked), !!($("opLib") && $("opLib").checked));
     $("opLater").onclick = () => { opening = "result"; drawOpening(); drawTip(); };
   }
@@ -917,7 +919,7 @@
     if (opening === "done") getTexts().catch(() => {});  // on its own time: citing goes on meanwhile
   }
   function drawDone(p) {
-    const r = broughtIn || {}, left = p.unmatched || [], fresh = newKeys().length, groups = byKind((i) => i.un), need = groups.reduce((a, g) => a + g.at.length, 0);
+    const r = broughtIn || {}, left = p.unmatched || [], groups = byKind((i) => i.un), need = groups.reduce((a, g) => a + g.at.length, 0);
     const bits = [r.fix && r.fix.text, r.done && `${many(r.done, "citation")} can now be edited here`, r.added && `${many(r.added, "paper")} added to your library`].filter(Boolean).join(". ");
     $("opening").innerHTML = '<button class="x" id="opClose" title="Close" aria-label="Close">✕</button>' +
       `<h2>${r.fix && r.fix.n ? "Fixed" : "Ready to edit here"}</h2><p>${bits ? bits[0].toUpperCase() + bits.slice(1) + "." : ""}` +
@@ -928,7 +930,7 @@
       (left.length ? `<h3>${many(left.length, "citation needs", "citations need")} you</h3>` + left.map((u, i) =>
         `<div class="line"><div><b>${esc(u.text)}</b><span class="small">${esc(u.why)}</span></div><button data-need="${i}">${/;/.test(u.text) ? "Show me" : "Find it"}</button></div>`).join("") : "") +
       (need ? `<h3>${need} ${left.length ? "more " : ""}to check</h3>${kindsHtml(groups)}<button class="link small" id="opSee">See ${need === 1 ? "the details" : `all ${docIssues.length}`}</button>` : "") +
-      (fresh ? `<div class="line"><div><b>Save its papers</b><span class="small">${fresh} ${fresh === 1 ? "isn't" : "aren't"} in your library${leftOut()}</span></div><button id="opSave">Add</button></div>` : "") + '<div id="opTexts"></div>';
+      addAllHtml("opSave") + '<div id="opTexts"></div>';
     drawTexts();
     if ($("opSave")) $("opSave").onclick = saveItsPapers;
     wireKinds($("opening"), groups);
@@ -1142,7 +1144,7 @@
     } else if (p.already) {
       html += `<p class="small">All ${p.already} citation${p.already === 1 ? "" : "s"} can be edited here.</p>`;
     }
-    html += issuesHtml;
+    html += addAllHtml("docSave") + issuesHtml;
     if (docNotes.length && !p.citations) html += `<div class="row"><button id="docNotes">Add them as Word comments</button></div>`;
     html += '<div class="row"><button class="link" id="docAgain">Check again</button></div>';
     docSay(html);
@@ -1153,6 +1155,7 @@
     if (opening === "result") drawOpening();  // fixed, or checked again: the card says what is left
     drawTip();
     if ($("docFix")) $("docFix").onclick = askFix;
+    if ($("docSave")) $("docSave").onclick = saveItsPapers;
     if ($("docNotes")) $("docNotes").onclick = () => notesDoc().catch((e) => { docBusy = false; renderDoc(); say("Couldn't add the comments: " + e.message); });
   }
 

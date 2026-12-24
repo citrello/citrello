@@ -134,8 +134,8 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         op = page.locator("#opening")
         expect(op).to_contain_text("What Citrello found", timeout=180000)
         expect(op.locator(".canfix")).to_contain_text(re.compile(r"Citrello can fix \d+.*merge 1 duplicate", re.S))
-        expect(op).to_contain_text("Nothing is changed or added to your library")
-        expect(op).to_contain_text("1 isn't in your library")                        # Topham is there already
+        expect(op).not_to_contain_text("Nothing is changed")
+        expect(op).to_contain_text(re.compile("Add all references to my library.*1 isn't in it yet", re.S))                        # Topham is there already
         assert not re.search("Zotero|Mendeley", page.locator("#main").inner_text())
         expect(page.locator("#homeFind")).to_be_visible()
         page.screenshot(path=os.path.join(shots, "word-found.png"))
@@ -154,7 +154,7 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         page.screenshot(path=os.path.join(shots, "word-other-citation.png"))
         page.click("#back")
         page.click("#opFix")                                                          # what will happen, first
-        expect(op).to_contain_text("Your library stays as it is")
+        expect(op).not_to_contain_text("stays as it is")
         expect(op).to_contain_text("won't recognise these citations any more")
         page.screenshot(path=os.path.join(shots, "word-before-fixing.png"))
         page.click("#opLater")
@@ -179,16 +179,29 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         card = page.locator("#doc")
         expect(card).to_contain_text(re.compile("merge 1 duplicate", re.I))
         expect(card.locator(".fixlist")).to_contain_text("listed 2 times")            # what would change, each one
+        expect(card).to_contain_text("Add all references to my library")
         page.screenshot(path=os.path.join(shots, "word-document-check.png"))
         page.click("#docFix")
         page.click("#opGo")
         expect(op).to_contain_text("Fixed", timeout=60000)
         expect(op).to_contain_text("2 citations can now be edited here")
-        expect(op).to_contain_text("1 isn't in your library")
+        expect(op).to_contain_text("1 isn't in it yet")
         assert len(cloud_library(token)["items"]) == 3                                # nothing was added
         page.screenshot(path=os.path.join(shots, "word-fixed.png"))
-        page.click("#opSave")
+        page.evaluate("__doc.clickText('It was reviewed', 5)")
+        page.wait_for_timeout(800)
+        page.evaluate("__doc.clickControl(1)")                                       # Citrello's own citation: one by one
+        expect(page.locator("#claimCheck")).to_be_visible(timeout=10000)
+        expect(page.locator("#curList")).to_contain_text("In your library", timeout=10000)
+        expect(page.locator("#curList [data-lib]")).to_have_count(1)
+        page.screenshot(path=os.path.join(shots, "word-add-one.png"))
+        page.click("#back")
+        page.evaluate("__doc.clickText('It was reviewed', 5)")
+        page.click("#gear"); page.click("#openDoc")
+        page.click("#docSave")                                                       # or all at once
         expect(page.locator("#status")).to_contain_text("1 paper added to your library")
+        expect(card).not_to_contain_text("Add all references")
+        page.click("#back")
         expect(op).to_contain_text("The changes are tracked")
         expect(page.locator("#homeFind")).to_be_visible()
         expect(page.locator("#opTexts")).to_contain_text("of 2 papers", timeout=90000)
@@ -1010,7 +1023,7 @@ def test_word_addin_claim_whose_paper_isnt_online(tmp_path):
             expect(op.locator(".kinds li")).to_have_count(2)                          # one line for each kind
             expect(op.locator(".k-red")).to_contain_text("1⚠ reference not found online")
             expect(op.locator(".k-orange")).to_contain_text("2citations with no matching paper")
-            expect(op).to_contain_text("1 isn't in your library. 1 not found online is left out")
+            expect(op).to_contain_text("1 isn't in it yet. 1 not found online is left out")
             page.screenshot(path=os.path.join(shots, "word-kinds.png"))
             page.click("#opAll")
             expect(page.locator("#doc .kg")).to_have_count(2)
@@ -1029,7 +1042,6 @@ def test_word_addin_claim_whose_paper_isnt_online(tmp_path):
             page.click("#foundEdit")
             expect(page.locator("#opLib")).not_to_be_checked()                        # the library is the person's choice
             page.check("#opLib")
-            expect(page.locator("#opStays")).to_be_hidden()
             page.screenshot(path=os.path.join(shots, "word-library-tick.png"))
             page.click("#opGo")
             expect(op).to_contain_text("1 paper added to your library", timeout=60000)
