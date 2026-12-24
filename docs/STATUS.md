@@ -437,6 +437,12 @@ Decisions for Armin are in its section 3.
   (names of 5 letters or more), co-authors. "Topham's" and "van der Berg" count as exact. Cite puts a misspelt name
   right in the sentence; for a co-author it writes the paper's own authors.
 
+## Accents in .bib imports (24 Dec 2026)
+- `library._delatex` reads every LaTeX way of writing an accent (`{\"u}`, `\"{u}`, `\'{\i}`, `{\v{r}}`, `{\~{\^e}}`...) and special
+  letters, escapes and `\emph`; formulas stay as they are; links and DOIs keep `~` and `--` (`_address`).
+- Names, titles and journals already spoiled by older imports: importing the same .bib again puts the accents back
+  (`_same_but_accents` in `add_csl`; not on fields edited by hand), and the online check takes the publisher's spelling.
+
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix
    what breaks; then launch posts (r/PhD, Hacker News...) led by the free checker ("find fake and retracted
