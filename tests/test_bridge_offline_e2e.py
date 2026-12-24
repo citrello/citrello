@@ -15,7 +15,9 @@ import pytest
 
 from test_bridge_e2e import call, rpc, pytestmark  # noqa: F401  (same skip rule)
 
+import citeformat
 import fulltext
+import mcp_server
 
 DOI_PORT = 8797
 CSL = {"10.1016/j.renene.2017.01.001": {
@@ -138,8 +140,11 @@ def test_new_user_with_nothing_open_gets_started_in_the_chat():
     assert not err and out["matches"] == 1 and out["references"][0]["citation_marker"] == "[@Ostergaard2017]"
     assert out["references"][0]["reference"] == "Østergaard & Lund (2017) A pretend paper about wind"
     err, out = _tool(token, "get_reference", {"key": "@Ostergaard2017", "style": "apa"})
-    assert not err and out["details"]["volume"] == "105" and "reference-count" not in out["details"] and "Citrello open" in out["note"]
+    assert not err and out["details"]["volume"] == "105" and "reference-count" not in out["details"]
+    assert out["formatted_citation"] == "(Østergaard & Lund, 2017)" and "Renewable Energy, 105" in out["formatted_reference"]
     err, out = _tool(token, "format_references", {"keys": ["Ostergaard2017"]})
+    assert not err and out["bibliography"][0].startswith("Østergaard, P., & Lund, H. (2017). A pretend paper about wind.")
+    err, out = _tool(token, "verify_references", {"keys": ["Ostergaard2017"]})
     assert err and "needs Citrello open" in out and "Open https://citrello.app/app in a new browser tab" in out and email in out
     # a Word document (what a new ChatGPT user asked for first): says why, and what to tell the user
     err, out = _tool(token, "create_word_document", {"text": "Wind [@Ostergaard2017]."})
@@ -233,3 +238,69 @@ def test_correcting_and_deleting_from_the_cloud_copy():
     assert it["hand_fields"] == ["DOI", "author", "container-title-short", "issued"] and it["edited"]
     assert it["was"] == [{"title": "Broadband achromatic metalens", "DOI": "10.1364/oe.25.000001"}]
     assert it["reliability"] == "complete" and it["checks"] == []
+
+
+FORMAT = {
+    "Watson1953": {"type": "article-journal", "title": "Molecular structure of nucleic acids", "volume": "171", "issue": "4356",
+                   "author": [{"family": "Watson", "given": "J. D."}, {"family": "Crick", "given": "F. H. C."}],
+                   "issued": {"date-parts": [[1953, 4, 25]]}, "container-title": "Nature", "page": "737-738", "DOI": "10.1038/171737a0"},
+    "Vetters2024": {"type": "article-journal", "title": "Wind & solar: <i>in situ</i> tests", "volume": "197", "page": "114486",
+                    "author": [{"family": "Vetters", "given": "Jan"}, {"family": "Kim", "given": "Kyung-il"}, {"family": "Lund", "given": "Henrik"}],
+                    "issued": {"date-parts": [[2024, 3]]}, "container-title": "Energy Reviews", "DOI": "10.1016/j.rser.2024.114486"},
+    "Burton2011": {"type": "book", "title": "Wind energy handbook", "author": [{"family": "Burton", "given": "Tony"}, {"family": "van der Berg", "given": "Ann"}],
+                   "issued": {"date-parts": [[2011]]}, "publisher": "Wiley", "edition": "2"},
+    "Smith2020": {"type": "article-journal", "title": "First paper", "author": [{"family": "Smith", "given": "Jane"}],
+                  "issued": {"date-parts": [[2020]]}, "container-title": "Examples", "volume": "1"},
+    "Smith2020a": {"type": "article-journal", "title": "Second paper", "author": [{"family": "Smith", "given": "Jane"}],
+                   "issued": {"date-parts": [[2020]]}, "container-title": "Examples", "volume": "2"},
+    "Annual2020": {"type": "report", "title": "Annual report on energy", "issued": {"date-parts": [[2020]]}, "publisher": "IEA"},
+}
+
+
+def _format_account():
+    email, device, token = _account()
+    _put_cloud(device, {"citrello_cloud": 1, "library": {"projects": ["Paper"], "items": [
+        {"id": f"id-{k}", "key": k, "csl": c, "projects": ["Paper"] if k != "Burton2011" else [], "tags": [], "added": "2025-01-01T00:00:00+00:00"}
+        for k, c in FORMAT.items()]}, "fulltext": {}})
+    return token
+
+
+def _app_formats(style):
+    """What the open app answers (mcp_server.t_format)."""
+    r = citeformat.Renderer(style, FORMAT)
+    cites = {k: r.add([{"key": k}]) for k in FORMAT}
+    return {"style": r.info["title"], "in_text": {k: mcp_server._plain(r.render(i)) for k, i in cites.items()},
+            "bibliography": [mcp_server._plain(e) for e in r.bibliography()]}
+
+
+@pytest.mark.parametrize("style", ["apa", "american-chemical-society", "elsevier-harvard", "elsevier-with-titles", "ieee", "nature",
+                                   "springer-basic-author-date", "vancouver", "harvard-cite-them-right", "chicago-author-date",
+                                   "modern-language-association"])
+def test_formatting_while_citrello_is_closed(style):
+    err, out = _tool(_format_account(), "format_references", {"keys": list(FORMAT), "style": style})
+    assert not err, out
+    app = _app_formats(style)
+    assert out["style"] == app["style"] and out["in_text"] == app["in_text"]
+    assert len(out["bibliography"]) == len(FORMAT) and not any("<" in e or ". . " in e for e in out["bibliography"])
+    if style in ("apa", "elsevier-with-titles", "nature", "springer-basic-author-date"):  # (in the others the two formatters
+        assert out["bibliography"] == app["bibliography"]  # differ in details, e.g. the comma inside or outside the quotes)
+
+
+def test_formatting_a_project_one_reference_and_mistakes():
+    token = _format_account()
+    err, out = _tool(token, "format_references", {"project": "Paper"})
+    assert not err and "7th edition" in out["style"] and len(out["bibliography"]) == 5 and "Burton2011" not in out["in_text"]
+    assert out["in_text"]["Smith2020"] == "(Smith, 2020a)"
+    err, out = _tool(token, "get_reference", {"key": "Watson1953", "style": "ieee"})
+    assert not err and out["formatted_citation"] == "[1]" and out["formatted_reference"].startswith("[1] J. D. Watson and F. H. C. Crick, ")
+    err, out = _tool(token, "format_references", {"keys": ["Watson1953", "Nobody1999"]})
+    assert err and "Nobody1999" in out
+    err, out = _tool(token, "format_references", {"keys": ["Smith2020"] * 201})
+    assert err and "200" in out
+    err, out = _tool(token, "format_references", {})
+    assert err and "keys or a project" in out
+    err, out = _tool(token, "list_styles")
+    assert not err and {"apa", "ieee", "vancouver"} <= {s["id"] for s in out["styles"]}
+    err, out = _tool(token, "list_styles", {"query": "Journal of Cleaner Production"})  # the same list as the app finds
+    app = [s for s in citeformat.search_styles("Journal of Cleaner Production", 25) if s["usable"]]
+    assert not err and [(s["id"], s["title"], s["format"]) for s in out["styles"]] == [(s["id"], s["title"], s["format"]) for s in app]

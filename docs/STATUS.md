@@ -263,6 +263,13 @@ manifest: `site/public/word/manifest.xml` (id ef6ca1ae-67cf-48fb-89a7-189c074612
   (`/api/clip/missing`, cached 5 min, only from an already-open Citrello tab): DOI from citation tags or the address,
   else the citation title. Match: orange "+" badge and a box on the page, "Add its text" (grab or linked PDF →
   `/api/clip/fulltext`). Privacy page and store listing updated. Needs the extension republished to reach people.
+- **Formatting while Citrello is closed (24 Dec 2026):** `format_references`, `list_styles` and `get_reference` with a style
+  are answered from the cloud copy (`bridge/src/citestyle.js`: citeproc-js, the 11 bundled styles, others fetched from the
+  CSL repository; up to 200 references at once, because it holds up other requests). In-text citations are the same as the
+  app's; in the reference list some details differ (citeproc-js follows the style more closely than citeproc-py).
+- **Word: only a button adds to the library (Armin, 24 Dec 2026).** "Add all references to my library" in the document's
+  card and page, "Add to my library" on each paper of a citation (also Citrello's own). Don't write "nothing is changed
+  or added to your library" in the panel.
 - **Sign-in steps (24 Dec 2026):** `/admin/signins` and the dashboard's "Sign-ins that stopped": who asked for a code by
   email and has no account yet (address masked, about a day), where, whether the email went out, wrong codes; and daily
   totals of each step (`usage_counts` `signin:<step>:<place>`). Google sign-ins aren't in it. `/api/oa-pdf` gives up

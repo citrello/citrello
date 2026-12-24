@@ -151,7 +151,7 @@ def test_dashboard_activity_numbers():
     import test_bridge_offline_e2e as OFF
     email, device, token = OFF._account()
     OFF._tool(token, "search_references", {"query": "wind"})  # answered from the (empty) cloud copy
-    OFF._tool(token, "format_references", {"keys": ["X"]})      # needs Citrello open
+    OFF._tool(token, "verify_references", {"keys": ["X"]})      # needs Citrello open
     auth = {"Authorization": "Bearer testadmin"}
     s = json.loads(call("GET", "/admin/stats", headers=auth)[2])
     assert s["now"]["active_today"] >= 1 and s["now"]["active_15min"] >= 1 and s["activity_since"]
@@ -159,7 +159,7 @@ def test_dashboard_activity_numbers():
     assert {"signed_up", "connected_ai", "used_ai", "opened_citrello", "checked_claims", "paying"} <= set(s["funnel"])
     assert s["funnel"]["used_ai"] >= 1 and s["funnel"]["connected_ai"] >= s["funnel"]["used_ai"]
     tools = {(r["tool"], r["outcome"]) for r in s["tools_30d"]}
-    assert ("search_references", "cloud") in tools and ("format_references", "cloud_error") in tools
+    assert ("search_references", "cloud") in tools and ("verify_references", "cloud_error") in tools
     assert any(r["via"] == "ai" for r in s["active_by_day"]) and any(r["via"] == "all" for r in s["active_by_day"])
     assert s["signups_by_day"][-1]["n"] >= 1 and s["cohorts"] and {"size", "w1", "w4", "starts"} <= set(s["cohorts"][0])
     assert s["returned"]["eligible"] >= 0

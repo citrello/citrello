@@ -127,7 +127,7 @@ def test_browser_tab_is_the_device(browser_name, tmp_path):
         res = tool(token, "search_references", {"query": "offshore"})
         assert not res["isError"] and "cloud copy" in res["content"][0]["text"]
         # ... and told to open Citrello for what needs it
-        res = tool(token, "format_references", {"keys": ["X"], "style": "apa"})
+        res = tool(token, "verify_references", {})
         assert res["isError"] and "citrello.app/app" in res["content"][0]["text"]
 
         # signing out stops the connection
