@@ -632,8 +632,8 @@ def fold(t):
     return "".join(ch for ch in t.lower().replace("&", " and ") if ch.isalnum())
 
 
-# what some importers put in a journal's place: "Optics Express, Vol. 28, Issue 14, pp. 20503-20522", "Energies 2023, Vol. 16,
-# Page 1336", "Nature Energy 2017 2:8", or a link
+# what some importers put in a journal's place: "Wind Letters, Vol. 9, Issue 4, pp. 1201-1215", "Turbines 2019, Vol. 7,
+# Page 88", "Nature Wind 2018 3:2", or a link
 _JUNK_JOURNAL = re.compile(r"^\s*https?://|\bvol(?:ume)?\.?\s*\d+\b.*\b(?:issue|pages?|pp)\b|\s(?:19|20)\d{2}\s+\d+:\d+\s*$", re.I)
 
 
@@ -655,7 +655,7 @@ def keep_right(typed, csl, meta, line=False):
     if page and theirs and page != theirs:
         first = re.match(r"\s*(\w+)\s*[-\u2010-\u2015]+\s*(\w+)\s*$", page)
         whole = first and re.sub(r"^0+", "", first.group(1).lower()) == re.sub(r"^0+", "", theirs.lower())
-        # an article's number ("035502") where the record counts its pages ("1-12"), or a place in a volume ("3")
+        # an article's number ("012345") where the record counts its pages ("1-12"), or a place in a volume ("3")
         number = re.fullmatch(r"[A-Za-z]?\d{4,}", page) and (re.match(r"1\s*[-\u2010-\u2015]", theirs) or re.fullmatch(r"\d{1,2}", theirs))
         if whole or number:
             out["page"] = typed["page"]
@@ -668,7 +668,7 @@ def keep_right(typed, csl, meta, line=False):
     if not line and mine and theirs and mine != theirs and not _JUNK_JOURNAL.search(mine):
         meeting = "conference" in str(csl.get("type")) or "conference" in str(typed.get("type")) or \
             re.search(r"\b(conference|proceedings|symposium|congress|workshop)\b", mine, re.I)
-        if meeting or fold(mine).startswith(fold(theirs)) or re.fullmatch(r"\S+\.\S+", theirs):  # "IJERT.ORG"
+        if meeting or fold(mine).startswith(fold(theirs)) or re.fullmatch(r"\S+\.\S+", theirs):  # a web address
             out["container-title"] = typed["container-title"]
             out.pop("container-title-short", None)
     return out
@@ -943,7 +943,7 @@ def assess_references(refs):
             add("check", _no_author(c))
         odd = [a for a in c.get("author") or [] if re.search(r"\d", str(a.get("family") or "")) or
                str(a.get("given") or "").lower() == "undefined" or str(a.get("family") or "").lower() == "patent"]
-        if odd:  # an importer's slip: "737,214 Y Shimizu - US Patent 3"
+        if odd:  # an importer's slip: "123,456 A Smith - US Patent 9"
             add("check", "The author doesn't look like a name: " + ", ".join(f"“{' '.join(x for x in (a.get('given'), a.get('family')) if x)}”" for a in odd[:2]))
         key = norm_doi(c.get("DOI")) or norm(c.get("title", ""))[:80]
         if key and key in seen:

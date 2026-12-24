@@ -443,7 +443,7 @@ A real document's scan said "correct 65, merge 24 duplicates"; most of it was wr
   `other_ids`), not a duplicate. It's a duplicate when one program has it twice or the document's own list prints it twice.
 - `core.keep_right`: the writer's details stay when right: full page range, article number, online or print year, conference name.
   `crossref_to_csl` takes the volume's year, not the online date. Hyphens, case, `&amp;`, abbreviations aren't differences.
-- Each correction says old and new ("journal to correct (Energies 2023, Vol. 16, Page 1336 -> Energies)").
+- Each correction says old and new ("journal to correct (Turbines 2019, Vol. 7, Page 88 -> Turbines)").
 - A web page with its link and the day it was opened needs no date or author (Word panel); an author that isn't a name is flagged.
 - Converting: a paragraph goes back to Word without the document's web settings (27 MB in that document), and one paragraph
   Word refuses no longer stops the others. Not tested in real Word.

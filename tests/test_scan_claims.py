@@ -73,12 +73,12 @@ def test_two_papers_with_one_title_stay_two(tmp_path):
     assert len(rep["refs"]) == 2 and rep["duplicates"] == []
 
 
-RECORD = {"DOI": "10.1234/x", "type": "journal-article", "title": ["Self\u2010tracking &amp; planar"], "container-title": ["Optics Express"],
-          "author": [{"family": "Berg", "given": "Jan"}], "volume": "25", "issue": "01", "page": "20503",
+RECORD = {"DOI": "10.1234/x", "type": "journal-article", "title": ["Self\u2010tracking &amp; planar"], "container-title": ["Wind Letters"],
+          "author": [{"family": "Berg", "given": "Jan"}], "volume": "9", "issue": "01", "page": "1201",
           "issued": {"date-parts": [[2016, 11, 15]]}, "published-online": {"date-parts": [[2016, 11, 15]]},
           "published-print": {"date-parts": [[2017, 1]]}}
-MINE = {"type": "article-journal", "title": "Self-Tracking & Planar", "container-title": "Optics Express", "DOI": "https://doi.org/10.1234/X",
-        "author": [{"family": "Berg", "given": "Jan"}], "volume": "25", "issue": "1", "page": "20503\u201320522",
+MINE = {"type": "article-journal", "title": "Self-Tracking & Planar", "container-title": "Wind Letters", "DOI": "https://doi.org/10.1234/X",
+        "author": [{"family": "Berg", "given": "Jan"}], "volume": "9", "issue": "1", "page": "1201\u20131215",
         "issued": {"date-parts": [[2017]]}}
 
 
@@ -91,9 +91,9 @@ def test_the_same_details_written_another_way_are_not_corrections():
     assert changes(MINE) == []
     assert changes(dict(MINE, issued={"date-parts": [[2016]]})) == []             # online first: right too
     kept = core.keep_right(MINE, core.crossref_to_csl(RECORD), core.crossref_meta(RECORD))
-    assert kept["page"] == "20503\u201320522"                                      # never shortened to its first page
+    assert kept["page"] == "1201\u20131215"                                      # never shortened to its first page
     jpe = dict(RECORD, page="1-12")
-    assert changes(dict(MINE, page="035502"), jpe) == []                          # an article number
+    assert changes(dict(MINE, page="012345"), jpe) == []                          # an article number
     letters = dict(RECORD, **{"container-title": ["Applied Physics Letters"]})
     assert changes(dict(MINE, **{"container-title": "Appl. Phys. Lett."}), letters) == []
     meeting = dict(RECORD, type="proceedings-article", **{"container-title": ["2016 IEEE 43rd Solar Conference (SC)"]})
@@ -102,10 +102,10 @@ def test_the_same_details_written_another_way_are_not_corrections():
 
 def test_real_mistakes_are_still_corrected_and_say_what_changes():
     assert changes(dict(MINE, issued={"date-parts": [[2012]]})) == ["year corrected (2012 \u2192 2017)"]
-    assert changes(dict(MINE, page="99\u2013104")) == ["pages corrected (99\u2013104 \u2192 20503)"]
-    for junk in ("Optics Express, Vol. 25, Issue 1, pp. 20503-20522", "Optics Express 2017 25:1", "https://doi.org/10.1234/x"):
-        assert changes(dict(MINE, **{"container-title": junk})) == [f"journal corrected ({junk} \u2192 Optics Express)"]
-    assert changes(dict(MINE, **{"container-title": "Nature"})) == ["journal corrected (Nature \u2192 Optics Express)"]
+    assert changes(dict(MINE, page="99\u2013104")) == ["pages corrected (99\u2013104 \u2192 1201)"]
+    for junk in ("Wind Letters, Vol. 9, Issue 1, pp. 1201-1215", "Wind Letters 2017 9:1", "https://doi.org/10.1234/x"):
+        assert changes(dict(MINE, **{"container-title": junk})) == [f"journal corrected ({junk} \u2192 Wind Letters)"]
+    assert changes(dict(MINE, **{"container-title": "Nature"})) == ["journal corrected (Nature \u2192 Wind Letters)"]
     assert changes(dict(MINE, DOI="10.1234/x;PAGE:STRING:ARTICLE"))[0].startswith("DOI corrected")
 
 
