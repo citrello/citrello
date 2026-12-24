@@ -586,8 +586,7 @@
       const c = ci.itemData || {}, ny = nameYear(c);
       const link = c.DOI ? "https://doi.org/" + c.DOI : /^https?:/.test(c.URL || "") ? c.URL : "";
       return `<li><div><span class="who">${who(ny)}</span><span class="t">${titleHtml(c.title)}</span>` +
-        `<div class="links">` + inLibraryHtml(ci.id) + (foreign ? "" : `<button class="link" data-sup="${i}" title="For when the author's name is already in your sentence">${ci["suppress-author"] ? "Show author" : "Year only"}</button>` +
-        `<button class="link" data-rm="${i}" title="Remove this paper from the citation">Remove</button>`) +
+        `<div class="links">` + inLibraryHtml(ci.id) + (foreign ? "" : `<button class="link" data-rm="${i}" title="Remove this paper from the citation">Remove</button>`) +
         `${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Open paper</a>` : ""}</div>` +
         "</div></li>";
     }).join("");
@@ -598,10 +597,6 @@
       catch (e) { b.disabled = false; say(e.message); }
     }; });
     $("curList").querySelectorAll("[data-rm]").forEach((b) => { b.onclick = () => editCurrent((p) => p.citationItems.splice(+b.dataset.rm, 1)); });
-    $("curList").querySelectorAll("[data-sup]").forEach((b) => { b.onclick = () => editCurrent((p) => {
-      const ci = p.citationItems[+b.dataset.sup];
-      if (ci["suppress-author"]) delete ci["suppress-author"]; else ci["suppress-author"] = true;
-    }); });
   }
 
   // Change the citation the cursor is in (no papers left: the citation goes)

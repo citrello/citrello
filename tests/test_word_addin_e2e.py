@@ -484,12 +484,8 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         expect(page.locator("#curList li")).to_have_count(2)
         page.locator("#curList li").nth(1).locator("button[data-rm]").click()
         page.wait_for_function("!__doc.controls()[0].text.includes('Wang')", timeout=30000)
-        assert "Add page" not in page.locator("#curList").inner_text()
+        assert not re.search("Add page|Year only", page.locator("#curList").inner_text())
         page.screenshot(path=os.path.join(shots, "word-citation.png"))
-        page.locator("#curList button", has_text="Year only").click()              # the author is already in the sentence
-        page.wait_for_function("__doc.controls()[0].text === '(2017)'", timeout=30000)
-        page.locator("#curList button", has_text="Show author").click()
-        page.wait_for_function("__doc.controls()[0].text === '(Topham & McMillan, 2017)'", timeout=30000)
 
         # another style for the whole document (numbers follow the order of citing), kept in the document
         doc("__doc.end()")                                                         # out of the citation: the papers are back

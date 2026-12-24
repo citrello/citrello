@@ -431,7 +431,8 @@ Decisions for Armin are in its section 3.
 - The paper chosen (`open_keep`, with Crossref's record) stays beside the library in Word ("Add to my library" is its own
   button); in the web app it joins the library, where the fixed copy takes its references from.
 - Tested with a pretend Claude and real papers; Claude's own choice of words and verdicts not measured yet.
-- Word panel: "Add page" removed (nobody types pages there; pages already in a document are kept); "Year only" stays.
+- Word panel: "Add page" and "Year only" removed (nobody edits those by hand; what a document already has is kept). A name
+  typed in the sentence ("Wang et al.") and cited from the suggestion still leaves the author out by itself.
 
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix
