@@ -342,6 +342,21 @@ def test_word_addin_converts_a_long_document_in_groups(tmp_path):
             print("trips to Word:", trips)
             assert trips < (45 if refuse else 30)
             page.close()
+        # Word never takes one of the paragraphs: the other 33 are converted all the same
+        page = b.new_page(viewport={"width": 360, "height": 620})
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{BASE}/word/taskpane.html")
+        page.evaluate("d => __doc.load(d)", word_document(path))
+        page.click("#tryDemo", timeout=90000)
+        page.locator("#opFix, #opEdit").click(timeout=120000)
+        page.evaluate("() => { window.__refuseOoxml = (x) => x.includes('Statement number 12 '); }")
+        page.click("#opGo")
+        page.wait_for_selector(".op.done", timeout=60000)
+        expect(page.locator("#opening")).to_contain_text("33 citations can now be edited here")
+        text = page.evaluate("__doc.text()")
+        assert all(f"Statement number {i} about costs" in text for i in range(34)), text[:3000]
+        page.close()
         assert not errors, errors
         b.close()
 

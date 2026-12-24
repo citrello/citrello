@@ -200,7 +200,7 @@ def read_citations(path):
     """-> {"manager", "citations": [[ids]], "items": {id: csl}, "bibliography_field": bool, "other": int}"""
     document = docx.Document(path)
     managers, citations, items, bib_field, other = set(), [], {}, False, 0
-    word_sources = None
+    word_sources, kinds = None, {}  # kinds: which program each id is from
     for instr, data in _fields(document):
         s = instr.strip()
         up = s.upper()
@@ -239,10 +239,11 @@ def read_citations(path):
         group = []
         for ident, c, _ in _payload_csl(payload):
             items.setdefault(ident, c)
+            kinds.setdefault(ident, "citrello_word" if tag.get(qn("w:val"), "").upper().startswith("CITRELLO") else "mendeley_cite")
             group.append(ident)
         if group:
             citations.append(group)
-    return {"managers": sorted(managers), "citations": citations, "items": items, "bibliography_field": bib_field,
+    return {"managers": sorted(managers), "citations": citations, "items": items, "kinds": kinds, "bibliography_field": bib_field,
             "other": other}
 
 
@@ -350,10 +351,54 @@ def _raw(c):
     return ". ".join(p for p in parts if p)
 
 
+def another_paper(a, b):
+    """Two records with one DOI but titles that have nothing in common: one of them has a wrong DOI."""
+    x, y = core._words(a.get("title") or ""), core._words(b.get("title") or "")
+    return bool(x and y) and len(x & y) / min(len(x), len(y)) < 0.3
+
+
+def _same_paper(a, b):
+    """The same paper in two reference managers' words (one may have a tidied DOI)."""
+    if core.fold(a.get("title")) != core.fold(b.get("title")) or not core.fold(a.get("title")):
+        da, db = core.norm_doi(a.get("DOI")), core.norm_doi(b.get("DOI"))
+        return bool(da) and da == db and not another_paper(a, b)
+    if not a.get("DOI") or not b.get("DOI"):
+        fam = lambda c: core.fold(((c.get("author") or [{}])[0]).get("family") or "")  # noqa: E731
+        return fam(a) == fam(b) and core.year_of(a) == core.year_of(b)
+    return bool({core.norm_doi(a["DOI"]), *core.doi_candidates(a["DOI"])} & {core.norm_doi(b["DOI"]), *core.doi_candidates(b["DOI"])})
+
+
+def _one_each(order, items, kinds, listed):
+    """A paper cited under two ids (some citations are Citrello's and some another manager's, or a co-author's library)
+    is one reference when the document's list shows it once. -> [[id, the other ids it has]]. Two of them stay two when
+    the list really shows the paper twice."""
+    groups = []
+    for ident in order:
+        g = next((g for g in groups if _same_paper(items[g[0]], items[ident])), None)
+        g.append(ident) if g else groups.append([ident])
+    out = []
+    texts = [core.fold(t) for t in listed]
+    for g in groups:
+        if len(g) == 1:
+            out.append(g)
+            continue
+        title = core.fold(items[g[0]].get("title"))
+        names = [core.fold(a.get("family") or a.get("literal")) for a in (items[g[0]].get("author") or [])[:1]]
+        shown = sum(title in t and all(n in t for n in names) for t in texts) if title else 0  # (another paper can share its title)
+        by_kind = {k: sum(kinds.get(i) == k for i in g) for k in {kinds.get(i) for i in g}}
+        keep = max(min(shown, len(g)), *by_kind.values())  # twice in one program: its list has both
+        g = sorted(g, key=lambda i: kinds.get(i) != "citrello_word") if keep == 1 else g  # Citrello's own id stays
+        out += [[i] for i in g[1:keep]] + [[g[0]] + g[keep:]]
+    first = {i: n for n, i in enumerate(order)}
+    return sorted(out, key=lambda g: min(first[i] for i in g))
+
+
 def _duplicates(refs):
-    idx, groups = core.LibraryIndex(), {}
+    idx, groups, by_num = core.LibraryIndex(), {}, {r["number"]: r["csl"] for r in refs}
     for r in refs:
         hit, how = idx.find(r["csl"])
+        if hit is not None and how == "same DOI" and another_paper(by_num[hit], r["csl"]):
+            continue
         if hit is not None:
             groups.setdefault(hit, {"numbers": [hit], "how": how})["numbers"].append(r["number"])
         else:
@@ -429,13 +474,13 @@ def check(path, offline=False, email=None, progress=None):
             for ident in group:
                 if ident not in order:
                     order.append(ident)
-        for n, ident in enumerate(order, 1):
+        for n, (ident, *others) in enumerate(_one_each(order, fields["items"], fields.get("kinds") or {}, [e[2] for e in entries]), 1):
             c = dict(core.with_year(fields["items"][ident]))
             for role in ("author", "editor"):
                 if isinstance(c.get(role), list):
                     c[role] = core.whole_names(c[role])
             refs.append({"number": n, "raw": _raw(c), "source": source, "csl": dict(c), "typed": dict(c), "meta": {},
-                         "manager_id": ident, "cited": True})
+                         "manager_id": ident, "cited": True, **({"other_ids": others} if others else {})})
         if entries and abs(len(entries) - len(refs)) > 0:
             citation_issues.append({"level": "problem" if len(entries) < len(refs) else "check",
                                     "text": f"The reference list has {len(entries)} entries, but the document cites "
@@ -499,6 +544,13 @@ def check(path, offline=False, email=None, progress=None):
             r["meta"] = meta
     core.assess_references(refs)
 
+    for r in refs:  # the right DOI is another reference's: say which one
+        right = core.norm_doi((r.get("meta") or {}).get("right_doi"))
+        twin = right and next((x for x in refs if x is not r and core.norm_doi(x["csl"].get("DOI")) == right), None)
+        if twin:
+            for c in r["checks"]:
+                c["text"] = re.sub(r"; this paper's DOI seems to be \S+$", f"; the paper with this title is already reference [{twin['number']}]", c["text"])
+
     dups = _duplicates(refs)
     never = [r["number"] for r in refs if r.get("cited") is False]
     if never:
@@ -525,8 +577,16 @@ def _changes(before, after):
     out = []
     for k, label in COMPARE:
         a, b = str(before.get(k) or "").strip(), str(after.get(k) or "").strip()
-        if b and core.norm(a) != core.norm(b):
-            out.append(f"{label} added" if not a else f"{label} corrected")
+        if k in ("title", "page"):
+            same = core.fold(a) == core.fold(b)
+        elif k == "container-title":
+            same = core.same_journal(a, b)
+        else:
+            same = core.norm_doi(a) == core.norm_doi(b) if k == "DOI" else core.norm(a) == core.norm(b)
+        if b and not same:
+            short = lambda t: t if len(t) <= 60 else t[:59].rstrip() + "…"  # noqa: E731
+            out.append(f"{label} added" if not a else f"{label} corrected" if k == "title" else
+                       f"{label} corrected ({short(a)} → {short(b)})")
     ya, yb = core.year_of(before), core.year_of(after)
     if yb and ya != yb:
         out.append("year added" if not ya else f"year corrected ({ya} → {yb})")
@@ -752,7 +812,7 @@ def fix(path, report, out, style_id=None, project=None, replacements=None):
     if report["source"] == "typed":
         core.convert_document(path, refs, ("bracket", "superscript"), "auto", work)
     else:
-        by_ident = {r.get("manager_id"): keys.get(r["number"]) for r in refs}
+        by_ident = {i: keys.get(r["number"]) for r in refs for i in [r.get("manager_id")] + (r.get("other_ids") or [])}
         lib_items = {it["key"]: it for it in data["items"]}
         document = docx.Document(path)
         body = document.element.body

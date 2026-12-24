@@ -164,7 +164,7 @@ def check_public(cid):
                          "year": core.year_of(r["csl"]), "container": r["csl"].get("container-title", ""),
                          "doi": r["csl"].get("DOI", ""), "reliability": r.get("reliability"), "checks": r.get("checks", []),
                          "cited": r.get("cited"), "in_library": bool(hit),
-                         "manager_id": r.get("manager_id"), "raw": (r.get("raw") or "")[:200]})
+                         "manager_id": r.get("manager_id"), "web_page": docconvert._web_page(r), "raw": (r.get("raw") or "")[:200]})
         out["report"] = {k: rep[k] for k in ("source", "manager", "references", "counts", "citation_issues", "online")}
         out["report"]["duplicates"] = len(rep["duplicates"])
         out["report"]["refs"] = refs

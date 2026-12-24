@@ -116,7 +116,9 @@ class Plan:
                 self.csl[key] = dict(base["csl"])
                 taken.add(key)
             else:
-                hit, _ = index.find(base["csl"])
+                hit, how = index.find(base["csl"])
+                if hit in by_id and how == "same DOI" and doccheck.another_paper(by_id[hit]["csl"], base["csl"]):
+                    hit = None  # a wrong DOI: the library's paper is another one
                 if hit and hit in by_id:  # in the library: its key, and the library's details
                     key = by_id[hit]["key"]
                     self.csl[key] = dict(by_id[hit]["csl"])
@@ -126,8 +128,9 @@ class Plan:
                     self.csl[key] = dict(base["csl"])
                 self.num_key[base["number"]] = key
             self.num_key[r["number"]] = key
-            if r.get("manager_id"):
-                self.ident_key[r["manager_id"]] = key
+            for ident in [r.get("manager_id")] + (r.get("other_ids") or []):
+                if ident:
+                    self.ident_key[ident] = key
         self.finder = None
         self.typed_notes = []
         document = docx.Document(path)
@@ -540,7 +543,29 @@ def convert_ooxml(plan, pkg):
     for body in root.iter(f"{{{W}}}body"):
         for p in body.findall(f"{{{W}}}p"):
             total += sum(convert_p(p, plan).values())
+    _slim(root)
     return etree.tostring(root, encoding="unicode"), total
+
+
+PKG = "http://schemas.microsoft.com/office/2006/xmlPackage"
+_NOT_NEEDED = re.compile(r"^/(word/webSettings\.xml|docProps/|customXml/|word/glossary/|word/webextensions/)", re.I)
+
+
+def _slim(root):
+    """Word sends each paragraph with parts of the whole document in tow (one had 27 MB of web settings, more than Word
+    takes back at a time): the ones a paragraph never needs don't go back."""
+    for part in root.findall(f"{{{PKG}}}part"):
+        name = part.get(f"{{{PKG}}}name") or ""
+        if _NOT_NEEDED.match(name):
+            root.remove(part)
+        elif name.endswith(".rels"):
+            folder = "/word/" if name.startswith("/word/") else "/"
+            for rels in part.iter("{http://schemas.openxmlformats.org/package/2006/relationships}Relationships"):
+                for rel in list(rels):
+                    to = rel.get("Target") or ""
+                    path = to if to.startswith("/") else "/" + to[3:] if to.startswith("../") else folder + to
+                    if rel.get("TargetMode") != "External" and _NOT_NEEDED.match(path):
+                        rels.remove(rel)
 
 
 # ---------------------------------------------------------------------------
@@ -574,6 +599,10 @@ def fixes(plan):
     others, dups = set(), sum(len(d["numbers"]) - 1 for d in plan.report.get("duplicates") or [])
     for r in plan.report["refs"]:
         old = r.get("manager_id")
+        for x in r.get("other_ids") or []:  # the same paper under another of Citrello's keys: one key
+            if x in plan.own_keys and x != plan.num_key.get(r["number"]):
+                k = plan.num_key[r["number"]]
+                changes[x] = {"into": k, "csl": dict(plan.csl.get(k) or r["csl"], id=k), "what": ["merged with the same paper"]}
         if old not in plan.own_keys:
             if r.get("typed_text"):  # its details were read from a line of text: only what the check calls different
                 differs = [c["text"] for c in r.get("checks", []) if FIXED_BY_CORRECTING.search(c["text"])]
@@ -605,6 +634,12 @@ def _label(r):
     return f"[{r['number']}] {who or c.get('title', '')[:40]} ({core.year_of(c) or 'n.d.'})"
 
 
+def _web_page(r):
+    """A web page listed with its link and the day it was opened: that is a complete reference without a date or author."""
+    c = r["csl"]
+    return c.get("type") == "webpage" and bool(c.get("URL") and c.get("accessed"))
+
+
 def notes(plan):
     """What only the writer can fix, each with where it is in the text: [{"text", "at": {"kind": "citation", "key"} |
     {"kind": "search", "text"} | {"kind": "bibliography"}}]. The add-in turns them into Word comments."""
@@ -612,7 +647,7 @@ def notes(plan):
     for r in plan.report["refs"]:
         found = bool(r.get("lookup"))
         checks = [c["text"] for c in r.get("checks", []) if not FIXED_BY_REBUILDING.search(c["text"])
-                  and not MINOR.search(c["text"]) and not (found and FIXED_BY_CORRECTING.search(c["text"]))]
+                  and not MINOR.search(c["text"]) and not (_web_page(r) and re.match(r"No (date|author)", c["text"])) and not (found and FIXED_BY_CORRECTING.search(c["text"]))]
         if r.get("reliability") not in ("problem", "check") or not checks:
             continue
         text = f"Citrello: {_label(r)}: " + " ".join(checks)

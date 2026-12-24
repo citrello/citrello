@@ -437,6 +437,17 @@ Decisions for Armin are in its section 3.
   (names of 5 letters or more), co-authors. "Topham's" and "van der Berg" count as exact. Cite puts a misspelt name
   right in the sentence; for a co-author it writes the paper's own authors.
 
+## What the document check claims is true (24 Dec 2026)
+A real document's scan said "correct 65, merge 24 duplicates"; most of it was wrong. Now (tests: `tests/test_scan_claims.py`):
+- A paper cited both by Citrello and by another program (a half-converted document) is one reference (`doccheck._one_each`,
+  `other_ids`), not a duplicate. It's a duplicate when one program has it twice or the document's own list prints it twice.
+- `core.keep_right`: the writer's details stay when right: full page range, article number, online or print year, conference name.
+  `crossref_to_csl` takes the volume's year, not the online date. Hyphens, case, `&amp;`, abbreviations aren't differences.
+- Each correction says old and new ("journal to correct (Energies 2023, Vol. 16, Page 1336 -> Energies)").
+- A web page with its link and the day it was opened needs no date or author (Word panel); an author that isn't a name is flagged.
+- Converting: a paragraph goes back to Word without the document's web settings (27 MB in that document), and one paragraph
+  Word refuses no longer stops the others. Not tested in real Word.
+
 ## Accents in .bib imports (24 Dec 2026)
 - `library._delatex` reads every LaTeX way of writing an accent (`{\"u}`, `\"{u}`, `\'{\i}`, `{\v{r}}`, `{\~{\^e}}`...) and special
   letters, escapes and `\emph`; formulas stay as they are; links and DOIs keep `~` and `--` (`_address`).

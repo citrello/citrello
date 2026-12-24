@@ -20,6 +20,7 @@ import argparse
 import base64
 import copy
 import difflib
+import html
 import http.server
 import io
 import json
@@ -590,14 +591,21 @@ def crossref_to_csl(m):
     """Crossref /works record -> CSL-JSON (the subset Mendeley uses)."""
     people = lambda lst: [{"family": p["family"], "given": p.get("given", "")} if p.get("family")
                           else {"literal": p.get("name", "")} for p in lst or []]
-    date = next((m[k]["date-parts"] for k in ("issued", "published-print", "published-online")
-                 if m.get(k, {}).get("date-parts", [[None]])[0][0]), None)
+    # the year of the volume it's in (what reference lists give), not the day it first went online
+    printed = [(m.get("journal-issue") or {}).get("published-print"), m.get("published-print")] if m.get("volume") else []
+    date = next((d["date-parts"] for d in printed + [m.get(k) for k in ("issued", "published-print", "published-online")]
+                 if d and (d.get("date-parts") or [[None]])[0][0]), None)
     csl = {"type": CR_TYPES.get(m.get("type"), "article"), "title": _first(m.get("title")),
            "container-title": _first(m.get("container-title")), "DOI": m.get("DOI"), "URL": m.get("URL"),
            "volume": m.get("volume"), "issue": m.get("issue"), "page": m.get("page") or m.get("article-number"),
            "publisher": m.get("publisher"), "ISSN": _first(m.get("ISSN")), "ISBN": _first(m.get("ISBN")),
            "author": people(m.get("author")), "editor": people(m.get("editor")),
            "container-title-short": _first(m.get("short-container-title"))}
+    for k in ("title", "container-title", "container-title-short", "publisher"):  # "&amp;", and hyphens of another kind
+        if csl.get(k):
+            csl[k] = html.unescape(str(csl[k]).replace("&lt;", "&amp;lt;")).replace("\u2010", "-").replace("\u2011", "-")
+    if csl.get("issue"):
+        csl["issue"] = re.sub(r"^0+(?=\d)", "", str(csl["issue"]))
     if date:
         csl["issued"] = {"date-parts": date}
     return with_year(trim_csl(csl))
@@ -607,12 +615,63 @@ def crossref_meta(m):
     """Facts about the online record used by the reliability check."""
     updates = [u.get("type", "") for u in m.get("updated-by") or []]
     title = _first(m.get("title"))
-    return {"retracted": any("retraction" in u for u in updates) or bool(re.match(r"^\s*retracted\b", title, re.I)),
+    dates = [m.get(k) for k in ("issued", "published-print", "published-online")] + [(m.get("journal-issue") or {}).get("published-print")]
+    years = sorted({str(d["date-parts"][0][0]) for d in dates if d and (d.get("date-parts") or [[None]])[0][0]})
+    return {"years": years,
+            "retracted": any("retraction" in u for u in updates) or bool(re.match(r"^\s*retracted\b", title, re.I)),
             "is_notice": any("retraction" in u.get("type", "") for u in m.get("update-to") or [])
                          or bool(re.match(r"^\s*(retraction|withdrawal)( notice)?\s*[:\-]", title, re.I)),
             "undated": not any(m.get(k, {}).get("date-parts", [[None]])[0][0] for k in ("issued", "published-print", "published-online")),
             "preprint": m.get("type") == "posted-content" or m.get("subtype") == "preprint",
             "corrected": any(u in ("correction", "erratum", "corrigendum") for u in updates)}
+
+
+def fold(t):
+    """Text without what isn't a real difference: case, accents, any hyphen or dash, spaces, punctuation, "&" / "and"."""
+    t = unicodedata.normalize("NFKD", html.unescape(re.sub(r"</?(?:i|b|sub|sup|em|scp)>", "", str(t or ""))))
+    return "".join(ch for ch in t.lower().replace("&", " and ") if ch.isalnum())
+
+
+# what some importers put in a journal's place: "Optics Express, Vol. 28, Issue 14, pp. 20503-20522", "Energies 2023, Vol. 16,
+# Page 1336", "Nature Energy 2017 2:8", or a link
+_JUNK_JOURNAL = re.compile(r"^\s*https?://|\bvol(?:ume)?\.?\s*\d+\b.*\b(?:issue|pages?|pp)\b|\s(?:19|20)\d{2}\s+\d+:\d+\s*$", re.I)
+
+
+def same_journal(a, b):
+    """The same journal or conference, written another way: "Appl. Phys. Lett." / "Applied Physics Letters"."""
+    fa, fb = fold(a), fold(b)
+    if fa == fb:
+        return True
+    words = lambda t: [w for w in re.findall(r"[^\W\d_]+", unicodedata.normalize("NFKD", t.lower())) if w not in ("of", "the", "and", "in", "on", "for")]  # noqa: E731
+    wa, wb = words(str(a)), words(str(b))
+    return "." in str(a) + str(b) and len(wa) == len(wb) > 0 and all(x.startswith(y) or y.startswith(x) for x, y in zip(wa, wb))
+
+
+def keep_right(typed, csl, meta, line=False):
+    """The publisher's record, with the writer's own details where those are right and the record's are only shorter,
+    odd or another way of saying it. `line`: read from a line of text (its journal may be misread)."""
+    out = dict(csl)
+    page, theirs = str(typed.get("page") or "").strip(), str(csl.get("page") or "").strip()
+    if page and theirs and page != theirs:
+        first = re.match(r"\s*(\w+)\s*[-\u2010-\u2015]+\s*(\w+)\s*$", page)
+        whole = first and re.sub(r"^0+", "", first.group(1).lower()) == re.sub(r"^0+", "", theirs.lower())
+        # an article's number ("035502") where the record counts its pages ("1-12"), or a place in a volume ("3")
+        number = re.fullmatch(r"[A-Za-z]?\d{4,}", page) and (re.match(r"1\s*[-\u2010-\u2015]", theirs) or re.fullmatch(r"\d{1,2}", theirs))
+        if whole or number:
+            out["page"] = typed["page"]
+    vol, theirs = str(typed.get("volume") or ""), str(csl.get("volume") or "")
+    if theirs and re.fullmatch(r"\d+\s*[-\u2010-\u2015]\s*\d+", vol) and theirs in re.findall(r"\d+", vol):  # "3-4"
+        out["volume"] = typed["volume"]
+    if year_of(typed) and year_of(typed) != year_of(csl) and year_of(typed) in (meta.get("years") or []):  # online or in print
+        out["issued"] = typed["issued"]
+    mine, theirs = str(typed.get("container-title") or "").strip(), str(csl.get("container-title") or "").strip()
+    if not line and mine and theirs and mine != theirs and not _JUNK_JOURNAL.search(mine):
+        meeting = "conference" in str(csl.get("type")) or "conference" in str(typed.get("type")) or \
+            re.search(r"\b(conference|proceedings|symposium|congress|workshop)\b", mine, re.I)
+        if meeting or fold(mine).startswith(fold(theirs)) or re.fullmatch(r"\S+\.\S+", theirs):  # "IJERT.ORG"
+            out["container-title"] = typed["container-title"]
+            out.pop("container-title-short", None)
+    return out
 
 
 DOI_ORG = os.environ.get("CITRELLO_DOIORG", "https://doi.org")
@@ -850,6 +909,8 @@ def assess_references(refs):
                 yours = names_before_title(raw, c.get("title", "")) if r.get("typed_text") else typed.get("author")
                 if yours:
                     r["csl"] = c = dict(c, author=yours)
+            if typed_ref and not any(ch["text"].startswith("The DOI ") and "different paper" in ch["text"] for ch in checks):
+                r["csl"] = c = keep_right(typed, c, meta, bool(r.get("typed_text")))
             ty, cy = year_of(typed), year_of(c)
             if ty and (meta.get("undated") or not cy) and c is not typed:  # the publisher's record has no date: yours stays
                 r["csl"] = c = dict(c, issued=typed["issued"])
@@ -880,6 +941,10 @@ def assess_references(refs):
             add("check", _no_date(c))
         if not c.get("author") and not c.get("editor") and not is_law and c.get("title"):
             add("check", _no_author(c))
+        odd = [a for a in c.get("author") or [] if re.search(r"\d", str(a.get("family") or "")) or
+               str(a.get("given") or "").lower() == "undefined" or str(a.get("family") or "").lower() == "patent"]
+        if odd:  # an importer's slip: "737,214 Y Shimizu - US Patent 3"
+            add("check", "The author doesn't look like a name: " + ", ".join(f"“{' '.join(x for x in (a.get('given'), a.get('family')) if x)}”" for a in odd[:2]))
         key = norm_doi(c.get("DOI")) or norm(c.get("title", ""))[:80]
         if key and key in seen:
             add("check", f"Listed twice: same as reference {seen[key]}")
