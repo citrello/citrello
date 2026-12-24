@@ -484,12 +484,12 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         expect(page.locator("#curList li")).to_have_count(2)
         page.locator("#curList li").nth(1).locator("button[data-rm]").click()
         page.wait_for_function("!__doc.controls()[0].text.includes('Wang')", timeout=30000)
-        page.locator("#curList [data-edit]").first.click()
+        assert "Add page" not in page.locator("#curList").inner_text()
         page.screenshot(path=os.path.join(shots, "word-citation.png"))
-        page.fill("#curList [data-loc]", "12")
-        page.keyboard.press("Tab")
-        page.wait_for_function("__doc.controls()[0].text === '(Topham & McMillan, 2017, p. 12)'", timeout=30000)
-        expect(page.locator("#curList [data-edit]").first).to_have_text("Page 12")
+        page.locator("#curList button", has_text="Year only").click()              # the author is already in the sentence
+        page.wait_for_function("__doc.controls()[0].text === '(2017)'", timeout=30000)
+        page.locator("#curList button", has_text="Show author").click()
+        page.wait_for_function("__doc.controls()[0].text === '(Topham & McMillan, 2017)'", timeout=30000)
 
         # another style for the whole document (numbers follow the order of citing), kept in the document
         doc("__doc.end()")                                                         # out of the citation: the papers are back
@@ -630,7 +630,7 @@ def test_word_addin_checks_a_claim_and_finds_another(tmp_path):
             page.click("#findAnother")                                                  # straight to the library
             lee = page.locator("#claimOut .verdict", has_text="Lee 2021")
             expect(lee).to_contain_text("Supports it", timeout=60000)
-            expect(lee).to_contain_text("From the full text.")                         # Lee's text is in the library
+            expect(lee).to_contain_text("In your library, from the full text")                         # Lee's text is in the library
             page.screenshot(path=os.path.join(shots, "word-find-another.png"))
             lee.locator("button[data-add]:has-text('Add to this citation')").click()
             page.wait_for_function("__doc.controls()[0].text.includes('Lee')", timeout=30000)
@@ -976,6 +976,74 @@ def test_word_addin_claims_in_a_paper_being_reviewed(tmp_path):
                 time.sleep(1)
             new = next(i for i in saved["items"] if "Cable recovery" in i["csl"]["title"])
             assert new["fulltext"]["words"] and not saved.get("checking")
+            assert not errors, errors
+            b.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_word_addin_claim_supported_by_an_open_access_paper(tmp_path):
+    """Someone new, with nothing in their library: Find another reference reads open-access papers. The first searches give
+    a paper about something else, so it searches again with other words, finds one, and shows its exact words; all of it
+    costs 8 credits once. The paper is cited without touching the library, and added to it only with its own button."""
+    import anthropic_mock
+    import open_papers_mock
+    from playwright.sync_api import expect, sync_playwright
+    srv = anthropic_mock.start()
+    anthropic_mock.SEEN.clear()
+    email = f"wordopen-{int(time.time())}@example.com"
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    token = save_cloud_copy(email, {"projects": [], "items": [dict(LIBRARY["items"][0])]})  # one paper, without its text
+    errors = []
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            page = b.new_page(viewport={"width": 360, "height": 900}, device_scale_factor=2)
+            page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+            seen = open_papers_mock.install(page, tmp_path)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+            page.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
+            sign_in(page, email)
+            expect(page.locator("#libInfo")).to_contain_text("1 reference", timeout=60000)
+            page.evaluate("__doc.type('Removing the export cables was the largest part of the decommissioning cost ')")
+            page.locator("#results button:has-text('Cite')").first.click()
+            page.wait_for_function("__doc.controls().length === 1 && !__doc.controls()[0].text.includes('[citation]')", timeout=30000)
+            page.evaluate("__doc.clickControl(0)")
+            had = page.evaluate("__doc.controls()[0].text")
+            page.click("#findAnother", timeout=10000)
+            v = page.locator("#claimOut .verdict")
+            expect(v).to_have_count(1, timeout=90000)
+            expect(v).to_contain_text("Porter & Wells 2022: ✓ Supports it")
+            expect(v.locator("q")).to_contain_text("Removing the export cables was the largest part of the decommissioning cost")
+            expect(v).to_contain_text("Open access, from the full text")
+            expect(v.locator("a")).to_have_attribute("href", "https://doi.org/10.5555/open.cables")
+            expect(page.locator("#credits")).to_have_text("92 credits")                # paid once, for both rounds
+            assert len(seen["searches"]) == 4 and seen["pdfs"] == ["10.5555/open.birds", "10.5555/open.cables"]
+            page.screenshot(path=os.path.join(shots, "word-open-access.png"))
+
+            page.locator("#claimOut button", has_text="Use instead").click()
+            page.wait_for_function("__doc.controls().some((c) => c.text.includes('Porter'))", timeout=30000)
+            assert page.evaluate("__doc.controls().length") == 1 and page.evaluate("__doc.controls()[0].text") != had
+            page.evaluate("__doc.clickControl(0)")
+            add = page.locator("#curList button", has_text="Add to my library")
+            expect(add).to_be_visible(timeout=10000)
+            expect(page.locator("#curList")).to_contain_text("Costs of clearing an offshore site")
+            page.screenshot(path=os.path.join(shots, "word-open-cited.png"))
+            page.wait_for_timeout(3000)                                               # (the cloud copy is saved meanwhile)
+            assert len(cloud_library(token)["items"]) == 1                            # the library is the person's choice
+            page.click("#claimCheck")                                                 # its text is here already
+            expect(page.locator("#claimOut .verdict.supports")).to_be_visible(timeout=60000)
+            add.click()
+            expect(add).to_have_count(0, timeout=20000)
+            for _ in range(30):
+                items = cloud_library(token)["items"]
+                if len(items) == 2:
+                    break
+                time.sleep(1)
+            new = next(i for i in items if "clearing an offshore" in i["csl"]["title"])
+            assert new["fulltext"]["words"] and new["csl"]["issue"] == "2"            # with the publisher's details
             assert not errors, errors
             b.close()
     finally:

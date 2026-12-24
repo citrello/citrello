@@ -94,6 +94,36 @@ export async function charge(env, userId, amount, what) {
   };
 }
 
+// "Find another reference" is paid once and may take several readings (the library, then open-access papers): the first
+// one opens a find, and the next ones for the same sentence use it. Only a fingerprint of the sentence is kept.
+const FIND_READS = 4, FIND_FOR = 30 * 60;
+async function fingerprint(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export async function openFind(env, userId, claim) {
+  const id = crypto.randomUUID(), t = now();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM finds WHERE at < ?").bind(t - 86400),
+    env.DB.prepare("INSERT INTO finds (id, user_id, at, claim_hash, left) VALUES (?, ?, ?, ?, ?)").bind(id, userId, t, await fingerprint(claim), FIND_READS),
+  ]);
+  return id;
+}
+export async function useFind(env, userId, id, claim) {
+  const r = await env.DB.prepare("UPDATE finds SET left = left - 1 WHERE id = ? AND user_id = ? AND claim_hash = ? AND left > 0 AND at > ?")
+    .bind(String(id), userId, await fingerprint(claim), now() - FIND_FOR).run();
+  if (!r.meta.changes) throw new CreditError(409, "find_over", "This search has ended. Press Find another reference to start a new one.");
+}
+// The search words come before Claude reads anything, so they aren't charged: only for someone who can pay for the find
+// (or already has), and not without end
+export async function mayFind(env, userId, id) {
+  const t = now();
+  const open = id && await env.DB.prepare("SELECT 1 FROM finds WHERE id = ? AND user_id = ? AND at > ?").bind(String(id), userId, t - FIND_FOR).first();
+  if (!open) await charge(env, userId, COST.library, "library find");  // (only checks the balance: nothing is taken)
+  const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM claude_costs WHERE user_id = ? AND what = 'find words' AND at > ?").bind(userId, t - 86400).first();
+  if (n >= 100) throw new CreditError(429, "too_many", "That's a lot of searches for one day. Please try again tomorrow.");
+}
+
 // Credits given by hand (support, refunds, testers): added to the bonus credits
 export async function give(env, email, amount, what = "given by admin") {
   const u = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(String(email || "").trim().toLowerCase()).first();

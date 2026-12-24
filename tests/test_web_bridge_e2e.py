@@ -282,11 +282,10 @@ def test_claude_checks_what_my_sources_say(browser_name, tmp_path):
             # more credits (given by the admin here; a plan in real life): a better source from the library
             assert B.call("POST", "/admin/credits", {"email": email, "credits": 100}, headers=admin)[0] == 200
             src.nth(1).locator('[data-src-find="library"]').click()
-            expect(src.nth(1).locator(".src-found")).to_contain_text("Found in your library", timeout=60000)
+            expect(src.nth(1).locator(".src-found")).to_contain_text("In your library, from the full text", timeout=60000)
             assert src.nth(1).locator('[data-src-find="web"]').count() == 0          # no web search (switched off)
-            expect(src.nth(1).locator(".src-found")).to_contain_text("From the")      # where the verdict comes from
             # use it instead: it goes into the fixed copy (and can be undone)
-            src.nth(1).locator('.src-found [data-use="lee2021"]:not([data-keep])').click()
+            src.nth(1).locator('.src-found [data-use]:not([data-keep])').first.click()
             expect(src.nth(1).locator(".src-rep")).to_contain_text("Replaced by")
             expect(page.locator("#chkFixPanel")).to_contain_text("1 better source from your claims")
             page.locator("#chkSrcPanel").screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-bridge-{browser_name}-claims.png"))
@@ -909,3 +908,86 @@ def test_connecting_claude_opens_the_app_signed_in(browser_name, tmp_path):
         page.wait_for_url("**/privacy**code=cac_**")
         assert len(ctx.pages) == 1
         b.close()
+
+
+@pytest.mark.parametrize("browser_name", BROWSERS)
+def test_an_open_access_paper_for_my_claim(browser_name, tmp_path):
+    """The web app, with nothing in the library that says it: open-access papers are read (two rounds, paid once), the one
+    used goes to the library and into the fixed copy. A sentence no paper supports says so, and isn't charged again."""
+    from playwright.sync_api import expect, sync_playwright
+    import docx
+    import anthropic_mock
+    import open_papers_mock
+    from test_bridge_ai_e2e import sign_in as api_sign_in
+    from test_sources import PAPER
+    srv = anthropic_mock.start()
+    anthropic_mock.SEEN.clear()
+    email = f"open-{browser_name}-{int(time.time())}@example.com"
+    api_sign_in(email)
+    bib = tmp_path / "one.bib"
+    bib.write_text("@article{topham2017, title={Sustainable decommissioning of an offshore wind farm}, author={Topham, Eva}, year={2017}}\n", encoding="utf-8")
+    d = docx.Document()
+    d.add_paragraph("Removing the export cables doubled the decommissioning cost of the largest farm [@topham2017]. "
+                    "Zebras photograph quiet melodies underneath marble staircases [@topham2017].")
+    doc = tmp_path / "open.docx"
+    d.save(str(doc))
+    try:
+        with sync_playwright() as pw:
+            b = getattr(pw, browser_name).launch()
+            page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            seen = open_papers_mock.install(page, tmp_path)
+            page.goto(f"{BASE}/app/?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+            page.wait_for_selector("#webCover", state="detached", timeout=LOAD)
+            skip_welcome(page)
+            page.click('.side button.navb[data-tab="library"]')
+            page.click("#openImport")
+            page.click('[data-guide="imp-file"]')
+            page.set_input_files("#importFile", str(bib))
+            expect(page.locator("#gResult")).to_contain_text("1 added", timeout=60000)
+            page.keyboard.press("Escape")
+            assert page.evaluate("""async (text) => (await fetch('/api/clip/fulltext', {method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-Key': 'topham2017'}, body: JSON.stringify({text})})).status""", PAPER) == 200
+            page.click('.side button.navb[data-tab="home"]')
+            page.set_input_files("#chkFile", str(doc))
+            src = page.locator("#chkSrc .src")
+            expect(src).to_have_count(2, timeout=120000)
+            src.nth(0).locator("[data-check]").click()
+            page.click("#ftAccessGo")
+            page.fill("#siEmail", email)
+            page.click("#siSend")
+            expect(page.locator("#siStep2")).to_be_visible(timeout=30000)
+            page.fill("#siCode", B.bc.start_sign_in(email)["dev_code"])
+            page.click("#siVerify")
+            expect(src.nth(0)).to_contain_text("Seems to contradict this", timeout=60000)  # 3 credits: 97 left
+            src.nth(0).locator("[data-src-find]").click()
+            found = src.nth(0).locator(".src-found")
+            expect(found).to_contain_text("Porter & Wells 2022", timeout=90000)
+            expect(found).to_contain_text("Open access, from the full text")
+            assert len(seen["searches"]) == 4
+            page.locator("#chkSrcPanel").screenshot(path=os.path.join(os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path), f"web-open-{browser_name}.png"))
+            found.locator("[data-use]:not([data-keep])").first.click()
+            expect(src.nth(0).locator(".src-rep")).to_contain_text("Porter & Wells 2022", timeout=30000)
+
+            src.nth(1).locator("[data-check]").click()                                   # 94 credits... and 8 for the find above: 86
+            expect(src.nth(1)).to_contain_text("Doesn't clearly say this", timeout=60000)
+            src.nth(1).locator("[data-src-find]").click()
+            expect(src.nth(1).locator(".src-found")).to_contain_text("papers Claude read clearly says this", timeout=90000)
+            asked = len(anthropic_mock.SEEN)
+            src.nth(1).locator("[data-src-find]").click()                                # the same answer, not paid again
+            expect(src.nth(1).locator(".src-found")).to_contain_text("papers Claude read clearly says this", timeout=20000)
+            page.wait_for_timeout(1500)
+            assert len(anthropic_mock.SEEN) == asked
+            expect(page.locator("#srcAi")).to_contain_text("78 credits left")            # 100 - 3 - 8 - 3 - 8
+
+            page.click("#chkFix")
+            expect(page.locator("#chkFixPanel")).to_contain_text("1 better source.", timeout=60000)
+            with page.expect_download() as dl:
+                page.click("#chkFixed")
+            fixed = "\n".join(p.text for p in docx.Document(dl.value.path()).paragraphs)
+            assert "Porter" in fixed and "Costs of clearing an offshore site" in fixed
+            assert not errors, errors
+            b.close()
+    finally:
+        srv.stop()
