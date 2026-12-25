@@ -263,6 +263,13 @@ manifest: `site/public/word/manifest.xml` (id ef6ca1ae-67cf-48fb-89a7-189c074612
   (`/api/clip/missing`, cached 5 min, only from an already-open Citrello tab): DOI from citation tags or the address,
   else the citation title. Match: orange "+" badge and a box on the page, "Add its text" (grab or linked PDF →
   `/api/clip/fulltext`). Privacy page and store listing updated. Needs the extension republished to reach people.
+- **Formatting while Citrello is closed (24 Dec 2026):** `format_references`, `list_styles` and `get_reference` with a style
+  are answered from the cloud copy (`bridge/src/citestyle.js`: citeproc-js, the 11 bundled styles, others fetched from the
+  CSL repository; up to 200 references at once, because it holds up other requests). In-text citations are the same as the
+  app's; in the reference list some details differ (citeproc-js follows the style more closely than citeproc-py).
+- **Word: only a button adds to the library (Armin, 24 Dec 2026).** "Add all references to my library" in the document's
+  card and page, "Add to my library" on each paper of a citation (also Citrello's own). Don't write "nothing is changed
+  or added to your library" in the panel.
 - **Sign-in steps (24 Dec 2026):** `/admin/signins` and the dashboard's "Sign-ins that stopped": who asked for a code by
   email and has no account yet (address masked, about a day), where, whether the email went out, wrong codes; and daily
   totals of each step (`usage_counts` `signin:<step>:<place>`). Google sign-ins aren't in it. `/api/oa-pdf` gives up
@@ -410,6 +417,42 @@ Decisions for Armin are in its section 3.
   browser, "Installed" when it says hello; the bookmark button folded away for Safari/Firefox), Citation style,
   Library (cloud copy, backup file, Overleaf link, install as app). Removed: the Claude Code tile and guide, the
   Crossref email field (lookups use hello@citrello.app), the sidebar's connector status line.
+
+## Find another reference: the library, then open-access papers (24 Dec 2026)
+- Armin's rule: the library first; when nothing there **clearly** supports the sentence (not only when it's empty), try
+  hard among open-access papers, because Citrello must show the exact words. 8 credits once for all of it.
+- Steps in `site/public/app/find.js` (the web app and Word use the same): library candidates → Claude; then Claude's 4
+  search words (`/api/ai/find-words`, not charged) → OpenAlex (`sources.open_candidates`; only the words are sent) →
+  free copies through `/api/oa-pdf` side by side, else Europe PMC, else the abstract (`open_read`, 10 s a paper) →
+  Claude reads up to 6; a second round with other words when none clearly supports it. A quote that isn't in the paper is
+  dropped (server). The first reading opens a "find" (`finds` table, a fingerprint of the sentence, 30 minutes, 4 more
+  readings), so the rounds and a retry aren't charged again; nothing read = nothing charged; asking again within 30
+  minutes after "none" shows the same answer.
+- The paper chosen (`open_keep`, with Crossref's record) stays beside the library in Word ("Add to my library" is its own
+  button); in the web app it joins the library, where the fixed copy takes its references from.
+- Tested with a pretend Claude and real papers; Claude's own choice of words and verdicts not measured yet.
+- Word panel: "Add page" and "Year only" removed (nobody edits those by hand; what a document already has is kept). A name
+  typed in the sentence ("Wang et al.") and cited from the suggestion still leaves the author out by itself.
+- Word's name suggestions (`word_suggest`): exact first authors on top; under them close matches: half typed, misspelt
+  (names of 5 letters or more), co-authors. "Topham's" and "van der Berg" count as exact. Cite puts a misspelt name
+  right in the sentence; for a co-author it writes the paper's own authors.
+
+## What the document check claims is true (24 Dec 2026)
+A real document's scan said "correct 65, merge 24 duplicates"; most of it was wrong. Now (tests: `tests/test_scan_claims.py`):
+- A paper cited both by Citrello and by another program (a half-converted document) is one reference (`doccheck._one_each`,
+  `other_ids`), not a duplicate. It's a duplicate when one program has it twice or the document's own list prints it twice.
+- `core.keep_right`: the writer's details stay when right: full page range, article number, online or print year, conference name.
+  `crossref_to_csl` takes the volume's year, not the online date. Hyphens, case, `&amp;`, abbreviations aren't differences.
+- Each correction says old and new ("journal to correct (Turbines 2019, Vol. 7, Page 88 -> Turbines)").
+- A web page with its link and the day it was opened needs no date or author (Word panel); an author that isn't a name is flagged.
+- Converting: a paragraph goes back to Word without the document's web settings (27 MB in that document), and one paragraph
+  Word refuses no longer stops the others. Not tested in real Word.
+
+## Accents in .bib imports (24 Dec 2026)
+- `library._delatex` reads every LaTeX way of writing an accent (`{\"u}`, `\"{u}`, `\'{\i}`, `{\v{r}}`, `{\~{\^e}}`...) and special
+  letters, escapes and `\emph`; formulas stay as they are; links and DOIs keep `~` and `--` (`_address`).
+- Names, titles and journals already spoiled by older imports: importing the same .bib again puts the accents back
+  (`_same_but_accents` in `add_csl`; not on fields edited by hand), and the online check takes the publisher's spelling.
 
 ## Ideas and next steps (not started unless noted)
 1. **Launch**: quiet test with 5–10 real users and their own papers (Zotero, Mendeley Cite, EndNote, typed); fix

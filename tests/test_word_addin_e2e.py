@@ -133,11 +133,13 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
 
         op = page.locator("#opening")
         expect(op).to_contain_text("What Citrello found", timeout=180000)
-        expect(op.locator(".canfix")).to_contain_text(re.compile(r"Citrello can fix \d+.*merge 1 duplicate", re.S))
-        expect(op).to_contain_text("Nothing is changed or added to your library")
-        expect(op).to_contain_text("1 isn't in your library")                        # Topham is there already
+        expect(op.locator(".canfix")).to_have_text(re.compile(r"^Citrello can fix 3\s*See them\s*Fix them$"))
+        expect(op).not_to_contain_text("Nothing is changed")
+        expect(op).to_contain_text(re.compile("Add all references to my library.*1 isn't in it yet", re.S))                        # Topham is there already
         assert not re.search("Zotero|Mendeley", page.locator("#main").inner_text())
         expect(page.locator("#homeFind")).to_be_visible()
+        tall = page.eval_on_selector_all("#opening .also .line", "els => els.map((e) => e.offsetHeight)")
+        assert len(tall) >= 2 and max(tall) < 70, tall                               # one under the other, each on its own line
         page.screenshot(path=os.path.join(shots, "word-found.png"))
         page.click("#opClaim")                                                       # the way to a claim: a citation
         expect(page.locator("#claimCheck")).to_be_visible(timeout=10000)
@@ -154,7 +156,7 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         page.screenshot(path=os.path.join(shots, "word-other-citation.png"))
         page.click("#back")
         page.click("#opFix")                                                          # what will happen, first
-        expect(op).to_contain_text("Your library stays as it is")
+        expect(op).not_to_contain_text("stays as it is")
         expect(op).to_contain_text("won't recognise these citations any more")
         page.screenshot(path=os.path.join(shots, "word-before-fixing.png"))
         page.click("#opLater")
@@ -179,17 +181,31 @@ def test_word_addin_turns_zotero_citations_into_its_own(tmp_path):
         card = page.locator("#doc")
         expect(card).to_contain_text(re.compile("merge 1 duplicate", re.I))
         expect(card.locator(".fixlist")).to_contain_text("listed 2 times")            # what would change, each one
+        expect(card).to_contain_text("Add all references to my library")
         page.screenshot(path=os.path.join(shots, "word-document-check.png"))
         page.click("#docFix")
         page.click("#opGo")
         expect(op).to_contain_text("Fixed", timeout=60000)
-        expect(op).to_contain_text("2 citations can now be edited here")
-        expect(op).to_contain_text("1 isn't in your library")
+        expect(op.locator(".will li")).to_have_text(["2 references corrected from the publisher's record", "1 duplicate merged",
+                                                     "2 citations can now be edited here", re.compile("^Changes tracked")])
+        expect(op).to_contain_text("1 isn't in it yet")
         assert len(cloud_library(token)["items"]) == 3                                # nothing was added
         page.screenshot(path=os.path.join(shots, "word-fixed.png"))
-        page.click("#opSave")
+        page.evaluate("__doc.clickText('It was reviewed', 5)")
+        page.wait_for_timeout(800)
+        page.evaluate("__doc.clickControl(1)")                                       # Citrello's own citation: one by one
+        expect(page.locator("#claimCheck")).to_be_visible(timeout=10000)
+        expect(page.locator("#curList")).to_contain_text("In your library", timeout=10000)
+        expect(page.locator("#curList [data-lib]")).to_have_count(1)
+        page.screenshot(path=os.path.join(shots, "word-add-one.png"))
+        page.click("#back")
+        page.evaluate("__doc.clickText('It was reviewed', 5)")
+        page.click("#gear"); page.click("#openDoc")
+        page.click("#docSave")                                                       # or all at once
         expect(page.locator("#status")).to_contain_text("1 paper added to your library")
-        expect(op).to_contain_text("The changes are tracked")
+        expect(card).not_to_contain_text("Add all references")
+        page.click("#back")
+        expect(op).to_contain_text("Changes tracked: accept or reject")
         expect(page.locator("#homeFind")).to_be_visible()
         expect(page.locator("#opTexts")).to_contain_text("of 2 papers", timeout=90000)
         expect(page.locator("#opTextsGo")).to_be_visible(timeout=90000)  # free copies looked for
@@ -326,6 +342,21 @@ def test_word_addin_converts_a_long_document_in_groups(tmp_path):
             print("trips to Word:", trips)
             assert trips < (45 if refuse else 30)
             page.close()
+        # Word never takes one of the paragraphs: the other 33 are converted all the same
+        page = b.new_page(viewport={"width": 360, "height": 620})
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{BASE}/word/taskpane.html")
+        page.evaluate("d => __doc.load(d)", word_document(path))
+        page.click("#tryDemo", timeout=90000)
+        page.locator("#opFix, #opEdit").click(timeout=120000)
+        page.evaluate("() => { window.__refuseOoxml = (x) => x.includes('Statement number 12 '); }")
+        page.click("#opGo")
+        page.wait_for_selector(".op.done", timeout=60000)
+        expect(page.locator("#opening")).to_contain_text("33 citations can now be edited here")
+        text = page.evaluate("__doc.text()")
+        assert all(f"Statement number {i} about costs" in text for i in range(34)), text[:3000]
+        page.close()
         assert not errors, errors
         b.close()
 
@@ -468,12 +499,8 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         expect(page.locator("#curList li")).to_have_count(2)
         page.locator("#curList li").nth(1).locator("button[data-rm]").click()
         page.wait_for_function("!__doc.controls()[0].text.includes('Wang')", timeout=30000)
-        page.locator("#curList [data-edit]").first.click()
+        assert not re.search("Add page|Year only", page.locator("#curList").inner_text())
         page.screenshot(path=os.path.join(shots, "word-citation.png"))
-        page.fill("#curList [data-loc]", "12")
-        page.keyboard.press("Tab")
-        page.wait_for_function("__doc.controls()[0].text === '(Topham & McMillan, 2017, p. 12)'", timeout=30000)
-        expect(page.locator("#curList [data-edit]").first).to_have_text("Page 12")
 
         # another style for the whole document (numbers follow the order of citing), kept in the document
         doc("__doc.end()")                                                         # out of the citation: the papers are back
@@ -495,6 +522,48 @@ def test_word_addin_cites_suggests_and_keeps_the_list(tmp_path):
         expect(page.locator("#status")).to_contain_text("2 citations in", timeout=30000)
         page.screenshot(path=os.path.join(shots, "word-panel.png"), full_page=True)
         assert not errors, errors
+        b.close()
+
+
+def test_word_addin_close_names(tmp_path):
+    """A name half typed or misspelt, "'s", "van der Berg", a co-author, "Wang et al. (": the paper is offered, and the
+    sentence reads right after Cite."""
+    from playwright.sync_api import expect, sync_playwright
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    email = f"names-{int(time.time())}@example.com"
+    lib = {"projects": [], "items": LIBRARY["items"] + [item("berg2015", "Tidal sites", [("van der Berg", "Jan")], 2015, "Energy")]}
+    save_cloud_copy(email, lib)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        page = b.new_page(viewport={"width": 360, "height": 900}, device_scale_factor=2)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+        page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+        page.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
+        sign_in(page, email)
+        expect(page.locator("#libInfo")).to_contain_text("4 references", timeout=60000)
+
+        def offered(typed, where, paper, reads, shot=""):
+            page.evaluate("t => __doc.type(t)", typed)
+            li = page.locator(f"{where} li", has_text=paper)
+            expect(li).to_be_visible(timeout=10000)
+            if shot:
+                page.screenshot(path=os.path.join(shots, shot))
+            li.locator("button").click()
+            page.wait_for_function("t => __doc.text().includes(t)", arg=reads, timeout=30000)
+            expect(page.locator("#suggest")).to_be_hidden(timeout=10000)
+
+        offered("It is costly, as shown by Toph", "#sugClose", "Sustainable decommissioning", "as shown by Topham (2017)", "word-close.png")
+        offered(". Later work by Tophm and McMilan ", "#sugClose", "Sustainable decommissioning", "Later work by Topham and McMillan (2017)")
+        offered(". We follow Topham's", "#sugList", "Sustainable decommissioning", "We follow Topham's (2017)")
+        offered(". We agree with van der Berg", "#sugList", "Tidal sites", "We agree with van der Berg (2015)")
+        offered(". Blades were studied by Wang et al. (2020", "#sugList", "Blade recycling", "studied by Wang et al. (2020)")
+        offered(". This is also said by Zhou", "#sugClose", "Zhou is a co-author", "also said by Zhou (Wang et al., 2020)")
+        page.evaluate("__doc.type('. We visited sites in March')")
+        page.wait_for_timeout(1500)
+        expect(page.locator("#suggest")).to_be_hidden()
+        assert page.evaluate("__doc.text()").count("Tophm") == 0 and not errors, errors
         b.close()
 
 
@@ -614,7 +683,7 @@ def test_word_addin_checks_a_claim_and_finds_another(tmp_path):
             page.click("#findAnother")                                                  # straight to the library
             lee = page.locator("#claimOut .verdict", has_text="Lee 2021")
             expect(lee).to_contain_text("Supports it", timeout=60000)
-            expect(lee).to_contain_text("From the full text.")                         # Lee's text is in the library
+            expect(lee).to_contain_text("In your library, from the full text")                         # Lee's text is in the library
             page.screenshot(path=os.path.join(shots, "word-find-another.png"))
             lee.locator("button[data-add]:has-text('Add to this citation')").click()
             page.wait_for_function("__doc.controls()[0].text.includes('Lee')", timeout=30000)
@@ -881,7 +950,7 @@ def test_word_addin_fixes_its_own_citations_and_comments_the_rest(tmp_path):
         assert "2017" in cits[0]["text"] and "2016" not in cits[0]["text"]          # the year from Crossref
         assert "TrackAll" in page.evaluate("__doc.trackLog")
         # the document had no reference list: one is added at the end, under a heading
-        expect(op).to_contain_text("A reference list was added at the end")
+        expect(op).to_contain_text("Reference list added at the end")
         expect(op).to_contain_text("1 citation needs you")
         expect(op).not_to_contain_text("more thing")                                 # the same one isn't counted twice
         assert {"text": "References", "style": "Heading1"} in page.evaluate("__doc.added()")
@@ -936,7 +1005,7 @@ def test_word_addin_claims_in_a_paper_being_reviewed(tmp_path):
             page.evaluate("d => __doc.load(d)", word_document(path))
             sign_in(page, email)
             op = page.locator("#opening")
-            expect(op).to_contain_text("You can also", timeout=180000)
+            expect(op).to_contain_text("Check a claim", timeout=180000)
             before = page.evaluate("[__doc.text(), __doc.controls().length]")
             page.click("#opClaim")                                                   # goes to a citation
             page.click("#claimCheck", timeout=10000)
@@ -960,6 +1029,74 @@ def test_word_addin_claims_in_a_paper_being_reviewed(tmp_path):
                 time.sleep(1)
             new = next(i for i in saved["items"] if "Cable recovery" in i["csl"]["title"])
             assert new["fulltext"]["words"] and not saved.get("checking")
+            assert not errors, errors
+            b.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_word_addin_claim_supported_by_an_open_access_paper(tmp_path):
+    """Someone new, with nothing in their library: Find another reference reads open-access papers. The first searches give
+    a paper about something else, so it searches again with other words, finds one, and shows its exact words; all of it
+    costs 8 credits once. The paper is cited without touching the library, and added to it only with its own button."""
+    import anthropic_mock
+    import open_papers_mock
+    from playwright.sync_api import expect, sync_playwright
+    srv = anthropic_mock.start()
+    anthropic_mock.SEEN.clear()
+    email = f"wordopen-{int(time.time())}@example.com"
+    shots = os.environ.get("CITRELLO_E2E_SHOTS") or str(tmp_path)
+    token = save_cloud_copy(email, {"projects": [], "items": [dict(LIBRARY["items"][0])]})  # one paper, without its text
+    errors = []
+    try:
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            page = b.new_page(viewport={"width": 360, "height": 900}, device_scale_factor=2)
+            page.route("https://officeapis.public.onecdn.static.microsoft/**", lambda r: r.fulfill(path=MOCK, content_type="text/javascript"))
+            seen = open_papers_mock.install(page, tmp_path)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"{BASE}/word/taskpane.html?bridge={urllib.parse.quote(B.bc.BRIDGE)}")
+            page.evaluate("d => __doc.load(d)", word_document(blank_docx(tmp_path)))
+            sign_in(page, email)
+            expect(page.locator("#libInfo")).to_contain_text("1 reference", timeout=60000)
+            page.evaluate("__doc.type('Removing the export cables was the largest part of the decommissioning cost ')")
+            page.locator("#results button:has-text('Cite')").first.click()
+            page.wait_for_function("__doc.controls().length === 1 && !__doc.controls()[0].text.includes('[citation]')", timeout=30000)
+            page.evaluate("__doc.clickControl(0)")
+            had = page.evaluate("__doc.controls()[0].text")
+            page.click("#findAnother", timeout=10000)
+            v = page.locator("#claimOut .verdict")
+            expect(v).to_have_count(1, timeout=90000)
+            expect(v).to_contain_text("Porter & Wells 2022: ✓ Supports it")
+            expect(v.locator("q")).to_contain_text("Removing the export cables was the largest part of the decommissioning cost")
+            expect(v).to_contain_text("Open access, from the full text")
+            expect(v.locator("a")).to_have_attribute("href", "https://doi.org/10.5555/open.cables")
+            expect(page.locator("#credits")).to_have_text("92 credits")                # paid once, for both rounds
+            assert len(seen["searches"]) == 4 and seen["pdfs"] == ["10.5555/open.birds", "10.5555/open.cables"]
+            page.screenshot(path=os.path.join(shots, "word-open-access.png"))
+
+            page.locator("#claimOut button", has_text="Use instead").click()
+            page.wait_for_function("__doc.controls().some((c) => c.text.includes('Porter'))", timeout=30000)
+            assert page.evaluate("__doc.controls().length") == 1 and page.evaluate("__doc.controls()[0].text") != had
+            page.evaluate("__doc.clickControl(0)")
+            add = page.locator("#curList button", has_text="Add to my library")
+            expect(add).to_be_visible(timeout=10000)
+            expect(page.locator("#curList")).to_contain_text("Costs of clearing an offshore site")
+            page.screenshot(path=os.path.join(shots, "word-open-cited.png"))
+            page.wait_for_timeout(3000)                                               # (the cloud copy is saved meanwhile)
+            assert len(cloud_library(token)["items"]) == 1                            # the library is the person's choice
+            page.click("#claimCheck")                                                 # its text is here already
+            expect(page.locator("#claimOut .verdict.supports")).to_be_visible(timeout=60000)
+            add.click()
+            expect(add).to_have_count(0, timeout=20000)
+            for _ in range(30):
+                items = cloud_library(token)["items"]
+                if len(items) == 2:
+                    break
+                time.sleep(1)
+            new = next(i for i in items if "clearing an offshore" in i["csl"]["title"])
+            assert new["fulltext"]["words"] and new["csl"]["issue"] == "2"            # with the publisher's details
             assert not errors, errors
             b.close()
     finally:
@@ -1010,7 +1147,7 @@ def test_word_addin_claim_whose_paper_isnt_online(tmp_path):
             expect(op.locator(".kinds li")).to_have_count(2)                          # one line for each kind
             expect(op.locator(".k-red")).to_contain_text("1⚠ reference not found online")
             expect(op.locator(".k-orange")).to_contain_text("2citations with no matching paper")
-            expect(op).to_contain_text("1 isn't in your library. 1 not found online is left out")
+            expect(op).to_contain_text("1 isn't in it yet. 1 not found online is left out")
             page.screenshot(path=os.path.join(shots, "word-kinds.png"))
             page.click("#opAll")
             expect(page.locator("#doc .kg")).to_have_count(2)
@@ -1029,7 +1166,6 @@ def test_word_addin_claim_whose_paper_isnt_online(tmp_path):
             page.click("#foundEdit")
             expect(page.locator("#opLib")).not_to_be_checked()                        # the library is the person's choice
             page.check("#opLib")
-            expect(page.locator("#opStays")).to_be_hidden()
             page.screenshot(path=os.path.join(shots, "word-library-tick.png"))
             page.click("#opGo")
             expect(op).to_contain_text("1 paper added to your library", timeout=60000)

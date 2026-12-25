@@ -49,7 +49,7 @@
   .dcard.warnb { border-color: var(--lemon); box-shadow: 3px 3px 0 var(--lemon); margin-right: 3px; } .dcard .wide { margin-top: 4px; }
   .dcard h2 .v { color: var(--ok); } .dcard h3 { margin: 12px 0 2px; } .dcard .line:first-of-type { border-top: 0; }
   .canfix { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: var(--ok-soft, #e6f1ea); border-radius: 10px; padding: 9px 10px; margin-top: 9px; } .canfix button { flex: none; }
-  .canfix .small { display: block; margin: 0; } .fixlist { list-style: none; padding: 0; margin: 10px 0 4px; font-size: 13px; } .fixlist li { padding: 6px 0; border-top: 1px solid var(--line); } .fixlist .small { display: block; margin: 0; } .will { margin: 8px 0 4px; padding-left: 18px; font-size: 13px; } .will li { padding: 2px 0; }
+  .canfix .small { display: block; margin: 0; } .also { margin-top: 6px; } .also .line { padding: 5px 0; } .dcard .line .small { margin: 0; } .fixlist { list-style: none; padding: 0; margin: 10px 0 4px; font-size: 13px; } .fixlist li { padding: 6px 0; border-top: 1px solid var(--line); } .fixlist .small { display: block; margin: 0; } .will { margin: 8px 0 4px; padding-left: 18px; font-size: 13px; } .will li { padding: 2px 0; }
   .dcard.fine { display: flex; gap: 10px; align-items: center; border-color: var(--line); padding: 8px 12px; } .dcard.fine .v { font-size: 19px; } .dcard.fine b { color: var(--ok); } .dcard.fine .small { display: block; margin: 0; color: var(--muted); } .dcard.fine .x { margin-left: auto; float: none; }
   .badge { display: inline-block; background: var(--sky); color: var(--cobalt); border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 1px; }
@@ -86,14 +86,14 @@
   .more { border-top: 1px solid var(--line); } .more summary { padding: 9px 0; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
   .results button.link { padding: 0; } #demoSignIn { padding-right: 12px; }
   .links { display: flex; gap: 14px; margin-top: 5px; flex-wrap: wrap; font-size: 13px; } .links a, .links button { font-size: 13px; }
-  .edit { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 7px; } .edit input[type=text] { padding: 4px 8px; }
+
   .hits { list-style: none; margin: 6px 0 0; padding: 0; } .hits button { width: 100%; text-align: left; border-radius: 9px; margin-bottom: 4px; font-weight: 500; }
   .wide { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; } .wide button { padding: 9px; }
   #status { position: fixed; left: 12px; right: 12px; bottom: 10px; z-index: 5; margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13px; box-shadow: 0 4px 16px #14213d40; }
   #status:empty { display: none; }
   .cost { font-weight: 500; font-size: 12px; opacity: .8; margin-left: 4px; }
   .sug { background: var(--lemon-soft); border-color: var(--lemon); }
-  .sug { padding: 9px 11px 3px; margin: 6px 0; } .sug p { margin: 0; font-weight: 600; } .sug .results li:last-child { border-bottom: 0; }
+  .sug { padding: 9px 11px 3px; margin: 6px 0; } .sug p { margin: 0; font-weight: 600; } .sug p:empty { display: none; } .sug ul:not(:empty) + p { margin-top: 8px; } .sug .results li:last-child { border-bottom: 0; }
   details summary { cursor: pointer; color: var(--cobalt); font-size: 12.5px; margin-top: 2px; }
   details .small { margin-top: 4px; } details input[type=text] { padding: 3px 6px; border-radius: 6px; }
   a { color: var(--cobalt); }
@@ -155,6 +155,8 @@
           <div id="suggest" class="card sug hidden" aria-live="polite">
             <p class="small" id="sugTitle"></p>
             <ul class="results cut" id="sugList" aria-label="Suggested papers"></ul>
+            <p class="small" id="sugCloseTitle"></p>
+            <ul class="results cut" id="sugClose" aria-label="Close matches"></ul>
           </div>
           <div id="docPapers" class="hidden"><h3>In this document</h3><ul class="results cut" id="docList" aria-label="Papers cited in this document"></ul><h3>Your library</h3></div>
         </div>
@@ -171,7 +173,7 @@
       <div id="claimOut" aria-live="polite"></div>
       <div id="missingBox" class="hidden"></div>
       <div class="wide"><button class="primary" id="claimCheck">Check the claim <span class="cost" id="claimCost">3 credits</span></button><button id="findAnother">Find another reference <span class="cost">8 credits</span></button></div>
-      <div class="card hidden" id="foreignBox" style="margin-top:14px"><b>Want to edit this citation?</b><p class="small muted">Checking it works already. To edit it, make this document's citations editable here. Your library stays as it is.</p><button id="foreignIn">Make them editable</button></div>
+      <div class="card hidden" id="foreignBox" style="margin-top:14px"><b>Want to edit this citation?</b><p class="small muted">Checking it works already. To edit it, make this document's citations editable here.</p><button id="foreignIn">Make them editable</button></div>
     </div></div>
 
     <!-- this document -->
@@ -212,6 +214,7 @@
   <p id="status" role="status"></p>
 </main>
 <script src="tour.js"></script>
+<script src="/app/find.js"></script>
 <script src="taskpane.js"></script>
 </body>
 </html>

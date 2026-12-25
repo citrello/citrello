@@ -7,6 +7,7 @@ Citations are read from [@Key] markers, from Zotero / Mendeley / Citrello / EndN
 Cite content controls, and from typed citations ([1], (Smith, 2020)) matched to the typed reference list.
 """
 import re
+import time
 
 import docx
 from docx.oxml.ns import qn
@@ -375,6 +376,141 @@ def library_candidates(claim, exclude=(), n=6):
     scored.sort(key=lambda t: -t[0])
     return [{"ref": it["key"], "key": it["key"], "title": it["csl"].get("title", ""), "label": _label(it["csl"]),
              "passages": passages, "full_text": ft} for score, it, passages, ft in scored[:n] if score >= 0.3]
+
+
+# ---------------------------------------------------------------------------
+# "Find another reference" when the library has none: open-access papers, read in full like the library's
+# ---------------------------------------------------------------------------
+# The page (site/public/app/find.js) runs the steps: Claude suggests search words, open_candidates() looks them up in
+# OpenAlex (only the search words are sent), each paper's free copy is read (open_read), Claude judges the passages,
+# and open_keep() keeps the paper the person chooses. Papers only read are forgotten when Citrello is closed.
+
+OPEN_FIELDS = ("id,ids,doi,display_name,publication_year,type,is_retracted,primary_location,authorships,biblio,"
+               "abstract_inverted_index")
+OPEN_TYPES = {"article": "article-journal", "review": "article-journal", "book-chapter": "chapter"}
+OPEN_SECONDS = 10  # at most, reading one paper: the person is waiting
+_open = {}  # DOI -> {"csl", "pmcid", "text"}: the papers looked at since Citrello was opened
+
+
+def _abstract(index):
+    words = sorted((at, w) for w, places in (index or {}).items() for at in places)
+    return " ".join(w for _, w in words)
+
+
+def _open_csl(w):
+    """OpenAlex's record as a reference, until the publisher's own record is fetched (open_keep)."""
+    names = []
+    for a in w.get("authorships") or []:
+        parts = ((a.get("author") or {}).get("display_name") or "").split()
+        if parts:
+            names.append({"family": parts[-1], "given": " ".join(parts[:-1])} if len(parts) > 1 else {"literal": parts[0]})
+    b, src = w.get("biblio") or {}, (w.get("primary_location") or {}).get("source") or {}
+    csl = {"type": OPEN_TYPES.get(w.get("type"), "article-journal"), "title": re.sub(r"<[^>]+>", "", w.get("display_name") or ""),
+           "author": names, "DOI": core.norm_doi(w.get("doi") or ""), "container-title": src.get("display_name") or "",
+           "volume": b.get("volume") or "", "issue": b.get("issue") or "",
+           "page": "-".join(dict.fromkeys(str(p) for p in (b.get("first_page"), b.get("last_page")) if p))}
+    if w.get("publication_year"):
+        csl["issued"] = {"date-parts": [[w["publication_year"]]]}
+    return {k: v for k, v in csl.items() if v}
+
+
+def open_candidates(claim, queries, exclude=(), seen=(), n=8):
+    """Open-access papers that may support the claim, the likeliest first, without the ones cited (`exclude`: library
+    keys or DOIs) or already read (`seen`: DOIs). -> [{"doi", "title", "label"}]"""
+    import research_map
+    queries = [q for q in (" ".join(re.findall(r"[\w\-]+", str(q)))[:120] for q in queries) if q][:4]
+    want = _qwords(claim)
+    if not queries:  # Claude suggested none: the sentence's own longest words
+        words = [w for w in dict.fromkeys(fulltext._words(claim)) if w in want]
+        queries = [" ".join(sorted(words, key=lambda w: (-len(w), words.index(w)))[:4])] if words else []
+    lib = _Library(library.load(), checking=True)
+    skip = {core.norm_doi(d) for d in seen}
+    for k in exclude:
+        it = lib.by_key.get(k)
+        skip.add(core.norm_doi((it["csl"].get("DOI") or "") if it else k))
+    titles = {core.norm(lib.by_key[k]["csl"].get("title", "")) for k in exclude if k in lib.by_key}
+    score, works, failed = {}, {}, None
+    for q in queries:
+        try:
+            found = research_map._get("works", {"search": q, "per-page": 12, "select": OPEN_FIELDS, "filter":
+                                                "is_oa:true,is_retracted:false,type:article|review|book-chapter"}).get("results") or []
+        except research_map.MapError as e:
+            failed = e
+            continue
+        for rank, w in enumerate(found):
+            doi = core.norm_doi(w.get("doi") or "")
+            if not doi or doi in skip or w.get("is_retracted") or core.norm(w.get("display_name") or "") in titles:
+                continue
+            works[doi] = w
+            score[doi] = score.get(doi, 0) + 1 / (rank + 4)  # found by several searches, or near their top
+    if failed and not works:
+        raise ValueError("The open-access papers couldn't be searched just now. Check your internet connection and try again in a minute.")
+    for doi, w in works.items():
+        about = _qwords((w.get("display_name") or "") + " " + _abstract(w.get("abstract_inverted_index")))
+        score[doi] += len(want & about) / max(1, len(want)) / 2  # ...and about the same things as the sentence
+    out = []
+    for doi in sorted(works, key=lambda d: -score[d])[:n]:
+        w = works[doi]
+        csl = _open_csl(w)
+        _open[doi] = {"csl": csl, "abstract": _abstract(w.get("abstract_inverted_index")),
+                      "pmcid": bool((w.get("ids") or {}).get("pmcid")), "text": ""}
+        out.append({"doi": doi, "title": csl.get("title", ""), "label": _label(csl)})
+    for old in list(_open)[:-60]:
+        del _open[old]
+    return out
+
+
+def open_read(doi, claim, pdf=b""):
+    """What Claude reads of one of those papers: the passages of its free copy (the PDF, else Europe PMC) closest to
+    the claim, else its abstract. -> {"passages": [...], "full_text": bool}"""
+    p = _open.get(core.norm_doi(doi))
+    if not p:
+        return {"passages": [], "full_text": False}
+    if pdf and not p["text"]:
+        try:
+            start = time.monotonic()
+            text = fulltext.pdf_text(pdf, seconds=OPEN_SECONDS)[0]
+            if fulltext.same_paper({"csl": p["csl"]}, text):  # some repositories answer with another file
+                p["text"], p["part"] = text, time.monotonic() - start > OPEN_SECONDS  # (perhaps not all its pages)
+        except ValueError:
+            pass
+    if not p["text"] and p["pmcid"]:
+        try:
+            p["text"] = fulltext._epmc_text(core.norm_doi(doi), timeout=8) or ""
+        except Exception:  # noqa: BLE001  (no answer: the abstract will do)
+            pass
+    if p["text"]:
+        found = [x["text"] for x in fulltext.passages(body_text(p["text"]), claim, n=4)]
+        if found:
+            return {"passages": found, "full_text": True}
+    return {"passages": [p["abstract"]] if len(p["abstract"]) >= 200 else [], "full_text": False}
+
+
+def open_keep(doi, to_library=False, project=None):
+    """The paper the person chose, with the publisher's record: beside the library (cited in Word, and its claim can
+    be checked), or in it when they asked for that. -> {"key", "csl", "in_library"}"""
+    doi = core.norm_doi(doi)
+    p = _open.get(doi) or {}
+    lib = _Library(library.load(), checking=True)
+    it = lib.by_doi.get(doi)
+    if not it:
+        csl = core.crossref_lookup("", {"DOI": doi}, None)[0]
+        if not csl or core.norm_doi(csl.get("DOI") or "") != doi:
+            csl = p.get("csl")
+        if not csl:
+            raise ValueError("This paper's details couldn't be found. Check your internet connection and try again.")
+        with library.editing() as data:
+            it = dict(library.add_checking(data, csl))
+    if to_library:
+        with library.editing() as data:
+            it = dict(library.add_csl(data, it["csl"], project, key=it["key"])[0])
+    if p.get("text") and not p.get("part") and not it.get("fulltext"):  # half a paper is never kept as its full text
+        try:
+            fulltext.attach(it["key"], p["text"], "open access")
+        except (ValueError, KeyError):
+            pass
+    data = library.load()
+    return {"key": it["key"], "csl": it["csl"], "in_library": bool(library.get(data, it["key"]))}
 
 
 # ---------------------------------------------------------------------------

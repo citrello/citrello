@@ -43,7 +43,7 @@
     const box = document.createElement("div");
     box.className = "tour";
     box.setAttribute("role", "img");
-    box.setAttribute("aria-label", "What you can do next: click a citation and check that its paper says it. If it doesn't, find a paper in your library that does, and use it instead.");
+    box.setAttribute("aria-label", "What you can do next: click a citation and check that its paper says it. If it doesn't, find a paper that does, and use it instead.");
     box.innerHTML = HTML;
     place.appendChild(box);
     if (!box.animate) { box.remove(); return () => {}; }

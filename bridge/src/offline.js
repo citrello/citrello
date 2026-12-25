@@ -1,16 +1,18 @@
 // Answering Claude and ChatGPT when Citrello isn't open anywhere: from the account's cloud copy (src/cloud.js, saved
 // by citrello.app/app when signed in). Reading works fully (search, details, projects, the papers' text); adding works
 // by DOI, and so do correcting and deleting references; changes are saved into the cloud copy, which the web app
-// brings back the next time it opens (webapp.cloud_merge). Everything that
-// needs Citrello's Python (citation styles, Word, LaTeX, imports, online checks) still asks for Citrello to be opened.
+// brings back the next time it opens (webapp.cloud_merge). Citation styles: src/citestyle.js. Everything that
+// needs Citrello's Python (Word, LaTeX, imports, online checks) still asks for Citrello to be opened.
 //
 // Ports of the Python with the same results: library.search / short_ref / make_key, fulltext.passages, the tools'
 // summaries (mcp_server._summary). Keep them in step (tests/test_bridge_offline_e2e.py checks a few against Python).
 
 import { countUsage } from "./activity.js";
+import { readBig } from "./bigcopy.js";
+import { DEFAULT_STYLE, findStyles, formatItems } from "./citestyle.js";
 
 const keyOf = (userId) => `library/${userId}.json.gz`;
-const MAX_BYTES = 25 * 1024 * 1024;  // compressed; bigger libraries are only answered by an open Citrello
+const MAX_BYTES = 25 * 1024 * 1024;  // compressed; bigger ones are read as they stream (bigcopy.js) and only changed by an open Citrello
 const WEB_APP = "citrello.app/app";
 
 // ---------- the text helpers (citrello_core.norm, fulltext._words, ...) ----------
@@ -105,6 +107,14 @@ export function makeKey(csl, taken) {
   return key;
 }
 
+// citrello_core.whole_names: "van der" + "Berg" in one piece
+function wholeName(a) {
+  const before = ["dropping-particle", "non-dropping-particle"].map((k) => String(a[k] || "").trim()).filter(Boolean).join(" ");
+  const fam = String(a.family || "");
+  if (!before || !fam || fam.toLowerCase().startsWith(before.toLowerCase() + " ")) return a;
+  return { ...a, family: before + (/['\u2019-]$/.test(before) ? "" : " ") + fam };
+}
+
 // citrello_core.trim_csl
 const CSL_KEEP = new Set(["type", "title", "author", "editor", "container-title", "issued", "volume", "issue", "page", "DOI", "URL",
   "publisher", "publisher-place", "ISSN", "ISBN", "edition", "collection-title", "number", "genre", "container-title-short", "accessed"]);
@@ -116,7 +126,7 @@ function trimCsl(csl) {
   }
   for (const k of ["container-title", "title", "ISSN", "ISBN"]) if (Array.isArray(out[k])) out[k] = out[k][0] || "";
   for (const k of ["author", "editor"]) {
-    if (out[k]) out[k] = out[k].filter((a) => a && typeof a === "object")
+    if (out[k]) out[k] = out[k].filter((a) => a && typeof a === "object").map(wholeName)
       .map((a) => Object.fromEntries(["family", "given", "literal"].filter((x) => a[x]).map((x) => [x, String(a[x])])));
   }
   for (const k of ["issued", "accessed"]) {
@@ -142,7 +152,12 @@ async function loadBundle(env, userId) {
   if (!env.CLOUD) return { state: "none" };
   const obj = await env.CLOUD.get(keyOf(userId));
   if (!obj) return { state: "none" };
-  if (obj.size > MAX_BYTES) return { state: "too_big" };
+  if (obj.size > Number(env.CLOUD_MAX_READ || MAX_BYTES)) {
+    try {
+      const { library, texts, close } = await readBig(obj.body);
+      return { state: "ok", big: true, bundle: { library: { ...library, items: library.items || [], projects: library.projects || [] }, fulltext: {}, texts, close } };
+    } catch (e) { console.error("big copy", e && e.message); return { state: "too_big" }; }
+  }
   const raw = await new Response(obj.body.pipeThrough(new DecompressionStream("gzip"))).text();
   const bundle = JSON.parse(raw);
   if (!bundle || bundle.citrello_cloud !== 1 || !bundle.library) return { state: "none" };
@@ -164,7 +179,12 @@ async function saveBundle(env, userId, bundle) {
 const emptyBundle = () => ({ citrello_cloud: 1, library: { items: [], projects: [] }, fulltext: {} });
 
 // ---------- the tools ----------
-const textOf = (bundle, it) => (it.fulltext && bundle.fulltext[`${it.id}.txt`]) || null;
+// fn(item, text) for each of the items that has its text
+async function eachText(bundle, items, fn) {
+  const byName = new Map(items.filter((it) => it.fulltext).map((it) => [`${it.id}.txt`, it]));
+  if (bundle.texts) return bundle.texts(new Set(byName.keys()), (name, text) => text && fn(byName.get(name), text));
+  for (const [name, it] of byName) if (bundle.fulltext[name]) fn(it, bundle.fulltext[name]);
+}
 // the same words as mcp_server.py (EMPTY_TIP, FIRST_ADDED_TIP, NO_TEXT), for when Citrello is closed
 const EMPTY_TIP = "The user's Citrello library is empty, so there is nothing to cite yet. Tell the user, in these words or " +
   "close to them: \"Your Citrello library is empty. Bring your references in, it takes about a minute: open " +
@@ -178,7 +198,8 @@ const NO_TEXT = (ref) => `Citrello doesn't have the full text of ${ref} yet, so 
   "extension (https://citrello.app/extension): it saves the text of the papers you open, with your university " +
   `access. Or drop the PDF on the reference in https://${WEB_APP} (only the text is kept).\"`;
 
-const READ_TOOLS = new Set(["search_references", "get_reference", "list_projects", "read_paper", "find_in_papers", "research_map"]);
+const READ_TOOLS = new Set(["search_references", "get_reference", "list_projects", "read_paper", "find_in_papers", "research_map",
+  "format_references", "list_styles"]);
 const WRITE_TOOLS = new Set(["add_reference", "add_references", "add_to_project", "update_reference", "delete_references"]);
 
 // library.edit_item (fixing a reference by hand): same fields and rules
@@ -265,13 +286,28 @@ function tSearch(bundle, a) {
   return out;
 }
 
-function tGet(bundle, a) {
+async function tGet(bundle, a) {
   const it = getItem(bundle.library, a.key);
   if (!it) throw new Error(`No reference with key '${a.key}'. Use search_references.`);
   const out = { ...summary(it), details: it.csl };
   if (it.card) out.paper_card = it.card;  // its question, method and findings with exact quotes (supervisor.py)
-  if (a.style) out.note = `Formatting in a citation style needs Citrello open (${WEB_APP}); here are the reference's details.`;
+  if (a.style) {
+    const f = await formatItems([it], a.style);
+    out.formatted_citation = f.in_text[it.key];
+    out.formatted_reference = f.bibliography[0];
+  }
   return out;
+}
+
+function tFormat(bundle, a) {  // mcp_server.t_format
+  let items;
+  if (a.keys && a.keys.length) {
+    items = a.keys.map((k) => getItem(bundle.library, k));
+    const missing = a.keys.filter((k, i) => !items[i]);
+    if (missing.length) throw new Error(`Unknown keys: ${missing.join(", ")}. Use search_references.`);
+  } else if (a.project) items = search(bundle.library, "", a.project);
+  else throw new Error("Give keys or a project.");
+  return formatItems(items, a.style || DEFAULT_STYLE);
 }
 
 function tMap(bundle) {  // the research map made in Citrello (research_map.py), kept in the library
@@ -293,10 +329,11 @@ function tProjects(bundle) {
   return out;
 }
 
-function tRead(bundle, a) {
+async function tRead(bundle, a) {
   const it = getItem(bundle.library, a.key);
   if (!it) throw new Error(`No reference ${a.key} in the library.`);
-  const text = textOf(bundle, it);
+  let text = null;
+  await eachText(bundle, [it], (_, t) => { text = t; });
   if (!text) return { key: it.key, reference: shortRef(it), full_text: false, message: NO_TEXT(shortRef(it)) };
   const out = { key: it.key, reference: shortRef(it), full_text: true, words: text.split(/\s+/).filter(Boolean).length,
                 source: (it.fulltext || {}).source || null };
@@ -312,21 +349,19 @@ function tRead(bundle, a) {
   return out;
 }
 
-function tFind(bundle, a) {
+async function tFind(bundle, a) {
   const data = bundle.library;
   let items = data.items.filter((it) => it.fulltext);
   if (a.keys && a.keys.length) { const want = new Set(a.keys.map((k) => String(k).replace(/^@/, ""))); items = items.filter((it) => want.has(it.key)); }
   if (a.project) items = items.filter((it) => (it.projects || []).includes(a.project));
   const qw = new Set(words(a.query)), hits = [];
-  for (const it of items) {
-    const text = textOf(bundle, it);
-    if (!text) continue;
+  await eachText(bundle, items, (it, text) => {
     const best = passages(text, a.query, 1);
     if (best.length) {
       const score = new Set(words(best[0].text).filter((w) => qw.has(w))).size;
       hits.push([score, { key: it.key, citation_marker: `[@${it.key}]`, reference: shortRef(it), passage: best[0].text, at: best[0].at }]);
     }
-  }
+  });
   hits.sort((x, y) => y[0] - x[0]);
   return { searched: items.length, without_full_text: data.items.filter((it) => !it.fulltext).length,
            results: hits.slice(0, Math.max(1, Math.min(parseInt(a.limit, 10) || 8, 25))).map(([, h]) => h) };
@@ -387,27 +422,33 @@ export async function offlineCall(env, userId, email, params, { lock, hasDesktop
   if (loaded.state === "too_big") return err(openText(email, "This library is too big to be read while Citrello is closed."));
   // without a cloud copy: an account that uses the desktop app keeps its library on that computer only
   if (loaded.state === "none" && hasDesktop) return null;
+  if (loaded.big && !READ_TOOLS.has(name)) {
+    await loaded.bundle.close();
+    if (WRITE_TOOLS.has(name)) return err(openText(email, "This library is too big to be changed while Citrello is closed (searching and reading it work)."));
+  }
   if (!OFFLINE_TOOLS.has(name)) {
     const why = (name === "create_word_document" || name === "update_word_document") && loaded.state !== "none"
       ? "Making or updating a Word document needs Citrello open: Citrello itself writes the .docx with live citations."
       : loaded.state === "none"
       ? "This needs Citrello open, and the user hasn't opened Citrello yet (their library is empty)."
-      : "This needs Citrello open (while Citrello is closed, it can only search, read, add references by DOI, and correct or delete references).";
+      : "This needs Citrello open (while Citrello is closed, it can only search, read, format references, add references by DOI, and correct or delete references).";
     return err(openText(email, why) + (loaded.state === "none" ? ` ${EMPTY_TIP}` : ""));
   }
   try {
     if (READ_TOOLS.has(name)) {
       const bundle = loaded.state === "ok" ? loaded.bundle : emptyBundle();
       const fn = { search_references: tSearch, get_reference: tGet, list_projects: tProjects, read_paper: tRead, find_in_papers: tFind,
-                   research_map: tMap }[name];
-      const out = fn(bundle, a);
+                   research_map: tMap, format_references: tFormat, list_styles: (_, x) => findStyles(x.query) }[name];
+      let out;
+      try { out = await fn(bundle, a); } finally { if (bundle.close) await bundle.close(); }
       if (name === "search_references" || name === "list_projects") out.answered_from = "the cloud copy of the library (Citrello isn't open right now)";
       return ok(out);
     }
     // writes: one at a time per account (lock), on the latest copy
     return await lock(async () => {
       const again = await loadBundle(env, userId);
-      if (again.state === "too_big") return err(openText(email, "This library is too big to be changed while Citrello is closed."));
+      if (again.big) await again.bundle.close();
+      if (again.big || again.state === "too_big") return err(openText(email, "This library is too big to be changed while Citrello is closed."));
       const bundle = again.state === "ok" ? again.bundle : emptyBundle();
       const wasEmpty = !bundle.library.items.length;
       let out;

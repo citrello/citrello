@@ -3411,7 +3411,7 @@ const REF_GROUPS = [
   ["dup", "check", "Listed twice", "The same paper, two entries", /Listed twice/i],
   ["correction", "check", "Correction published", "A correction or erratum exists", /correction\/erratum/i],
   ["unchecked", "check", "Not checked online", "No answer just now: check again later", /could not be checked/i],
-  ["gaps", "check", "Missing details", "No DOI, date or author", /^No DOI$|^No date|^No author/i],
+  ["gaps", "check", "Missing details", "No DOI, date or author", /^No DOI$|^No date|^No author|look like a name/i],
   ["kind", "check", "Preprint or web page", "Not a peer-reviewed publication", /^Preprint|^Web page/i],
 ];
 const chkOpen = new Set();
@@ -3493,7 +3493,7 @@ function renderCheck() {
       const you = [n("missing") && pl(n("missing"), "reference not found", "references not found"), n("retracted") && `${n("retracted")} retracted`].filter(Boolean);
       h += `<h3>${fixN ? `Citrello can fix ${fixN} of these for you` : "Citrello can do this for you"}</h3>
         <ul class="fixdo">${can.map((t) => `<li>${t}</li>`).join("")}</ul>
-        ${you.length ? `<p class="you">Needs you: ${you.join(" and ")}. Replace them: “Check my claims” below can find papers in your library that say the same.</p>` : ""}
+        ${you.length ? `<p class="you">Needs you: ${you.join(" and ")}. Replace them: “Check my claims” below can find papers that say the same.</p>` : ""}
         <div class="row"><select id="chkStyle" aria-label="Citation style">${styles.map((st) => `<option value="${st.id}">${esc(st.title)}</option>`).join("")}</select>
         <button class="primary" id="chkFix">Fix my document</button><button class="link" id="chkOther">Another journal?</button></div>
         <div class="spick hidden" id="chkFindBox"><input type="search" id="chkFind" placeholder="Type the journal's name" aria-label="Find a journal's style" autocomplete="off">
@@ -3533,9 +3533,15 @@ async function runFix(style) {
   chk = Object.assign(await post(`/api/doccheck/${id}/fix`, {style, project: name, replacements: Object.values(srcReps)}), keep, {id, fixStyle: style});
   renderCheck();
 }
-async function useSource(row, key, keep) {
+async function useSource(row, n, keep) {
   const [i, j] = row.split(".").map(Number), x = chk.sources.sentences[i], f = srcFinds[row];
-  const cand = (f && f.papers || []).find((p) => p.key === key) || {label: key};
+  const cand = f && f.papers[n];
+  if (!cand) return;
+  let key = cand.key;
+  if (cand.open) {  // an open-access paper: it goes to the library, where the fixed copy takes its references from
+    try { key = (await post("/api/sources/open-keep", {doi: cand.doi, library: true, project: chk.name.replace(/\.(docx|pdf)$/i, "")})).key; loadLibrary(); }
+    catch (e) { return toast(e.message); }
+  }
   srcReps[row] = {sentence: x.sentence, old: x.papers[j].key, new: key, keep, label: cand.label};
   delete srcFinds[row];
   if (chk.fixed && chk.fixStyle) { renderCheck(); try { await runFix(chk.fixStyle); toast("Your fixed copy is updated"); } catch (e) { toast(e.message); } }
@@ -3580,7 +3586,8 @@ const markQuote = (passage, quote) => {  // the exact words Claude quoted, highl
   return i < 0 ? safe : safe.slice(0, i) + `<mark>${q}</mark>` + safe.slice(i + q.length);
 };
 const srcOpen = new Set();  // "More details" opened ("sentence.paper")
-const srcFinds = {};       // "sentence.paper" -> {kind: "library", state, papers, error}
+const srcFinds = {};       // "sentence.paper" -> {state, step, papers, library, open, note, error}
+const srcMemo = {};        // a sentence -> a search that was cut short: trying again carries on without paying again
 
 function sourcesPanel(c, r, newOnes) {
   const head = `<div class="panel" id="chkSrcPanel" style="margin-top:16px"><strong>Check my claims</strong>
@@ -3633,7 +3640,7 @@ function paperRow(x, i, p, j) {  // one citation: how it looks in the paper, Cla
   if (DECIDED(p)) {
     tag = `<span class="tag ${VERDICT[p.status][0]}">${VERDICT[p.status][1]}</span>`;
     actions = `<button class="link" data-src-more="${id}">${open ? "Hide details" : "More details"}</button>
-      <span class="src-find"><button data-src-find="library" data-id="${id}">Find another reference in my library</button></span>`;
+      <span class="src-find"><button data-src-find="library" data-id="${id}">Find another reference</button></span>`;
   } else if (p.status === "checking") tag = `<span class="tag">Claude is reading…</span>`;
   else if (p.status === "locked") tag = `<button class="src-locked" data-pro="1" title="Needs more credits"><span class="blur">${["✓ Supports this", "Partly supports this", "Doesn't clearly say this"][(i + j) % 3]}</span><b>See plans</b></button>`;
   else if (p.status === "no_text") { tag = srcTried.has(p.key) ? `<span class="tag warn">No access</span>` : `<span class="tag">No text yet</span>`;
@@ -3651,19 +3658,20 @@ function paperRow(x, i, p, j) {  // one citation: how it looks in the paper, Cla
   return `<div class="src-p" data-row="${id}"><div class="src-line">${cite} ${tag}${actions ? `<span class="src-actions">${actions}</span>` : ""}</div>
     ${details ? `<div class="src-details">${details}</div>` : ""}${findHtml(id)}</div>`;
 }
-function findHtml(id) {  // better sources from the library (not the web: a web search can't show that none exists)
+function findHtml(id) {  // better sources: from the library, else open-access papers Claude read (site/public/app/find.js)
   const f = srcFinds[id]; if (!f) return "";
-  if (f.state === "busy") return `<div class="src-found small muted">Claude is reading the best candidates in your library…</div>`;
+  if (f.state === "busy") return `<div class="src-found small muted" role="status">${esc(f.step)}</div>`;
   if (f.error) return `<div class="src-found"><div class="notice err">${esc(f.error)}</div></div>`;
-  const more = `<span class="small muted"> Papers without full text are judged on their abstract.</span>`;
-  if (!f.papers.length) return `<div class="src-found small">No paper in your library clearly supports this sentence.${more}</div>`;
-  return `<div class="src-found"><p class="small" style="margin:0 0 4px"><b>Found in your library</b></p>` + f.papers.map((p) => `<div class="src-cand">
+  if (!f.papers.length) return `<div class="src-found small">${esc(window.citrelloFindNone(f))}</div>`;
+  return `<div class="src-found">` + f.papers.map((p, k) => `<div class="src-cand">
       <div><span class="tag ${p.verdict === "supports" ? "ok" : "warn"}">${p.verdict === "supports" ? "Supports this" : "Partly"}</span>
         <b>${esc(p.label)}</b> <span class="muted">${esc(p.title)}</span></div>
-      ${p.quote ? `<blockquote class="src-q supports">“${esc(p.quote)}”<span class="small muted">${p.full_text ? "From the full text" : "From the abstract only (no full text yet)"}</span></blockquote>` : ""}
+      ${p.quote ? `<blockquote class="src-q supports">“${esc(p.quote)}”<span class="small muted">${p.open ? "Open access" : "In your library"}, from the ${p.full_text ? "full text" : "abstract only"}${p.open ? ` · <a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">Open the paper</a>` : ""}</span></blockquote>` : ""}
       ${p.reason ? `<p class="src-reason">${esc(p.reason)}</p>` : ""}
-      <div class="row" style="margin:4px 0 0"><button class="primary" data-use="${esc(p.key)}" data-row="${id}">Use this instead</button>
-        <button data-use="${esc(p.key)}" data-row="${id}" data-keep="1">Add to this citation</button></div></div>`).join("") + `</div>`;
+      <div class="row" style="margin:4px 0 0"><button class="primary" data-use="${k}" data-row="${id}">Use this instead</button>
+        <button data-use="${k}" data-row="${id}" data-keep="1">Add to this citation</button></div>
+      ${p.open ? '<p class="small muted" style="margin:4px 0 0">Using it adds it to your library.</p>' : ""}</div>`).join("") +
+    (f.note ? `<p class="small muted">${esc(f.note)}</p>` : "") + `</div>`;
 }
 function srcMissing(s) {  // the cited papers in the library without text, once each
   const seen = new Map();
@@ -3845,7 +3853,7 @@ async function checkAll() {  // three claims at a time, in the paper's order
   if (srcAll === run) srcAll = null;
   renderCheck();
 }
-async function srcFind(kind, id) {  // supporting papers for one citation, from the library
+async function srcFind(kind, id) {  // supporting papers for one citation: the library's, then open-access ones
   const [i, j] = id.split(".").map(Number), x = chk.sources.sentences[i], p = x.papers[j];
   const claim = x.sentence.replace(CITE_RE, " ").replace(/\s+/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
   const st = await aiReadyState();
@@ -3853,20 +3861,17 @@ async function srcFind(kind, id) {  // supporting papers for one citation, from 
   if (!st.ok && st.why !== "limit") { chk.sources.ai = {state: st.why, error: st.error}; return renderCheck(); }
   const need = (st.quota && st.quota.costs && st.quota.costs.library) || 8;
   if (!st.quota || st.quota.credits < need) return openPro(`Finding another reference needs ${need} credits and ${st.quota ? st.quota.credits : 0} are left.`);
-  srcFinds[id] = {kind, state: "busy", papers: []}; renderCheck();
+  const step = (t) => { srcFinds[id] = {state: "busy", step: t, papers: []}; renderCheck(); };
+  step("Looking through your library…");
   try {
-    const cited = x.papers.map((q) => q.key).filter(Boolean);
-    if (kind === "library") {
-      const {papers} = await post("/api/sources/library-candidates", {claim, exclude: cited});
-      if (!papers.length) { srcFinds[id] = {kind, papers: []}; return renderCheck(); }
-      const r = await aiFetch("POST", "/api/ai/judge", {kind: "library", items: [{id: "lib", claim, papers: papers.map(({ref, title, passages}) => ({ref, title, passages}))}]});
-      chk.sources.ai = Object.assign(chk.sources.ai || {}, {quota: r.quota});
-      const good = r.results.filter((res) => res.verdict === "supports" || res.verdict === "partly")
-        .sort((a, b) => (a.verdict === "supports" ? 0 : 1) - (b.verdict === "supports" ? 0 : 1)).slice(0, 3);
-      srcFinds[id] = {kind, papers: good.map((res) => { const c = papers.find((q) => q.ref === res.paper);
-        return {key: c.key, label: c.label, title: c.title, verdict: res.verdict, quote: res.quote, reason: res.reason, full_text: c.full_text}; })};
-    }
-  } catch (e) { if (e.code === "no_credits") { delete srcFinds[id]; renderCheck(); return openPro(e.message); } srcFinds[id] = {kind, error: e.message, papers: []}; }
+    if (!window.citrelloFind) throw new Error("Open Citrello at citrello.app/app to find another reference.");
+    const memo = srcMemo[claim] = srcMemo[claim] || {};
+    const r = await window.citrelloFind({claim, memo, post, bridge: aiSession.bridge, step,
+      exclude: x.papers.flatMap((q) => [q.key, q.doi]).filter(Boolean),
+      ai: async (path, body) => { const d = await aiFetch("POST", path, body); if (d.quota) chk.sources.ai = Object.assign(chk.sources.ai || {}, {quota: d.quota}); return d; },
+      postPdf: async (path, bytes, headers) => (await fetch(path, {method: "POST", headers, body: bytes})).json()});
+    srcFinds[id] = r;
+  } catch (e) { if (e.code === "no_credits") { delete srcFinds[id]; renderCheck(); return openPro(e.message); } srcFinds[id] = {error: e.message, papers: []}; }
   renderCheck();
 }
 function srcRefreshSoon() {  // a paper's text arrived: show it under its sentences (only while the results are on screen)
@@ -3936,7 +3941,7 @@ function bindSources() {
   document.querySelectorAll("#chkSrcPanel [data-pro]").forEach((b) => b.onclick = () => openPro("all"));
   if ($("srcAiRetry")) $("srcAiRetry").onclick = () => { chk.sources.ai = {}; renderCheck(); };
   if ($("srcMore")) $("srcMore").onclick = () => { srcShown += 20; renderCheck(); };
-  document.querySelectorAll("[data-use]").forEach((b) => b.onclick = () => useSource(b.dataset.row, b.dataset.use, !!b.dataset.keep));
+  document.querySelectorAll("[data-use]").forEach((b) => b.onclick = () => useSource(b.dataset.row, +b.dataset.use, !!b.dataset.keep));
   document.querySelectorAll("[data-undo]").forEach((b) => b.onclick = () => undoSource(b.dataset.undo));
 }
 
@@ -4239,8 +4244,8 @@ const TOURS = {
      text: "<p>Click <b>Check</b> on the claim you want. Citrello gets the papers' text if it's missing, then Claude says whether each paper supports it, with the exact words. Or click <b>Check all</b>.</p>",
      missing: "<p>Every claim is checked already.</p>"},
     {el: () => document.querySelector("[data-src-find]"), title: "Find a better source",
-     text: "<p>When a paper doesn't clearly say it, look for one that does <b>in your library</b>: Claude reads the papers you have and shows the exact sentence that says it.</p>",
-     missing: "<p>Every citation is supported: nothing to replace. When one isn't, a <b>Find support</b> link appears under it.</p>"}]},
+     text: "<p>When a paper doesn't clearly say it, look for one that does: Claude reads the papers in your library, then open-access ones, and shows the exact sentence that says it.</p>",
+     missing: "<p>Every citation is supported: nothing to replace. When one isn't, a <b>Find another reference</b> button appears under it.</p>"}]},
   fix: {title: "Turn typed references into live citations", steps: [STEP_DOC("the Word document"), STEP_WAIT,
     {el: "#chkFixPanel", title: "Choose the style", text: "<p>Pick a style, or click <b>Another journal?</b> to find any journal's style.</p>"},
     {el: "#chkFix", title: "Click Fix my document", text: "<p>Every citation becomes live, details are corrected and the list is rebuilt.</p>",

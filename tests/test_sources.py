@@ -102,6 +102,47 @@ def test_library_candidates(tmp_path, monkeypatch):
     assert sources.library_candidates("Removing subsea cables is the largest decommissioning cost.", exclude=["Topham2017"]) == []
 
 
+def test_open_access_papers_for_a_sentence(tmp_path, monkeypatch):
+    """The library has nothing: open-access papers are searched, read and, once chosen, kept beside the library or in it."""
+    import citrello_core as core
+    import open_papers_mock as M
+    import research_map
+    from test_doccheck import make_pdf
+    _library(tmp_path, monkeypatch)
+    asked = []
+
+    def get(path, params):
+        asked.append(params["search"])
+        retracted = dict(M._work(("10.5555/open.gone", "A retracted paper on cables", ["Al Gone"], 2019, "", True)), is_retracted=True)
+        topham = dict(M._work(("10.5555/other", "x", ["Eva Topham"], 2017, "", True)), display_name=TOPHAM["title"])
+        return {"results": [retracted, topham] + [M._work(p) for p in M.PAPERS]}
+    monkeypatch.setattr(research_map, "_get", get)
+    claim = "Removing the export cables was most of the decommissioning cost (see [1])."
+    got = sources.open_candidates(claim, ["export cable: cost", ""], exclude=["Topham2017"])
+    assert asked == ["export cable cost"]                                # plain words only
+    assert {p["doi"] for p in got} == {"10.5555/open.birds", "10.5555/open.cables"}  # not the one cited, nor a retracted one
+    assert next(p for p in got if "cables" in p["doi"])["label"] == "Porter & Wells 2022"
+    assert [p["doi"] for p in sources.open_candidates(claim, [], seen=["10.5555/open.birds"])] == ["10.5555/other", "10.5555/open.cables"]
+    assert len(asked[-1].split()) == 4 and "decommissioning" in asked[-1]  # no words from Claude: the sentence's own
+    path = str(tmp_path / "p.pdf")
+    make_pdf(path, [[M.PAPERS[1][1], M.PAPERS[1][4]] + ["Other matters are described in this part."] * 40])
+    pdf = open(path, "rb").read()
+    r = sources.open_read("10.5555/open.cables", claim, pdf)
+    assert r["full_text"] and "Removing the export cables was the largest part" in " ".join(r["passages"])
+    r = sources.open_read("10.5555/open.birds", claim, pdf)              # another paper's file: not taken for this one
+    assert not r["full_text"] and r["passages"][0].startswith("This paper is about")
+    assert sources.open_read("10.5555/unknown", claim) == {"passages": [], "full_text": False}
+    monkeypatch.setattr(core, "crossref_lookup", lambda *a: (None, None, {}))  # no publisher's record: OpenAlex's
+    kept = sources.open_keep("10.5555/open.cables")
+    data = library.load()
+    assert not kept["in_library"] and len(data["items"]) == 2 and data["checking"][0]["fulltext"]["words"]
+    assert kept["csl"]["page"] == "10-19" and kept["csl"]["author"][0] == {"family": "Porter", "given": "Mia"}
+    again = sources.open_keep("10.5555/open.cables", to_library=True)    # "Add to my library": same key, its text comes along
+    data = library.load()
+    assert again["in_library"] and again["key"] == kept["key"] and not data["checking"]
+    assert library.get(data, kept["key"])["fulltext"]["words"]
+
+
 def test_each_citation_shows_as_in_the_paper(tmp_path, monkeypatch):
     _library(tmp_path, monkeypatch)
     d = docx.Document()
