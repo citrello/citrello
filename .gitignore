@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+.venv/
+venv/
+# holds a Mendeley app secret when building locally; never commit it
+app_config.json
+*.mcpb
+.pytest_cache/
+citrello.ico
+tests/e2e/screenshots/
+citrello-chatgpt-plugin.zip
+store-assets/
+# built, or private (citrello/citrello-private puts it here to test and deploy; never commit it)
+/bridge/
+/docs/
+/tools/
+/.claude/
+/site/*
+!/site/public/
+/site/public/*
+!/site/public/check-worker.js
+!/site/public/app/
+/site/public/app/*
+!/site/public/app/web.js
+!/site/public/app/worker.js
+!/site/public/app/mendeley.html
+!/site/public/app/manifest.webmanifest
+!/site/public/app/icon-*.png

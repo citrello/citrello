@@ -1,0 +1,94 @@
+name: Deploy website (citrello.app)
+
+on:
+  push:
+    branches: [main]
+    # (the website's pages and the claim check are private: after changing them there, run this by hand)
+    paths: [".github/workflows/site.yml", ".github/actions/**", "*.py", "ui.html", "clip.html", "styles/**", "site/public/**", "packaging/build_web_check.py"]
+  workflow_dispatch:
+
+concurrency: site-deploy
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Chromium and WebKit side by side (the deploy waits for both), each running its tests 4 at a time
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CITRELLO_WEB_BROWSERS: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-docx citeproc-py pypdf pybtex pytest pytest-xdist playwright Pillow
+      - run: python -m playwright install chromium ${{ matrix.browser }}
+      - name: System libraries for the browsers (optional; Ubuntu's mirrors are sometimes unreachable from GitHub)
+        run: |
+          timeout 300 python -m playwright install-deps chromium ${{ matrix.browser }} || {
+            echo "::warning::Couldn't install the browsers' system libraries (Ubuntu's mirrors unreachable?): testing in Chromium only this time."
+            echo "CITRELLO_WEB_BROWSERS=chromium" >> "$GITHUB_ENV"; }
+      - uses: ./.github/actions/private-parts
+        with:
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+      - name: Build the in-browser checker
+        run: python packaging/build_web_check.py
+        env:
+          # Citrello's Mendeley app ID (public by design; the secret is never used by the web app)
+          MENDELEY_CLIENT_ID: ${{ vars.MENDELEY_CLIENT_ID || secrets.MENDELEY_CLIENT_ID }}
+      - name: Test the checker and the web app in a real browser (${{ matrix.browser }})
+        env:
+          CITRELLO_WEB_CHECK: http://localhost:8099
+          CITRELLO_E2E_SHOTS: web-shots
+        run: |
+          mkdir -p web-shots
+          (python tests/site_server.py 8099 > /dev/null 2>&1 &)
+          sleep 2
+          # (the browser extension is tested with the web app in its own, private repository: citrello/citrello-private)
+          FILES="tests/test_web_check.py tests/test_web_app.py"
+          xvfb-run -a python -m pytest -v -n 4 $FILES  # a screen: PDFs open as for people
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-screenshots-${{ matrix.browser }}
+          path: web-shots
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/private-parts
+        with:
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+      - name: Build the in-browser checker
+        run: python packaging/build_web_check.py
+        env:
+          # Citrello's Mendeley app ID (public by design; the secret is never used by the web app)
+          MENDELEY_CLIENT_ID: ${{ vars.MENDELEY_CLIENT_ID || secrets.MENDELEY_CLIENT_ID }}
+        working-directory: .
+      - name: Deploy
+        run: npx --yes wrangler@4.42.0 deploy

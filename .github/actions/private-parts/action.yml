@@ -1,0 +1,22 @@
+name: The private parts of Citrello
+description: Puts the server, the website, the claim check and Citrello for Word (citrello/citrello-private) in place. Stops the run if it can't.
+inputs:
+  token:
+    description: The PRIVATE_REPO_TOKEN secret (a fine-grained token, that repository only, Contents read-only)
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PRIVATE_REPO_TOKEN: ${{ inputs.token }}
+      run: |
+        if [ -z "$PRIVATE_REPO_TOKEN" ]; then
+          echo "::error::Add the PRIVATE_REPO_TOKEN secret (read access to citrello/citrello-private). Nothing is tested or deployed without it."
+          exit 1
+        fi
+        git clone -q --depth 1 "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/citrello/citrello-private.git" "$RUNNER_TEMP/private"
+        python3 "$RUNNER_TEMP/private/packaging/into_public.py" "$GITHUB_WORKSPACE" --tests
+        test -s "$GITHUB_WORKSPACE/site/public/index.html"
+        test -s "$GITHUB_WORKSPACE/site/public/word/taskpane.js"
+        test -s "$GITHUB_WORKSPACE/bridge/src/index.js"

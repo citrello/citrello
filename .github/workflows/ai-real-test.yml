@@ -1,0 +1,55 @@
+name: Real test of Claude checks
+
+# Run by hand (Actions -> "Real test of Claude checks" -> Run workflow). Starts a local copy of the bridge with the
+# real ANTHROPIC_API_KEY secret and sends it real cases: what Claude answered, how long it took and what it cost
+# (a few cents). Nothing is deployed.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Claude model for the checks (empty: the one in bridge/wrangler.toml)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  real:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/private-parts
+        with:
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-docx citeproc-py pypdf pybtex pytest
+      - name: Check the key is there
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::Add the ANTHROPIC_API_KEY secret first."; exit 1; fi
+      - name: Start a local copy of the bridge with the real key
+        working-directory: bridge
+        env:
+          MODEL: ${{ inputs.model }}
+        run: |
+          npm ci
+          npx wrangler d1 migrations apply citrello --local
+          printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY" > .dev.vars
+          case "$MODEL" in *[!A-Za-z0-9.-]*) echo "::error::That isn't a model's name."; exit 1;; esac
+          MODEL_VAR=""; [ -n "$MODEL" ] && MODEL_VAR="--var AI_MODEL:$MODEL"
+          npx wrangler dev --port 8787 --var DEV_RETURN_CODES:1 --var ADMIN_TOKEN:testadmin --var PUBLIC_URL:http://localhost:8787 $MODEL_VAR > wrangler.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:8787/ > /dev/null && break; sleep 1; done
+      - name: Real cases
+        run: CITRELLO_BRIDGE=http://localhost:8787 CITRELLO_BRIDGE_E2E=1 python tests/ai_real_check.py || { tail -50 bridge/wrangler.log; exit 1; }
+      - name: Remove the key file
+        if: always()
+        run: rm -f bridge/.dev.vars

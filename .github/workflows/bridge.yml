@@ -1,0 +1,178 @@
+name: Deploy bridge (mcp.citrello.app)
+
+# Deploys the Cloudflare Worker in bridge/ whenever it changes on main, or by hand (Actions → Run workflow).
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   required
+#   RESEND_API_KEY (or RESEND_API_KEY_CITRELLO)    sends the sign-in emails
+# Variable (Settings → Secrets and variables → Actions → Variables):
+#   GOOGLE_CLIENT_ID   "Continue with Google" (an OAuth client ID from Google Cloud; public, so a variable)
+#   BRIDGE_ADMIN_TOKEN                             protects /admin (user numbers, feature emails, giving credits)
+#   BRIDGE_READ_TOKEN (optional)                   a read-only key for the dashboard's numbers (for Claude sessions)
+#   STRIPE_SECRET_KEY (optional)                   plans and payments (a restricted key; test key in the sandbox)
+#   RELEASES_TOKEN (optional)                      a GitHub token (fine-grained, public repositories read-only) so /api/latest
+#                                                  isn't refused by GitHub's limit for unsigned requests from shared addresses
+#   PRIVATE_REPO_TOKEN                             required: reads the private parts (citrello/citrello-private: Claude checks,
+#                                                  payments, the dashboard page, Citrello for Word), copied in at test and deploy
+#                                                  (a fine-grained token: that repository only, Contents read-only)
+#   REVIEWER_CODE (optional)                       fixed sign-in code, exactly 8 digits (the code boxes take 8), for reviewer@citrello.app, the
+#                                                  account Claude's, ChatGPT's and Microsoft's reviewers test with
+on:
+  push:
+    branches: [main]
+    # (the server is private: after changing it there, run this by hand)
+    paths: [".github/workflows/bridge.yml", ".github/actions/**", "app.py", "doccheck.py", "citeformat.py", "mcp_server.py", "ui.html", "styles/**"]
+  workflow_dispatch:
+
+concurrency: bridge-deploy
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # the web app's tests in Chromium and in WebKit side by side (the deploy waits for both)
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CITRELLO_WEB_BROWSERS: ${{ matrix.browser }}
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/private-parts
+        with:
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test tests/activity.test.mjs tests/features.test.mjs tests/emails.test.mjs
+      - run: npx wrangler deploy --dry-run --outdir dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install python-docx citeproc-py pypdf pybtex pytest playwright cryptography
+      - run: python -m playwright install chromium ${{ matrix.browser }}
+      - name: System libraries for the browsers (optional; Ubuntu's mirrors are sometimes unreachable from GitHub)
+        run: |
+          timeout 300 python -m playwright install-deps chromium ${{ matrix.browser }} || {
+            echo "::warning::Couldn't install the browsers' system libraries (Ubuntu's mirrors unreachable?): testing in Chromium only this time."
+            echo "CITRELLO_WEB_BROWSERS=chromium" >> "$GITHUB_ENV"; }
+      - name: Build the web app (the browser tab is a device too)
+        run: python packaging/build_web_check.py
+        working-directory: .
+      - name: End-to-end tests against a local copy of the bridge (the desktop app, and the web app in ${{ matrix.browser }})
+        run: |
+          npx wrangler d1 migrations apply citrello --local
+          # Claude checks go to a pretend Claude API (tests/anthropic_mock.py, started by the tests): nothing is paid for
+          npx wrangler dev --port 8787 --var DEV_RETURN_CODES:1 --var ADMIN_TOKEN:testadmin --var READ_TOKEN:testreader --var PUBLIC_URL:http://localhost:8787 \
+            --var ANTHROPIC_BASE_URL:http://127.0.0.1:8799 --var ANTHROPIC_API_KEY:test-key \
+            --var STRIPE_API_BASE:http://127.0.0.1:8798 --var STRIPE_SECRET_KEY:rk_test_mock \
+            --var REVIEWER_CODE:24681357 --var OPENAI_APPS_CHALLENGE:tok123 --var DOI_ORG_BASE:http://127.0.0.1:8797 --var CROSSREF_BASE:http://127.0.0.1:8797/crossref --var OPENALEX_BASE:http://127.0.0.1:8797/openalex \
+            --var GOOGLE_CLIENT_ID:test-client.apps.googleusercontent.com --var GOOGLE_CERTS_URL:http://127.0.0.1:8796/certs --var GOOGLE_BUTTON_URL:http://127.0.0.1:8796/button --var 'APP_URL:http://localhost:8099/app/?bridge=http://localhost:8787' > wrangler.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:8787/ > /dev/null && break; sleep 1; done
+          (cd .. && python tests/site_server.py 8099 > /dev/null 2>&1 &)
+          sleep 1
+          cd .. && CITRELLO_BRIDGE_E2E=1 CITRELLO_BRIDGE=http://localhost:8787 CITRELLO_WEB_CHECK=http://localhost:8099 \
+            pytest -q --tb=line tests/test_bridge_*.py tests/test_signup_sources.py tests/test_web_bridge_e2e.py tests/test_word_*.py tests/test_docconvert.py tests/test_sources.py tests/test_supervisor.py tests/test_site_*.py tests/test_seo_pages.py tests/test_verify_same.py tests/test_reference_scan.py tests/test_chatgpt_plugin.py || { tail -20 bridge/wrangler.log | cut -c1-200; exit 1; }
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bridge
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || secrets.RESEND_API_KEY_CITRELLO }}
+      BRIDGE_ADMIN_TOKEN: ${{ secrets.BRIDGE_ADMIN_TOKEN }}
+      BRIDGE_READ_TOKEN: ${{ secrets.BRIDGE_READ_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      REVIEWER_CODE: ${{ secrets.REVIEWER_CODE }}
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+    steps:
+      - name: Skip when Cloudflare isn't set up yet
+        id: ready
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets to deploy the bridge."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+        working-directory: .
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+        if: steps.ready.outputs.go == 'true'
+      - uses: ./.github/actions/private-parts
+        if: steps.ready.outputs.go == 'true'
+        with:
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'true'
+        with:
+          node-version: 22
+      - run: npm ci
+        if: steps.ready.outputs.go == 'true'
+      - name: Find or create the database
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          find_id() { npx wrangler d1 list --json | jq -r '.[] | select(.name=="citrello") | .uuid'; }
+          ID=$(find_id)
+          if [ -z "$ID" ]; then npx wrangler d1 create citrello; ID=$(find_id); fi
+          test -n "$ID"
+          sed -i "s/00000000-0000-0000-0000-000000000000/$ID/" wrangler.toml
+      - name: Update the database tables
+        if: steps.ready.outputs.go == 'true'
+        run: npx wrangler d1 migrations apply citrello --remote
+      - name: Save the latest release for /api/latest (served when GitHub refuses the Worker)
+        if: steps.ready.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/${{ github.repository }}/releases/latest --jq '{tag_name, html_url, published_at, assets: [.assets[] | {name, size, digest: (.digest // ""), browser_download_url}]}' > latest.json; then
+            python3 -c "import json,time; v=json.dumps(json.load(open('latest.json'))).replace(\"'\",\"''\"); open('latest.sql','w').write(\"INSERT INTO kv (k, v, at) VALUES ('latest_release', '%s', %d) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at;\" % (v, time.time()))"
+            npx wrangler d1 execute citrello --remote --file latest.sql
+          else
+            echo "::warning::Couldn't read the latest release from GitHub."
+          fi
+      - name: Find or create the cloud copy's storage (R2 bucket in the EU)
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          if npx wrangler r2 bucket list --jurisdiction eu 2>/dev/null | grep -q "citrello-cloud"; then
+            echo "The cloud copy's storage is there."
+          elif npx wrangler r2 bucket create citrello-cloud --jurisdiction eu; then
+            echo "Created the cloud copy's storage."
+          else
+            echo "::warning::Couldn't create the R2 bucket for the cloud copy (the Cloudflare API token needs the 'Workers R2 Storage: Edit' permission, and R2 must be enabled in the Cloudflare dashboard). Deploying without the cloud copy."
+            python3 -c "import re; p='wrangler.toml'; s=open(p).read(); open(p,'w').write(re.sub(r'# The cloud copy[^\n]*\n\[\[r2_buckets\]\][^\[]*', '', s))"
+          fi
+      - name: Deploy
+        if: steps.ready.outputs.go == 'true'
+        run: npx wrangler deploy
+      - name: Set secrets
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          [ -n "$RESEND_API_KEY" ] && printf '%s' "$RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY
+          [ -n "$BRIDGE_ADMIN_TOKEN" ] && printf '%s' "$BRIDGE_ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN
+          [ -n "$BRIDGE_READ_TOKEN" ] && printf '%s' "$BRIDGE_READ_TOKEN" | npx wrangler secret put READ_TOKEN
+          [ -n "$ANTHROPIC_API_KEY" ] && printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY
+          [ -n "$STRIPE_SECRET_KEY" ] && printf '%s' "$STRIPE_SECRET_KEY" | npx wrangler secret put STRIPE_SECRET_KEY
+          [ -n "$REVIEWER_CODE" ] && printf '%s' "$REVIEWER_CODE" | npx wrangler secret put REVIEWER_CODE
+          [ -n "$RELEASES_TOKEN" ] && printf '%s' "$RELEASES_TOKEN" | npx wrangler secret put GITHUB_TOKEN
+          [ -n "$GOOGLE_CLIENT_ID" ] && printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID
+          true
+      - name: Plans in Stripe (creates the four prices, the webhook and the customer portal if missing)
+        if: steps.ready.outputs.go == 'true' && env.STRIPE_SECRET_KEY != ''
+        run: node scripts/stripe-setup.mjs https://mcp.citrello.app
