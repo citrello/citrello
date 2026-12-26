@@ -194,6 +194,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
+          # A tag made again for an old release keeps the files people already download; by hand replaces them
+          if [ -z "${{ inputs.release_tag && 'by hand' }}" ] && [ "$(gh release view "$TAG" --json assets -q '.assets | length' 2>/dev/null || echo 0)" != "0" ]; then
+            echo "$TAG already has its files: left as they are."; exit 0
+          fi
           (cd windows && zip -q ../Citrello-windows.zip Citrello.exe CitrelloMCP.exe)
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" --notes ""
           gh release upload "$TAG" Citrello-windows.zip mac/Citrello-mac.zip --clobber
