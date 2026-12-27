@@ -71,6 +71,16 @@ def _signed_in_email():
     return (a or {}).get("email") or None
 
 
+def _copy_seen(at, device):
+    """The cloud copy this library last met: when it was saved by the server's clock (a computer's clock can be ahead,
+    and then newer copies went unnoticed) and by which device."""
+    try:
+        at = float(at)
+    except (TypeError, ValueError):
+        at = time.time()
+    return {"cloud_at": at, "cloud_from": str(device or "")[:80]}
+
+
 def _save_web_state(**values):
     st = _web_state()
     st.update(values)
@@ -254,11 +264,14 @@ def _merge_checking(theirs, texts):
     with library.editing() as data:
         have = {it["id"]: it for it in data["items"] + (data.get("checking") or [])}
         keys = {it["key"]: it for it in have.values()}
+        dois = {library.core.norm_doi(it["csl"]["DOI"]): it for it in have.values() if it["csl"].get("DOI")}
         for it in theirs.get("checking") or []:
             if not isinstance(it, dict) or not isinstance(it.get("csl"), dict):
                 continue
             mine = have.get(it.get("id")) or keys.get(it.get("key"))
-            if mine and not library.other_paper(mine["csl"], it["csl"]):
+            if not mine or library.other_paper(mine["csl"], it["csl"]):
+                mine = dois.get(library.core.norm_doi(it["csl"].get("DOI") or "") or None)
+            if mine:
                 _merge_text(mine, it, texts)
                 continue
             name = _text_name(it)
@@ -387,7 +400,7 @@ class WebHandler(app.Handler):
             emptied = not data["items"] and os.path.exists(library.library_path()) and bool(st.get("cloud_at"))
             return self.send(200, {"items": len(data["items"]), "emptied_here": emptied, "last_backup": st.get("last_backup"),
                                    "backup_count": st.get("backup_count", 0), "stamp": library_stamp(),
-                                   "cloud_stamp": st.get("cloud_stamp"), "cloud_at": st.get("cloud_at"),
+                                   "cloud_stamp": st.get("cloud_stamp"), "cloud_at": st.get("cloud_at"), "cloud_from": st.get("cloud_from"),
                                    "cloud_owner": st.get("cloud_owner"),  # whose cloud copy this library goes with
                                    "cloud_device": st.get("device_id") or _save_web_state(device_id=_device_id())})
         if path == "/api/web/cloud-bundle":  # the cloud copy to save (the page sends it to Citrello's server)
@@ -409,7 +422,7 @@ class WebHandler(app.Handler):
             return self.send(*import_zotero_file(self._body, self.headers.get("X-Project", "")))
         if path == "/api/web/cloud-saved":  # the page saved the cloud copy: remember what was saved
             b = self.json_body()
-            _save_web_state(cloud_stamp=str(b.get("stamp", ""))[:40], cloud_at=time.time(), cloud_owner=_signed_in_email())
+            _save_web_state(cloud_stamp=str(b.get("stamp", ""))[:40], cloud_owner=_signed_in_email(), **_copy_seen(b.get("at"), b.get("from")))
             return self.send(200, {"ok": True})
         if path == "/api/web/sign-out-clear":  # signing out (after the page saved the cloud copy)
             sign_out_clear()
@@ -422,13 +435,16 @@ class WebHandler(app.Handler):
                 n = cloud_restore(self._body)
             except ValueError as e:
                 return self.send(400, {"error": str(e)})
-            _save_web_state(cloud_stamp=library_stamp(), cloud_at=time.time(), cloud_owner=_signed_in_email())
+            _save_web_state(cloud_stamp=library_stamp(), cloud_owner=_signed_in_email(),
+                            **_copy_seen(self.headers.get("X-Saved-At"), self.headers.get("X-From")))
             return self.send(200, {"items": n})
         if path == "/api/web/cloud-merge":  # what Claude or ChatGPT added while no tab was open joins this library
             try:
                 n = cloud_merge(self._body)
             except ValueError as e:
                 return self.send(400, {"error": str(e)})
+            if self.headers.get("X-Saved-At"):  # this copy is in (the library here may have more: cloud_stamp stays)
+                _save_web_state(**_copy_seen(self.headers.get("X-Saved-At"), self.headers.get("X-From")))
             return self.send(200, {"added": n, "same": same_as_copy(self._body)})
         if path == "/api/web/restore":
             try:

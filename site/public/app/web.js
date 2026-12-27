@@ -199,7 +199,8 @@
         res = { status: 403, ctype: "application/json", body: new TextEncoder().encode('{"error":"not allowed"}') };
       } else {
         const r = await apiFetch(url, { method: m.method, headers: m.headers, body: m.body });
-        res = { status: r.status, ctype: r.headers.get("Content-Type"), body: new Uint8Array(await r.arrayBuffer()) };
+        const headers = Object.fromEntries([...r.headers].filter(([k]) => k !== "content-type"));  // (the cloud copy's stamp is one)
+        res = { status: r.status, ctype: r.headers.get("Content-Type"), headers, body: new Uint8Array(await r.arrayBuffer()) };
         if ((url.pathname === "/api/clip/add" || url.pathname === "/api/clip/fulltext") && r.ok && typeof loadLibrary === "function") loadLibrary();
       }
       channel.postMessage({ type: "response", to: m.from, id: m.id, headers: {}, ...res });
@@ -355,10 +356,11 @@
     const el = document.getElementById("webCloudMsg");
     if (el) { el.className = "notice " + (kind || "ok"); el.textContent = text; el.classList.toggle("hidden", !text); }
   }
+  const seen = (info) => ({ "X-Saved-At": String(info.saved_at || ""), "X-From": info.device || "" });
   async function cloudRestore(sess, info) {
     const r = await cloudCall(sess, "GET", "/api/cloud/data");
     if (!r.ok) throw new Error("The cloud copy couldn't be downloaded.");
-    const res = await fetch("/api/web/cloud-restore", { method: "POST", body: await r.arrayBuffer() });
+    const res = await fetch("/api/web/cloud-restore", { method: "POST", headers: seen(info), body: await r.arrayBuffer() });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || "The cloud copy couldn't be restored.");
     if (typeof loadLibrary === "function") loadLibrary();
@@ -369,6 +371,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && askLater) { askLater = false; cloudSync("visible"); } });
   async function cloudSync(why) {
     if (cloudOff()) return;
+    while (cloudBusy && why === "word") await new Promise((r) => setTimeout(r, 300));  // (its answer is waited for)
     if (cloudBusy) { cloudAgain = true; return; }  // e.g. signing in while one runs: right after it, not a minute later
     cloudBusy = true;
     try {
@@ -398,9 +401,9 @@
         st = await (await fetch("/api/web/state")).json();
       }
       const changedHere = st.stamp !== st.cloud_stamp;
-      // (the server keeps whole seconds: a connector change in the same second as this browser's save counts too)
+      // (the server keeps whole seconds: another device's change in the same second as this browser's save counts too)
       const changedThere = info.exists && info.device !== st.cloud_device && (info.saved_at > (st.cloud_at || 0) ||
-        (info.device === "connector" && info.saved_at >= Math.floor(st.cloud_at || 0)));
+        (info.saved_at >= Math.floor(st.cloud_at || 0) && info.device !== st.cloud_from));
       if (!info.exists && st.items === 0 && info.reviewer) {                   // the directories' reviewers: sample papers
         const r = await fetch("/word/samples.json");
         if (r.ok) {
@@ -420,7 +423,7 @@
         // texts (they only add): merge, keep this browser's work
         const r = await cloudCall(sess, "GET", "/api/cloud/data");
         if (!r.ok) throw new Error("The cloud copy couldn't be downloaded.");
-        const res = await fetch("/api/web/cloud-merge", { method: "POST", body: await r.arrayBuffer() });
+        const res = await fetch("/api/web/cloud-merge", { method: "POST", headers: seen(info), body: await r.arrayBuffer() });
         const d = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(d.error || "The cloud copy couldn't be read.");
         if (typeof loadLibrary === "function") loadLibrary();
@@ -428,7 +431,7 @@
         if (d.added && typeof toast === "function") toast(`${d.added} reference${d.added === 1 ? "" : "s"} added from ${from}`);
         if (d.same) {  // nothing here that the cloud copy doesn't have: no need to send it all again
           const now = await (await fetch("/api/web/state")).json();
-          await fetch("/api/web/cloud-saved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stamp: now.stamp }) });
+          await fetch("/api/web/cloud-saved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stamp: now.stamp, at: info.saved_at, from: info.device }) });
         } else await cloudSave(sess, st);
       } else if (info.exists && st.items === 0 && !st.emptied_here) await cloudRestore(sess, info); // a new browser: it comes back
       else if (changedThere && !changedHere) await cloudRestore(sess, info);  // another browser saved newer work
@@ -460,7 +463,7 @@
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error_description || "The cloud copy couldn't be saved.");
     await fetch("/api/web/cloud-saved", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stamp: b.headers.get("X-Stamp") }) });
+      body: JSON.stringify({ stamp: b.headers.get("X-Stamp"), at: d.saved_at, from: st.cloud_device }) });
     bibLinkPush(sess).catch(() => {});  // the .bib link for Overleaf follows the library
   }
   // ---------- the .bib link for Overleaf (bridge: src/biblink.js) ----------
@@ -737,5 +740,6 @@
     }
     return clear();
   }
-  window.citrelloWeb = { ready, config, mendeleyToken, cloudSync, beforeSignOut };
+  window.citrelloWeb = { ready, config, mendeleyToken, cloudSync, beforeSignOut,
+    cloudProblem: () => cloudOff() ? "The cloud copy is turned off in this browser (Settings)." : cloudLast || "" };
 })();

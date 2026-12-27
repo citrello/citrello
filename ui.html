@@ -3272,6 +3272,12 @@ window.addEventListener("message", async (e) => {
       (m.texts ? `. ${m.texts} paper${m.texts > 1 ? "s" : ""}' full text added from your PDFs` : "") + "." + (m.added ? IMPORT_NEXT : ""));
     if (!m.error) { m.added ? autoVerify() : loadLibrary(); loadPapersSoon(); }
   }
+  if (m.citrelloExt === "fetch-done" && wordFetch && wordFetch.started && !wordFetch.ending) wordFetchDone().catch((e2) => wfSay(`<div class="notice err">${esc(e2.message)}</div>`));  // some couldn't be opened
+  if (m.citrelloExt === "fetch-failed" && wordFetch && wordFetch.started) {
+    wordFetch.started = false;
+    wfSay(`<div class="notice err">${esc(m.error || "The extension didn't start.")}</div><div class="row"><button class="primary" id="wfRetry">Try again</button></div>`);
+    $("wfRetry").onclick = () => wordFetchStep().catch((e2) => wfSay(`<div class="notice err">${esc(e2.message)}</div>`));
+  }
   if (m.citrelloExt === "fetch-done") for (const p of m.papers || []) if (!p.ok) wakeText(p.key, false);  // no access: stop waiting
   if (m.citrelloExt === "fetch-failed" && extStarted) { extStarted(null); extStarted = null; }
   if (m.citrelloExt === "fetch-failed") impNote("err", esc(m.error || "The extension didn't start."));
@@ -4548,7 +4554,23 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tour && 
 // sign in (same account), the cloud copy brings the papers, the extension opens each with the person's access, the
 // texts go back to the cloud copy, and Word carries on by itself.
 let wordFetch = null;  // {keys, n, saved: Set, started}
-const WF = "citrelloWordFetch";
+const WF = "citrelloWordFetch", WFP = "citrelloWordPapers";
+// What Word sent along after the # (it stays in this browser): the papers, and which account Word is signed in with
+// (the email's first letters, and a fingerprint of it to compare)
+const wfSent = (() => {
+  const m = /[#&]wf=([\w-]+)/.exec(location.hash);
+  if (m) { try { sessionStorage.setItem(WFP, m[1]); } catch {} }
+  try {
+    const raw = m ? m[1] : sessionStorage.getItem(WFP);
+    const d = raw ? JSON.parse(new TextDecoder().decode(b64Bytes(raw.replace(/-/g, "+").replace(/_/g, "/")))) : {};
+    return {papers: Array.isArray(d.p) ? d.p.slice(0, 50) : [], account: String(d.a || ""), who: String(d.w || "")};
+  } catch { return {papers: [], account: "", who: ""}; }
+})();
+async function accountMark(email) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("citrello " + String(email || "").trim().toLowerCase())));
+  return [...h.slice(0, 6)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+function wordFetchForget() { try { sessionStorage.removeItem(WF); sessionStorage.removeItem(WFP); } catch {} }
 function wordFetchStart(keys) {
   wordFetch = {keys, n: 0, saved: new Set(), started: false};
   try { sessionStorage.setItem(WF, keys.join(",")); } catch {}
@@ -4564,7 +4586,7 @@ const wfSay = (html) => {  // and when a step takes long, that it's still going
     '<p class="small muted">Still working. A big library can take a minute or two; keep this tab open.</p>'), 12000);
 };
 const wfSpin = (t) => `<p role="status" style="display:flex;gap:9px;align-items:center"><span class="spin"></span>${esc(t)}</p>`;
-$("wfClose").onclick = () => { $("wfDlg").close(); wordFetch = null; try { sessionStorage.removeItem(WF); } catch {} };
+$("wfClose").onclick = () => { $("wfDlg").close(); wordFetch = null; wordFetchForget(); };
 async function wordFetchStep() {
   const wf = wordFetch;
   // once at a time: the extension saying hello while this runs mustn't start a second run (two fetch tabs)
@@ -4574,16 +4596,37 @@ async function wordFetchStep() {
 }
 async function wordFetchRun(wf) {
   const acct = await api("/api/account").catch(() => ({}));
+  const inWord = wfSent.who ? ` (<b>${esc(wfSent.who)}</b>)` : "";
   if (!acct.signed_in) {
-    wfSay(`<p>Word asked for the full text of ${wf.keys.length} paper${wf.keys.length === 1 ? "" : "s"}. Sign in with the email you use in Word, so they come here.</p>
+    wfSay(`<p>Word asked for the full text of ${wf.keys.length} paper${wf.keys.length === 1 ? "" : "s"}. Sign in with the email you use in Word${inWord}, so they come here.</p>
       <div class="row"><button class="primary" id="wfSignIn">Sign in</button></div>`);
-    $("wfSignIn").onclick = () => openSignIn(() => wordFetchStep().catch(() => {}), "Sign in with the email you use in Citrello for Word.");
+    $("wfSignIn").onclick = () => openSignIn(() => wordFetchStep().catch(() => {}), `Sign in with the email you use in Citrello for Word${wfSent.who ? `: ${wfSent.who}` : ""}.`);
+    return;
+  }
+  if (wfSent.account && wfSent.account !== await accountMark(acct.email)) {  // the text would never reach Word
+    wfSay(`<p><b>Word and this browser use different Citrello accounts.</b></p>
+      <p>Word: <b>${esc(wfSent.who)}</b><br>This browser: <b>${esc(acct.email)}</b></p>
+      <p>Use the same one in both. Either sign in here with Word's account, or in Word open Settings, press Sign out and sign in with ${esc(acct.email)}.</p>
+      <div class="row"><button class="primary" id="wfSwitch">Use Word's account here</button></div>
+      <p class="small muted">The library here is saved to its own account first, and comes back when you sign in with it.</p>`);
+    $("wfSwitch").onclick = async () => {
+      await signOut();
+      if (!(await api("/api/account").catch(() => ({}))).signed_in) wordFetchStep().catch((e) => wfSay(`<div class="notice err">${esc(e.message)}</div>`));
+    };
     return;
   }
   wfSay(wfSpin("Getting your library from your cloud copy…"));
   let items = [];
-  for (let i = 0; i < 8; i++) {  // Word saved the papers a moment ago
+  for (let i = 0; i < 8; i++) {  // Word saved the papers a moment ago, or sent them along
     if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("word");
+    if (wfSent.papers.length) {
+      const keys = [];
+      for (const [key, doi, title, url] of wfSent.papers) {  // kept beside the library, never in it
+        const csl = {type: "article-journal", title: String(title || ""), ...(doi ? {DOI: String(doi)} : {}), ...(url ? {URL: String(url)} : {})};
+        keys.push((await post("/api/word-addin/paper-text", {key: String(key), csl, search: false})).key);
+      }
+      wf.keys = [...new Set(keys)];
+    }
     items = [...(await api("/api/library?project=*")).items, ...(await api("/api/library/checking")).items]  // (only being checked: not in the library)
       .filter((it, i, all) => wf.keys.includes(it.key) && all.findIndex((x) => x.key === it.key) === i);
     if (items.length === wf.keys.length) break;
@@ -4594,7 +4637,9 @@ async function wordFetchRun(wf) {
   const need = items.filter((it) => !it.fulltext);
   const papers = need.filter((it) => it.doi || it.url).map((it) => ({key: it.key, doi: it.doi, url: it.url, title: it.title, type: it.type}));
   const noLink = need.filter((it) => !it.doi && !it.url);
-  if (!need.length) return wordFetchDone(items.length ? "" : "These papers aren't in your cloud copy. In Word, press the button again.");
+  if (!items.length) return wfSay(`<div class="notice err">The papers from Word didn't arrive here. Go back to Word, press <b>Stop waiting</b> and then the button again.</div>`);
+  wf.had = items.length - need.length;
+  if (!need.length) return wordFetchDone();
   if (!papers.length) return wordFetchDone(`${noLink.length === 1 ? "This paper has" : "These papers have"} no DOI or link, so they can't be opened: add ${noLink.length === 1 ? "its PDF" : "their PDFs"} in Word.`);
   if (!extVersion) {
     wfSay(`<p>To open ${papers.length === 1 ? "this paper" : `these ${papers.length} papers`} with your university or library access, add the free <b>Citrello browser extension</b> (one click). Then come back to this tab.</p>
@@ -4618,19 +4663,31 @@ function wordFetchSaved(key) {  // one paper's text saved (from the extension's 
 async function wordFetchDone(note) {
   const wf = wordFetch;
   if (!wf) return;
+  wf.ending = true;
   wfSay(wfSpin("Saving to your cloud copy, for Word…"));
-  for (let i = 0; i < 20; i++) {  // until the cloud copy has this browser's library
+  let there = false;
+  for (let i = 0; i < 20 && !there; i++) {  // until the cloud copy has this browser's library
     if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("word");
     const st = await api("/api/web/state").catch(() => ({}));
-    if (st.stamp && st.stamp === st.cloud_stamp) break;
-    await new Promise((r) => setTimeout(r, 1500));
+    there = !!(st.stamp && st.stamp === st.cloud_stamp);
+    if (!there) await new Promise((r) => setTimeout(r, 1500));
   }
-  try { sessionStorage.removeItem(WF); } catch {}
+  if (!there) {
+    const why = window.citrelloWeb && window.citrelloWeb.cloudProblem ? window.citrelloWeb.cloudProblem() : "";
+    wfSay(`<div class="notice err">The text couldn't be saved to your cloud copy, so Word can't get it yet. ${esc(why)}</div>
+      <div class="row"><button class="primary" id="wfRetry">Try again</button></div>`);
+    $("wfRetry").onclick = () => wordFetchDone(note).catch((e) => wfSay(`<div class="notice err">${esc(e.message)}</div>`));
+    return;
+  }
+  wordFetchForget();
   wordFetch = null;
-  const got = wf.saved.size;
-  wfSay(`<div class="notice ok">${got ? `Done: the text of ${got} paper${got === 1 ? " is" : "s are"} saved.` : "Done."} Go back to Word: the check carries on there by itself.</div>` +
+  const got = wf.saved.size, all = got + (wf.had || 0);
+  wfSay((all ? `<div class="notice ok">Done: the text of ${all} paper${all === 1 ? " is" : "s are"} saved. Go back to Word: the check carries on there by itself.</div>`
+             : `<div class="notice err">${wf.n > 1 ? "These papers" : "This paper"} couldn't be opened with your access.</div>
+      <p>If the extension's tab asks you to sign in or show you're human, do that there: the text then goes to Word by itself.</p>
+      <p>If not, press <b>Stop waiting</b> in Word: there you can add ${wf.n > 1 ? "their PDFs" : "its PDF"} or find another reference.</p>`) +
     (note ? `<p class="small">${esc(note)}</p>` : "") +
-    (wf.started && got < wf.n ? `<p class="small muted">${wf.n - got} couldn't be opened with your access. Add ${wf.n - got === 1 ? "its PDF" : "their PDFs"} in Word.</p>` : ""));
+    (all && wf.started && got < wf.n ? `<p class="small muted">${wf.n - got} couldn't be opened with your access. Add ${wf.n - got === 1 ? "its PDF" : "their PDFs"} in Word.</p>` : ""));
 }
 window.addEventListener("message", (e) => {  // the extension arriving while Word's papers wait
   if (e.source === window && e.data && e.data.citrelloExt === "hello" && wordFetch && !wordFetch.started) wordFetchStep().catch(() => {});
