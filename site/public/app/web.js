@@ -69,6 +69,7 @@
         cloudSoon();
         webDocuments().catch(() => {});
       }
+      else if (m.type === "papers") window.dispatchEvent(new CustomEvent("citrello-papers", { detail: m }));
       else if (m.type === "connection") window.dispatchEvent(new CustomEvent("citrello-connection", { detail: m.state }));
       else if (m.type === "storage-error") console.warn("Citrello: couldn't save to the browser's storage:", m.text);
       else if (m.type === "response" && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
@@ -342,7 +343,7 @@
     catch { return false; } finally { clearTimeout(t); }
     return cloudReady;
   }
-  let cloudBusy = false, cloudAgain = false, cloudTimer = null, cloudLast = null;
+  let cloudBusy = false, cloudAgain = false, cloudTimer = null;
   async function cloudSession() {
     const s = await (await fetch("/api/ai/session")).json().catch(() => ({}));
     return s.signed_in ? s : null;
@@ -391,7 +392,7 @@
         if (!confirm(`This browser has the library of ${owner} (${st.items} references), and you're now signed in as ${me}.\n\n` +
                      `OK: open ${me}'s library here. ${owner}'s library stays in its own cloud copy.${unsaved}\n` +
                      `Cancel: leave this browser's library as it is, and don't save it to ${me}'s cloud copy.`)) {
-          cloudLast = null; return;
+          return;
         }
         if (info.exists) { await cloudRestore(sess, info); return; }
         await fetch("/api/web/restore", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -444,10 +445,8 @@
         else await cloudSave(sess, st);
       } else if (changedHere) await cloudSave(sess, st);
       else if (!owner && me && info.exists && !changedThere) await fetch("/api/web/cloud-owner", { method: "POST" });  // in step: an older browser learns whose it is
-      cloudLast = null;
       backupState().catch(() => {});
     } catch (e) {
-      cloudLast = e.message;
       cloudSay(e.message, "err");
     } finally {
       cloudBusy = false;
@@ -740,6 +739,5 @@
     }
     return clear();
   }
-  window.citrelloWeb = { ready, config, mendeleyToken, cloudSync, beforeSignOut,
-    cloudProblem: () => cloudOff() ? "The cloud copy is turned off in this browser (Settings)." : cloudLast || "" };
+  window.citrelloWeb = { ready, config, mendeleyToken, cloudSync, beforeSignOut, isGuest: () => relay };
 })();

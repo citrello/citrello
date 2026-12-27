@@ -1132,7 +1132,7 @@ class Handler(BaseHTTPRequestHandler):
                 out["formatted"] = {"error": str(e)}
             return self.send(200, out)
         if path == "/api/fulltext/text":  # the paper's text, as Citrello and the AI see it
-            it = library.get(library.load(), qs.get("key", [""])[0])
+            it = library.get_any(library.load(), qs.get("key", [""])[0])
             text = fulltext.read(it) if it else None
             if not text:
                 return self.send(404, {"error": "No full text for this reference."})
@@ -1675,7 +1675,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"error": str(e)})
         if path == "/api/word-addin/paper-text":  # the Word add-in: a cited paper's text, found if needed
             b = self.json_body()
-            return self.send(200, sources.word_paper_text(str(b.get("key", "")), b.get("csl") or {}, b.get("search", True) is not False))
+            r = sources.word_paper_text(str(b.get("key", "")), b.get("csl") or {}, b.get("search", True) is not False,
+                                        b.get("add", True) is not False)
+            if b.get("text") and r["status"] != "text":  # got in the browser, with the person's access
+                words = fulltext.attach(r["key"], fulltext.clean(str(b["text"])), "page")["words"]
+                r = dict(r, status="text", changed=True, words=words)
+            return self.send(200, r)
         if path == "/api/word-addin/claim-item":  # the Word add-in: what Claude reads for the citation clicked
             b = self.json_body()
             return self.send(200, sources.word_claim_item(str(b.get("paragraph", ""))[:20000], b.get("at", 0),

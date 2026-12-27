@@ -178,6 +178,7 @@ function openSocket(url, token) {
     if (typeof ev.data !== "string" || ev.data === "pong") return;
     let frame;
     try { frame = JSON.parse(ev.data); } catch (e) { return; }
+    if (frame.type === "papers") return post(frame);  // Citrello for Word asks for papers' texts (ui.html)
     if (frame.type !== "rpc") return;
     // in the same queue as the page's requests: one thing at a time touches the library
     queue = queue.then(() => answerRpc(sock, ev.data, frame)).catch(() => {});

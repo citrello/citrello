@@ -2780,8 +2780,9 @@ async function getOneFullText(key, btn) {
   btn.disabled = true;
   try {
     if (extVersion) {
-      window.postMessage({citrelloExt: "fetch", papers: [{key, doi: it.doi, url: it.url, title: it.title, type: it.type}], fast: !!window.CITRELLO_TEST_FAST}, location.origin);
-      say("ok", "Getting it in a background tab… It shows here when it's done.");
+      const st = await extFetch([{...it, key}]);
+      if (!st) say("err", extSilent);
+      else say("ok", st.auto === false ? extClick : "Getting it in a background tab… It shows here when it's done.");
       return;
     }
     const {id} = await post("/api/fulltext/find-free", {keys: [key]});
@@ -3179,7 +3180,23 @@ $("tab-papers").addEventListener("dragover", (e) => { if (e.target.closest(".dro
 $("tab-papers").addEventListener("drop", (e) => { if (e.target.closest(".drop")) { e.preventDefault(); attachPdfs(e.dataTransfer.files); } });
 
 // ---------- the Citrello browser extension (it runs on this page: see extension/bridge.js) ----------
-let extVersion = null, extAsked = 0;
+let extVersion = null;
+// Ask the extension for papers' texts. The person already pressed the button here, so it starts by itself in a
+// background tab and closes that when done; only the very first time its tab asks for the browser's permission, with
+// one click. -> {auto} (false: it needs that click), or null when the extension didn't answer.
+let extLine = Promise.resolve();
+function extFetch(papers) {
+  const asked = extLine.then(() => new Promise((ok) => {
+    extStarted = ok;
+    setTimeout(() => { if (extStarted === ok) { extStarted = null; ok(null); } }, 9000);
+    window.postMessage({citrelloExt: "fetch", quiet: true, papers: papers.map((p) => ({key: p.key, doi: p.doi, url: p.url, title: p.title, type: p.type})),
+      fast: !!window.CITRELLO_TEST_FAST}, location.origin);
+  }));
+  extLine = asked.then((r) => new Promise((ok) => setTimeout(ok, r ? 2500 : 0)));  // (its tab reads its list first)
+  return asked;
+}
+const extClick = "A tab opened: press its button once to allow access. After that it works by itself.";
+const extSilent = 'The extension didn\'t answer. It was probably installed or updated after this page opened: <button class="link" onclick="location.reload()">reload this page</button> and try again.';
 function renderOverleafCard() {
   const box = $("ovlExt");
   if (!box) return;
@@ -3230,7 +3247,7 @@ var userActiveAt = 0;
 ["pointerdown", "keydown", "drop"].forEach((ev) => document.addEventListener(ev, () => { userActiveAt = Date.now(); }, true));
 function bgFreeIdle() {
   try {
-    if (wordFetch || Date.now() - userActiveAt < 20000 || srcAll || srcPending || extStarted || Object.keys(srcBusy).length) return false;
+    if (wordFetch || wordWants.size || Date.now() - userActiveAt < 20000 || srcAll || srcPending || extStarted || Object.keys(srcBusy).length) return false;
     if (chk && (chk.state === "checking" || (chk.report && chk.report.source !== "pdf" && !chk.sources))) return false;  // a document (or its claims) being read
   } catch { return false; }
   return true;
@@ -3260,9 +3277,7 @@ window.addEventListener("message", async (e) => {
   const m = e.data;
   if (m.citrelloExt === "hello") { extVersion = m.version; loadPapers(); renderExtCard(); if (zState === "noext" && zOpen()) zCheck();
     if (!$("tab-home").classList.contains("hidden")) renderSetup(); }
-  if (m.citrelloExt === "fetch-started" || m.citrelloExt === "fetch-failed") extAsked = 0;
-  if (m.citrelloExt === "fetch-started" && m.quiet) { if (extStarted) { extStarted(m); extStarted = null; } }
-  else if (m.citrelloExt === "fetch-started") impNote("ok", `The extension is fetching ${m.n} paper${m.n === 1 ? "" : "s"} in its own tab. The texts appear here as they come in.`);
+  if (m.citrelloExt === "fetch-started" && extStarted) { extStarted(m); extStarted = null; }
   if (m.citrelloExt === "zotero-status") zStatus(m);
   if (m.citrelloExt === "zotero-progress") zProgress(m);
   if (m.citrelloExt === "zotero-done") zDone(m);
@@ -3272,13 +3287,12 @@ window.addEventListener("message", async (e) => {
       (m.texts ? `. ${m.texts} paper${m.texts > 1 ? "s" : ""}' full text added from your PDFs` : "") + "." + (m.added ? IMPORT_NEXT : ""));
     if (!m.error) { m.added ? autoVerify() : loadLibrary(); loadPapersSoon(); }
   }
-  if (m.citrelloExt === "fetch-done" && wordFetch && wordFetch.started && !wordFetch.ending) wordFetchDone().catch((e2) => wfSay(`<div class="notice err">${esc(e2.message)}</div>`));  // some couldn't be opened
-  if (m.citrelloExt === "fetch-failed" && wordFetch && wordFetch.started) {
-    wordFetch.started = false;
-    wfSay(`<div class="notice err">${esc(m.error || "The extension didn't start.")}</div><div class="row"><button class="primary" id="wfRetry">Try again</button></div>`);
-    $("wfRetry").onclick = () => wordFetchStep().catch((e2) => wfSay(`<div class="notice err">${esc(e2.message)}</div>`));
+  if (m.citrelloExt === "fetch-step") wordTell(m.key, {step: m.step});
+  if (m.citrelloExt === "fetch-done" && ftBulk) { ftBulk = false; fetchedNote(m.papers || []); }
+  if (m.citrelloExt === "fetch-done") for (const p of m.papers || []) if (!p.ok) {  // no access: stop waiting
+    wakeText(p.key, false);
+    wordTell(p.key, {step: p.person ? "person" : "failed"});
   }
-  if (m.citrelloExt === "fetch-done") for (const p of m.papers || []) if (!p.ok) wakeText(p.key, false);  // no access: stop waiting
   if (m.citrelloExt === "fetch-failed" && extStarted) { extStarted(null); extStarted = null; }
   if (m.citrelloExt === "fetch-failed") impNote("err", esc(m.error || "The extension didn't start."));
   if (m.citrelloExt === "fetch-failed" && srcPending) { srcPending = false; srcSay("err", esc(m.error || "The extension didn't start.")); if ($("srcFetch")) $("srcFetch").disabled = false; }
@@ -3287,11 +3301,15 @@ window.addEventListener("message", async (e) => {
     let ok = false, error = "";
     try {
       const body = m.pdf ? b64Bytes(m.pdf) : JSON.stringify({text: m.text, page_title: m.pageTitle || ""});
-      const r = await fetch("/api/clip/fulltext", {method: "POST", body, headers: {"X-Key": encodeURIComponent(m.key), "X-Check-Title": "1"}});
+      const save = () => fetch("/api/clip/fulltext", {method: "POST", body, headers: {"X-Key": encodeURIComponent(m.key), "X-Check-Title": "1"}});
+      wordTell(m.key, {step: "reading"});
+      let r = await save();
+      if (!r.ok && await wordKeepPlace(m.key)) r = await save();
       ok = r.ok; if (!ok) error = (await r.json().catch(() => ({}))).error || r.statusText;
     } catch (err) { error = err.message; }
     window.postMessage({citrelloExt: "saved", id: m.id, ok, error}, location.origin);
-    if (ok) { reloadSoon(); srcRefreshSoon(); wordFetchSaved(m.key); wakeText(m.key, true); }
+    if (ok) { reloadSoon(); srcRefreshSoon(); wordGot(m.key); wakeText(m.key, true); }
+    else wordTell(m.key, {step: "failed"});
   }
 });
 // the extension's toolbar panel: look a paper up, add it, keep its text (only "Add to Citrello" requests)
@@ -3333,21 +3351,44 @@ async function verifyFirst() {
   const fixed = (s.result.changed || []).filter((c) => c.changes.some((x) => x.startsWith("DOI"))).length;
   return fixed ? `${fixed} DOI${fixed === 1 ? " was" : "s were"} corrected first. ` : "";
 }
+// Full texts → the extension finished: how it went, as its own tab closes
+let ftBulk = false, ftLinks = [];  // ftLinks: papers with only a web link, opened when asked (their tab needs a click)
+const ftLinksNote = () => (ftLinks.length ? ` ${ftLinks.length} ${ftLinks.length === 1 ? "has" : "have"} only a web link: <button class="link" data-ftlinks>open ${ftLinks.length === 1 ? "it" : "them"} too</button>` : "");
+function ftLinksWire() {
+  document.querySelectorAll("[data-ftlinks]").forEach((b) => { b.onclick = async () => {
+    const st = await extFetch(ftLinks);
+    ftBulk = !!st; if (st) ftLinks = [];
+    impNote(st ? "ok" : "err", !st ? extSilent : st.auto === false ? extClick : "Opening them…");
+  }; });
+}
+function fetchedNote(papers) {
+  const ok = papers.filter((p) => p.ok).length, you = papers.filter((p) => p.person).length, rest = papers.filter((p) => !p.ok && !p.person);
+  const name = (p) => { const i = papersLib.items.find((x) => x.key === p.key); return esc(i ? i.title || i.key : p.key); };
+  impNote(ok || !papers.length ? "ok" : "err", `Finished: ${ok} of ${papers.length} full text${papers.length === 1 ? "" : "s"} added.` +
+    (you ? ` ${you} need${you === 1 ? "s" : ""} you: see the extension's tab.` : "") +
+    (rest.length ? ` ${rest.length} couldn't be opened; you can add ${rest.length === 1 ? "its PDF" : "their PDFs"} below.` +
+      `<details><summary>Which ones</summary><ul>${rest.slice(0, 100).map((p) => `<li>${name(p)}${p.why ? `: ${esc(p.why)}` : ""}</li>`).join("")}</ul></details>` : "") + ftLinksNote());
+  ftLinksWire();
+}
 async function fetchWithExtension() {
   $("ftGet").disabled = true; track("extension_fetch");
   try {
     const first = await verifyFirst();
-    const papers = papersLib.items.filter((i) => !i.fulltext && (i.doi || i.url)).map((i) => ({key: i.key, doi: i.doi, url: i.url, title: i.title, type: i.type}));
-    if (!papers.length) return impNote("ok", first + "Every reference with a DOI or a link already has its full text.");
+    const all = papersLib.items.filter((i) => !i.fulltext && (i.doi || i.url)), dois = all.filter((i) => i.doi || window.CITRELLO_TEST_FAST), links = all.filter((i) => !dois.includes(i));  // (a link needs a click in the extension's tab, except in tests)
+    if (!all.length) return impNote("ok", first + "Every reference with a DOI or a link already has its full text.");
     impNote("ok", first + (first ? "Step 2 of 2: " : "") + "the extension is opening the papers…");
-    extAsked = Date.now();
-    window.postMessage({citrelloExt: "fetch", papers, fast: !!window.CITRELLO_TEST_FAST}, location.origin);
-    // the extension answers at once; silence means this page still talks to an old copy (installed or updated after
-    // the page opened)
-    setTimeout(() => { if (extAsked && Date.now() - extAsked >= 9000) { extAsked = 0;
-      impNote("err", `The extension didn't answer. It was probably installed or updated after this page opened: <button class="link" onclick="location.reload()">reload this page</button> and click Get the full texts again.`); } }, 10000);
-  } catch (e) { impNote("err", esc(e.message)); }
-  finally { if ($("ftGet")) $("ftGet").disabled = false; }
+    const st = await extFetch(dois.length ? dois : links), n = dois.length || links.length;
+    if (!st) return impNote("err", extSilent);
+    ftBulk = true;
+    ftLinks = dois.length ? links : [];
+    impNote("ok", first + (st.auto === false ? extClick : `Getting ${n} paper${n === 1 ? "" : "s"} in a background tab. The texts appear here as they come in.`) +
+      ftLinksNote());
+    ftLinksWire();
+  } catch (e) {
+    impNote("err", esc(e.message));
+  } finally {
+    $("ftGet").disabled = false;
+  }
 }
 
 const hide = (id) => show(id, false);
@@ -3840,10 +3881,7 @@ async function getTexts(papers, say) {
   say(`Step 1 of 2: getting ${go.length === 1 ? "the paper's text" : go.length + " papers' text"} with your access (in the background)…`);
   // the extension answers "started" (auto: it runs by itself behind this tab; else its page waits for a click on
   // Start, the first time, to ask for access to publishers' sites) and, from version 1.0.3, "done" with each paper
-  const started = new Promise((ok) => { extStarted = ok; setTimeout(() => ok(null), 15000); });
-  window.postMessage({citrelloExt: "fetch", quiet: true, papers: go.map((p) => ({key: p.key, doi: p.doi, url: p.url, title: p.title, type: p.type})),
-                      fast: !!window.CITRELLO_TEST_FAST}, location.origin);
-  const st = await started;
+  const st = await extFetch(go);
   if (!st) return;  // the extension didn't answer
   if (!st.auto) say("Step 1 of 2: a tab opened for a one-time OK. Click Allow there; it comes back here and the check carries on by itself.");
   let got = 0;
@@ -3936,8 +3974,9 @@ async function srcFetchTexts() {
     const papers = missing.filter((p) => p.doi || p.url).map((p) => ({key: p.key, doi: p.doi, url: p.url, title: p.title, type: p.type}));
     if (!papers.length) return srcSay("warn", "These papers have no DOI or link to open. Add their PDFs instead.");
     srcPending = true;
-    window.postMessage({citrelloExt: "fetch", papers, fast: !!window.CITRELLO_TEST_FAST}, location.origin);
-    return srcSay("ok", `The extension is opening ${papers.length} paper${papers.length === 1 ? "" : "s"} in its own tab. The sentences below fill in as the texts arrive.`);
+    const st = await extFetch(papers);
+    if (!st) { srcPending = false; $("srcFetch").disabled = false; return srcSay("err", extSilent); }
+    return srcSay("ok", st.auto === false ? extClick : `Getting ${papers.length} paper${papers.length === 1 ? "" : "s"} in a background tab. The sentences below fill in as the texts arrive.`);
   }
   try {
     const {id, n} = await post("/api/fulltext/find-free", {keys: missing.map((p) => p.key)});
@@ -4237,7 +4276,7 @@ function maybeWelcome() {
   if (FROM_EXT && (status.welcome_done || status.signed_in)) {
     goTab("home"); toast("The Citrello extension is installed. Full texts: it gets your papers with your access.");
   }
-  if (status.welcome_done || status.signed_in || wordFetchKeys.length || FROM_CHECKER) return;  // arriving from Word or the checker: their paper first
+  if (status.welcome_done || status.signed_in || FROM_WORD || FROM_CHECKER) return;  // arriving from Word or the checker: their paper first
   if (FROM_EXT) {
     $("wTitle").textContent = "The extension is installed";
     $("wLead").innerHTML = 'Last step: your free Citrello account, with <span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote.';
@@ -4550,57 +4589,119 @@ function tourRender(fresh) {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tour && !$("guide").open) endTour(false); });
 
 // ---------- papers for Word: the add-in sends the papers it needs the text of, and the extension gets them here ----------
-// Citrello for Word opens this page with ?word_fetch=key1,key2 (it saved those papers to the cloud copy first). Here:
-// sign in (same account), the cloud copy brings the papers, the extension opens each with the person's access, the
-// texts go back to the cloud copy, and Word carries on by itself.
-let wordFetch = null;  // {keys, n, saved: Set, started}
-const WF = "citrelloWordFetch", WFP = "citrelloWordPapers";
-// What Word sent along after the # (it stays in this browser): the papers, and which account Word is signed in with
-// (the email's first letters, and a fingerprint of it to compare)
+// Citrello for Word needs a paper's text that only the person's access opens. It asks through the account's server
+// (nothing is stored there): an open Citrello tab gets it with the extension, in the background, and passes the text
+// back. With none open, Word opens this page (?word_fetch=1#wf=…), which does the same and answers the next ones.
+let wordFetch = null;  // the page Word opened: {left: Set}
+var wordWants = new Map();  // a paper's key here -> what Word asked: {id, key (Word's), csl}
+const WF = "citrelloWordFetch";
+// after the # (it stays in this browser): the request, and the account Word is signed in with (the email's first
+// letters, and a fingerprint of it to compare)
 const wfSent = (() => {
   const m = /[#&]wf=([\w-]+)/.exec(location.hash);
-  if (m) { try { sessionStorage.setItem(WFP, m[1]); } catch {} }
+  if (m) { try { sessionStorage.setItem(WF, m[1]); } catch {} }
   try {
-    const raw = m ? m[1] : sessionStorage.getItem(WFP);
+    const raw = m ? m[1] : sessionStorage.getItem(WF);
     const d = raw ? JSON.parse(new TextDecoder().decode(b64Bytes(raw.replace(/-/g, "+").replace(/_/g, "/")))) : {};
-    return {papers: Array.isArray(d.p) ? d.p.slice(0, 50) : [], account: String(d.a || ""), who: String(d.w || "")};
-  } catch { return {papers: [], account: "", who: ""}; }
+    return {id: /^[0-9a-f-]{36}$/.test(d.j) ? d.j : "", account: String(d.a || ""), who: String(d.w || "")};
+  } catch { return {id: "", account: "", who: ""}; }
 })();
 async function accountMark(email) {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("citrello " + String(email || "").trim().toLowerCase())));
   return [...h.slice(0, 6)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-function wordFetchForget() { try { sessionStorage.removeItem(WF); sessionStorage.removeItem(WFP); } catch {} }
-function wordFetchStart(keys) {
-  wordFetch = {keys, n: 0, saved: new Set(), started: false};
-  try { sessionStorage.setItem(WF, keys.join(",")); } catch {}
-  if (!$("wfDlg").open) $("wfDlg").showModal();
-  wfSay(wfSpin("Opening your library…"));
-  wordFetchStep().catch((e) => wfSay(`<div class="notice err">${esc(e.message)}</div>`));
+async function papersCall(id, body) {
+  const s = await api("/api/ai/session");
+  const r = await fetch(`${s.bridge}/api/papers/${id}${body ? "" : "?papers"}`, {method: body ? "POST" : "GET",
+    headers: {Authorization: "Bearer " + s.token, ...(body ? {"Content-Type": "application/json"} : {})}, body: body ? JSON.stringify(body) : undefined});
+  return r.ok ? r.json() : null;
 }
-let wfSlow = null;
-const wfSay = (html) => {  // and when a step takes long, that it's still going
-  $("wfBody").innerHTML = html;
-  clearTimeout(wfSlow);
-  if (html.includes('class="spin"')) wfSlow = setTimeout(() => $("wfBody").insertAdjacentHTML("beforeend",
-    '<p class="small muted">Still working. A big library can take a minute or two; keep this tab open.</p>'), 12000);
-};
+let wordLine = Promise.resolve();  // what's told arrives in order
+const wordSay = (id, body) => (wordLine = wordLine.then(() => papersCall(id, body)).catch(() => null));
+function wordTell(key, what) {  // about one paper Word waits for
+  const w = wordWants.get(key);
+  if (!w) return;
+  wordSay(w.id, {key: w.key, ...what});
+  if (wordFetch && wordFetch.left && what.step === "failed") { wordFetch.failed.add(key); wfShow(); }
+  if (wordFetch && what.step === "person") { wordFetch.person = true; wfShow(); }
+}
+async function wordKeepPlace(key) {  // the library was replaced by a newer copy meanwhile: the paper's place again
+  const w = wordWants.get(key);
+  return !!w && (await post("/api/word-addin/paper-text", {key, csl: w.csl, search: false}).catch(() => ({}))).key === key;
+}
+async function wordGot(key, w = wordWants.get(key)) {  // its text is here: to Word
+  if (!w) return;
+  wordWants.delete(key);
+  const r = await fetch("/api/fulltext/text?key=" + encodeURIComponent(key));
+  await wordSay(w.id, r.ok ? {key: w.key, text: await r.text()} : {key: w.key, step: "failed"});
+  if (wordFetch && wordFetch.left) { wordFetch.left.delete(key); wordFetch.failed.delete(key); wfShow(); }
+  if (!wordWants.size && window.citrelloWeb && window.citrelloWeb.cloudSync) window.citrelloWeb.cloudSync("word");  // on its own time
+}
+// Word's request. have: only what this library has already.
+async function wordPapers({id, papers, have}) {
+  if (!have && !extVersion && !wordFetch) return wordSay(id, {step: "noext"});  // Word opens a page that offers the extension
+  const mine = await wordSay(id, {step: "taken"});
+  if (mine && mine.late && !wordFetch) return;  // this tab was asleep: another one is on it
+  const need = [];
+  for (const p of papers) {
+    const csl = {type: p.type || "article-journal", title: p.title || "", ...(p.doi ? {DOI: p.doi} : {}), ...(p.url ? {URL: p.url} : {})};
+    const r = await post("/api/word-addin/paper-text", {key: p.key, csl, search: false, add: !have}).catch(() => ({status: "none"}));  // beside the library, never in it
+    if (r.status === "text") await wordGot(r.key, {id, key: p.key});
+    else if (have || !r.key || !(r.doi || p.doi || p.url)) wordSay(id, {key: p.key, step: "failed"});
+    else { wordWants.set(r.key, {id, key: p.key, csl}); need.push({...p, key: r.key, doi: r.doi || p.doi}); }
+  }
+  if (have) return;
+  if (wordFetch) { wordFetch.left = new Set(need.map((p) => p.key)); wfShow(); }
+  else if (need.length) toast(`Getting ${need.length === 1 ? "a paper" : `${need.length} papers`} for Word…`);
+  for (const some of [need.filter((p) => p.doi), need.filter((p) => !p.doi)]) {  // (a link without a DOI needs a click in its tab)
+    if (!some.length) continue;
+    const st = await extFetch(some);
+    if (!st) { wordSay(id, {step: "noext"}); if (wordFetch) wfSay(`<div class="notice err">${extSilent}</div>`); return; }
+    wordSay(id, {step: st.auto === false ? "allow" : "opening"});
+    if (wordFetch) { wordFetch.click = st.auto === false; wfShow(); }
+  }
+}
+window.addEventListener("citrello-papers", (e) => wordPapers(e.detail).catch(() => {}));
+
+// ----- the page Word opened -----
+const wfSay = (html) => { $("wfBody").innerHTML = html; };
 const wfSpin = (t) => `<p role="status" style="display:flex;gap:9px;align-items:center"><span class="spin"></span>${esc(t)}</p>`;
-$("wfClose").onclick = () => { $("wfDlg").close(); wordFetch = null; wordFetchForget(); };
+const wfFail = (e) => wfSay(`<div class="notice err">${esc(e.message)}</div>`);
+function wfForget() { try { sessionStorage.removeItem(WF); } catch {} }
+$("wfClose").onclick = () => { $("wfDlg").close(); wordFetch = null; wfForget(); };
+function wordFetchStart() {
+  wordFetch = {left: null, failed: new Set()};
+  if (!$("wfDlg").open) $("wfDlg").showModal();
+  wfSay(wfSpin("Opening Citrello…"));
+  wordFetchStep().catch(wfFail);
+}
+function wfShow() {
+  const f = wordFetch;
+  if (!f || !f.left) return;
+  const left = [...f.left].filter((k) => !f.failed.has(k)).length, n = f.failed.size;
+  if (left) return wfSay(wfSpin(f.click ? extClick : `Opening ${left === 1 ? "the paper" : `${left} papers`} with your access…`) +
+    '<p class="small muted">You can go back to Word: it shows each step there.</p>');
+  wfForget();
+  wfSay((n ? `<div class="notice err">${n === 1 ? "One paper" : `${n} papers`} couldn't be opened with your access. In Word you can add ${n === 1 ? "its PDF" : "their PDFs"}.</div>`
+            : '<div class="notice ok">Done. Go back to Word: the check carries on there.</div>') +
+    (f.person ? "<p>If a tab asks you to sign in or show you're human, do that there: the text then goes to Word by itself.</p>" : "") +
+    `<p class="small muted">${window.citrelloWeb && window.citrelloWeb.isGuest && window.citrelloWeb.isGuest() ? "You can close this tab. Keep your other Citrello tab open" : "Keep this tab open"}: the next papers for Word come in the background, with no new tab.</p>`);
+}
 async function wordFetchStep() {
   const wf = wordFetch;
-  // once at a time: the extension saying hello while this runs mustn't start a second run (two fetch tabs)
-  if (!wf || wf.started || wf.running) return;
+  // once at a time: the extension saying hello while this runs mustn't start a second run
+  if (!wf || wf.left || wf.running) return;
   wf.running = true;
-  try { await wordFetchRun(wf); } finally { wf.running = false; }
+  try { await wordFetchRun(); } finally { wf.running = false; }
 }
-async function wordFetchRun(wf) {
+async function wordFetchRun() {
   const acct = await api("/api/account").catch(() => ({}));
   const inWord = wfSent.who ? ` (<b>${esc(wfSent.who)}</b>)` : "";
+  if (!wfSent.id) return wfSay("<p>Citrello for Word was updated. Close its panel in Word, open it again and press the button once more.</p>");
   if (!acct.signed_in) {
-    wfSay(`<p>Word asked for the full text of ${wf.keys.length} paper${wf.keys.length === 1 ? "" : "s"}. Sign in with the email you use in Word${inWord}, so they come here.</p>
+    wfSay(`<p>Word asked for a paper's full text. Sign in with the email you use in Word${inWord}, so it can go there.</p>
       <div class="row"><button class="primary" id="wfSignIn">Sign in</button></div>`);
-    $("wfSignIn").onclick = () => openSignIn(() => wordFetchStep().catch(() => {}), `Sign in with the email you use in Citrello for Word${wfSent.who ? `: ${wfSent.who}` : ""}.`);
+    $("wfSignIn").onclick = () => openSignIn(() => wordFetchStep().catch(wfFail), `Sign in with the email you use in Citrello for Word${wfSent.who ? `: ${wfSent.who}` : ""}.`);
     return;
   }
   if (wfSent.account && wfSent.account !== await accountMark(acct.email)) {  // the text would never reach Word
@@ -4611,92 +4712,29 @@ async function wordFetchRun(wf) {
       <p class="small muted">The library here is saved to its own account first, and comes back when you sign in with it.</p>`);
     $("wfSwitch").onclick = async () => {
       await signOut();
-      if (!(await api("/api/account").catch(() => ({}))).signed_in) wordFetchStep().catch((e) => wfSay(`<div class="notice err">${esc(e.message)}</div>`));
+      if (!(await api("/api/account").catch(() => ({}))).signed_in) wordFetchStep().catch(wfFail);
     };
     return;
   }
-  wfSay(wfSpin("Getting your library from your cloud copy…"));
-  let items = [];
-  for (let i = 0; i < 8; i++) {  // Word saved the papers a moment ago, or sent them along
-    if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("word");
-    if (wfSent.papers.length) {
-      const keys = [];
-      for (const [key, doi, title, url] of wfSent.papers) {  // kept beside the library, never in it
-        const csl = {type: "article-journal", title: String(title || ""), ...(doi ? {DOI: String(doi)} : {}), ...(url ? {URL: String(url)} : {})};
-        keys.push((await post("/api/word-addin/paper-text", {key: String(key), csl, search: false})).key);
-      }
-      wf.keys = [...new Set(keys)];
-    }
-    items = [...(await api("/api/library?project=*")).items, ...(await api("/api/library/checking")).items]  // (only being checked: not in the library)
-      .filter((it, i, all) => wf.keys.includes(it.key) && all.findIndex((x) => x.key === it.key) === i);
-    if (items.length === wf.keys.length) break;
-    await new Promise((r) => setTimeout(r, 3000));
-  }
-  if (wordFetch !== wf) return;
-  loadLibrary();
-  const need = items.filter((it) => !it.fulltext);
-  const papers = need.filter((it) => it.doi || it.url).map((it) => ({key: it.key, doi: it.doi, url: it.url, title: it.title, type: it.type}));
-  const noLink = need.filter((it) => !it.doi && !it.url);
-  if (!items.length) return wfSay(`<div class="notice err">The papers from Word didn't arrive here. Go back to Word, press <b>Stop waiting</b> and then the button again.</div>`);
-  wf.had = items.length - need.length;
-  if (!need.length) return wordFetchDone();
-  if (!papers.length) return wordFetchDone(`${noLink.length === 1 ? "This paper has" : "These papers have"} no DOI or link, so they can't be opened: add ${noLink.length === 1 ? "its PDF" : "their PDFs"} in Word.`);
+  if (!extVersion) await new Promise((r) => setTimeout(r, 1500));  // (it may still be saying hello)
   if (!extVersion) {
-    wfSay(`<p>To open ${papers.length === 1 ? "this paper" : `these ${papers.length} papers`} with your university or library access, add the free <b>Citrello browser extension</b> (one click). Then come back to this tab.</p>
+    wfSay(`<p>To open papers with your university or library access, add the free <b>Citrello browser extension</b> (one click). Then come back to this tab.</p>
       <div class="row"><a class="btn primary" href="${EXT_URL}" target="_blank" rel="noopener">Add the extension</a><button class="link" id="wfAgain">I've added it</button></div>
       <p class="small muted">It opens each paper in a background tab with your login and keeps only the text.</p>`);
     $("wfAgain").onclick = () => location.reload();  // a newly added extension starts on a fresh page
     return;
   }
-  wf.started = true; wf.n = papers.length;
-  wfSay(wfSpin(`The extension is opening ${papers.length} paper${papers.length === 1 ? "" : "s"} with your access (about 15 seconds each)…`) +
-    (noLink.length ? `<p class="small muted">${noLink.length} without a DOI or link can't be opened: add ${noLink.length === 1 ? "its PDF" : "their PDFs"} in Word.</p>` : ""));
-  window.postMessage({citrelloExt: "fetch", papers, fast: !!window.CITRELLO_TEST_FAST}, location.origin);
-}
-function wordFetchSaved(key) {  // one paper's text saved (from the extension's message handler)
-  const wf = wordFetch;
-  if (!wf || !wf.started || !wf.keys.includes(key)) return;
-  wf.saved.add(key);
-  if (wf.saved.size >= wf.n) return wordFetchDone();
-  wfSay(wfSpin(`${wf.saved.size} of ${wf.n} papers saved. The extension is opening the next one…`));
-}
-async function wordFetchDone(note) {
-  const wf = wordFetch;
-  if (!wf) return;
-  wf.ending = true;
-  wfSay(wfSpin("Saving to your cloud copy, for Word…"));
-  let there = false;
-  for (let i = 0; i < 20 && !there; i++) {  // until the cloud copy has this browser's library
-    if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("word");
-    const st = await api("/api/web/state").catch(() => ({}));
-    there = !!(st.stamp && st.stamp === st.cloud_stamp);
-    if (!there) await new Promise((r) => setTimeout(r, 1500));
-  }
-  if (!there) {
-    const why = window.citrelloWeb && window.citrelloWeb.cloudProblem ? window.citrelloWeb.cloudProblem() : "";
-    wfSay(`<div class="notice err">The text couldn't be saved to your cloud copy, so Word can't get it yet. ${esc(why)}</div>
-      <div class="row"><button class="primary" id="wfRetry">Try again</button></div>`);
-    $("wfRetry").onclick = () => wordFetchDone(note).catch((e) => wfSay(`<div class="notice err">${esc(e.message)}</div>`));
-    return;
-  }
-  wordFetchForget();
-  wordFetch = null;
-  const got = wf.saved.size, all = got + (wf.had || 0);
-  wfSay((all ? `<div class="notice ok">Done: the text of ${all} paper${all === 1 ? " is" : "s are"} saved. Go back to Word: the check carries on there by itself.</div>`
-             : `<div class="notice err">${wf.n > 1 ? "These papers" : "This paper"} couldn't be opened with your access.</div>
-      <p>If the extension's tab asks you to sign in or show you're human, do that there: the text then goes to Word by itself.</p>
-      <p>If not, press <b>Stop waiting</b> in Word: there you can add ${wf.n > 1 ? "their PDFs" : "its PDF"} or find another reference.</p>`) +
-    (note ? `<p class="small">${esc(note)}</p>` : "") +
-    (all && wf.started && got < wf.n ? `<p class="small muted">${wf.n - got} couldn't be opened with your access. Add ${wf.n - got === 1 ? "its PDF" : "their PDFs"} in Word.</p>` : ""));
+  const job = await papersCall(wfSent.id);
+  if (!job) { wfForget(); return wfSay("<p>Word isn't waiting for this any more. Go back to Word and press the button again.</p>"); }
+  await wordPapers({id: wfSent.id, papers: job.papers});
 }
 window.addEventListener("message", (e) => {  // the extension arriving while Word's papers wait
-  if (e.source === window && e.data && e.data.citrelloExt === "hello" && wordFetch && !wordFetch.started) wordFetchStep().catch(() => {});
+  if (e.source === window && e.data && e.data.citrelloExt === "hello" && wordFetch && !wordFetch.left) wordFetchStep().catch(() => {});
 });
 
 // ---------- start ----------
 const params = new URLSearchParams(location.search);
-const wordFetchKeys = (params.get("word_fetch") || (() => { try { return sessionStorage.getItem(WF) || ""; } catch { return ""; } })())
-  .split(",").map((k) => k.trim()).filter(Boolean).slice(0, 50);
+const FROM_WORD = params.has("word_fetch") || !!wfSent.id;
 if (params.get("login_error")) { $("loginErr").textContent = "Mendeley login failed: " + params.get("login_error"); show("loginErr"); }
 if (params.get("connected") || params.get("login_error")) document.querySelector('.side button.navb[data-tab="settings"]').click();
 if (params.toString()) history.replaceState(null, "", location.pathname);
@@ -4704,7 +4742,7 @@ loadStatus().then(CONNECTED ? arriveConnected : maybeWelcome); loadStyles(); ref
 loadLibrary().then(() => {  // a new library starts on Home: what Citrello can do, with a guide for each
   if (!lib.items.length && !tabChosen) goTab("home");
 });
-if (wordFetchKeys.length) setTimeout(() => wordFetchStart(wordFetchKeys), 0);
+if (FROM_WORD) setTimeout(wordFetchStart, 0);
 if (params.get("plans")) setTimeout(() => openPro(), 400);
 // "Check my claims free" on citrello.app/check: once the paper is checked here, its claims, and a free account to check them
 const claimsNext = !!params.get("claims");
