@@ -269,6 +269,30 @@ def test_cloud_merge_brings_the_papers_word_is_only_checking(lib):
     assert fulltext.read(library.get_any(data, "Nash2019")) == "The paper's text"
 
 
+def test_cloud_merge_brings_what_word_saved_and_keeps_what_was_added_here(lib):
+    """Citrello for Word saved a paper's text and added a paper while this tab had changes of its own: both stay."""
+    import fulltext
+    import webapp
+    with library.editing() as data:
+        a = dict(library.add_csl(data, ARTICLE)[0])
+    word = json.loads(json.dumps(library.load()))
+    word["items"][0]["fulltext"] = {"words": 5, "source": "page"}
+    word["items"].append({"id": "w-1", "key": "Reed2021", "csl": {"title": "Reeds in shallow lakes", "DOI": "10.5555/reeds"},
+                          "projects": [], "tags": [], "fulltext": {"words": 4}})
+    raw = gzip.compress(json.dumps({"citrello_cloud": 1, "library": word,
+                                    "fulltext": {a["id"] + ".txt": "The text Word found", "w-1.txt": "All about reeds"}}).encode())
+    with library.editing() as data:
+        library.add_csl(data, {"title": "Added here meanwhile", "DOI": "10.5555/here"})
+    assert webapp.cloud_merge(raw) == 1 and not webapp.same_as_copy(raw)  # (this browser's own paper isn't in the copy)
+    data = library.load()
+    assert len(data["items"]) == 3
+    assert fulltext.read(library.get(data, a["key"])) == "The text Word found"
+    assert fulltext.read(library.get(data, "Reed2021")) == "All about reeds"
+    ours = webapp.cloud_bundle()[0]
+    webapp.cloud_merge(ours)
+    assert webapp.same_as_copy(ours)  # nothing new: not sent again
+
+
 def test_update_word_document_says_what_to_do_when_the_file_isnt_there():
     """An AI often passes a document attached in the chat: the answer says how to get it to Citrello instead."""
     import mcp_server

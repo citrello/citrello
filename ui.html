@@ -3230,7 +3230,7 @@ var userActiveAt = 0;
 ["pointerdown", "keydown", "drop"].forEach((ev) => document.addEventListener(ev, () => { userActiveAt = Date.now(); }, true));
 function bgFreeIdle() {
   try {
-    if (Date.now() - userActiveAt < 20000 || srcAll || srcPending || extStarted || Object.keys(srcBusy).length) return false;
+    if (wordFetch || Date.now() - userActiveAt < 20000 || srcAll || srcPending || extStarted || Object.keys(srcBusy).length) return false;
     if (chk && (chk.state === "checking" || (chk.report && chk.report.source !== "pdf" && !chk.sources))) return false;  // a document (or its claims) being read
   } catch { return false; }
   return true;
@@ -4553,10 +4553,17 @@ function wordFetchStart(keys) {
   wordFetch = {keys, n: 0, saved: new Set(), started: false};
   try { sessionStorage.setItem(WF, keys.join(",")); } catch {}
   if (!$("wfDlg").open) $("wfDlg").showModal();
+  wfSay(wfSpin("Opening your library…"));
   wordFetchStep().catch((e) => wfSay(`<div class="notice err">${esc(e.message)}</div>`));
 }
-const wfSay = (html) => { $("wfBody").innerHTML = html; };
-const wfSpin = (t) => `<p><span class="spinner"></span>${esc(t)}</p>`;
+let wfSlow = null;
+const wfSay = (html) => {  // and when a step takes long, that it's still going
+  $("wfBody").innerHTML = html;
+  clearTimeout(wfSlow);
+  if (html.includes('class="spin"')) wfSlow = setTimeout(() => $("wfBody").insertAdjacentHTML("beforeend",
+    '<p class="small muted">Still working. A big library can take a minute or two; keep this tab open.</p>'), 12000);
+};
+const wfSpin = (t) => `<p role="status" style="display:flex;gap:9px;align-items:center"><span class="spin"></span>${esc(t)}</p>`;
 $("wfClose").onclick = () => { $("wfDlg").close(); wordFetch = null; try { sessionStorage.removeItem(WF); } catch {} };
 async function wordFetchStep() {
   const wf = wordFetch;

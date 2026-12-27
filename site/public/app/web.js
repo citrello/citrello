@@ -90,6 +90,28 @@
   const channel = "BroadcastChannel" in window ? new BroadcastChannel("citrello-web-app") : null;
   const me = Math.random().toString(36).slice(2);
   let relay = false; // this pop-up's requests go to the open Citrello tab
+  let heard = Date.now(); // when the open tab last said anything
+  // A tab opened for Word whose open Citrello tab stopped answering (frozen, or waiting for an answer nobody sees)
+  // starts again and takes Citrello over.
+  const TAKE = "citrelloTakeOver";
+  const taking = (() => { try { const t = sessionStorage.getItem(TAKE); sessionStorage.removeItem(TAKE); return !!t; } catch { return false; } })();
+  function openTabIsStuck() {
+    try { sessionStorage.setItem(TAKE, "1"); } catch { return; }
+    location.reload();
+  }
+  function watchOpenTab(id) {  // asked for something: as long as it answers, it's only busy
+    if (!WORD_FETCH || CLIP) return;
+    const look = () => {
+      if (!pending.has(id)) return;
+      const asked = Date.now();
+      channel.postMessage({ type: "ping", from: me });
+      setTimeout(() => {
+        if (!pending.has(id)) return;
+        if (heard < asked) openTabIsStuck(); else look();
+      }, 8000);
+    };
+    setTimeout(look, 4000);
+  }
 
   function askOpenTab() {
     if (channel && !worker && !relay) channel.postMessage({ type: "ping", from: me });
@@ -109,7 +131,7 @@
     navigator.locks.request("citrello-web-app", { ifAvailable: true }, (lock) => {
       if (relay) return null;
       if (lock) return holdLock(lock);
-      if (RELAY_OK) {  // the open tab (maybe still starting): keep asking it
+      if (RELAY_OK && !taking && (CLIP || Date.now() - heard < 25000)) {  // the open tab (maybe still starting): keep asking it
         coverText("Waiting for your open Citrello tab…");
         setTimeout(() => { askOpenTab(); if (!relay) setTimeout(startHere, 1000); }, 500);
         return null;
@@ -120,7 +142,7 @@
   }
   function takeOver() {
     coverText("Opening Citrello in this tab…");
-    if (channel) channel.postMessage({ type: "takeover", from: me });
+    if (channel) channel.postMessage({ type: "takeover", from: me, at: Date.now() });
     let got = false;
     navigator.locks.request("citrello-web-app", (lock) => { got = true; return holdLock(lock); });
     // the other tab didn't answer (closed mid-way, or the browser froze it): take the lock anyway
@@ -130,10 +152,11 @@
   }
   // Another tab took over: save, stop, and offer to take Citrello back
   let movedAway = false, leaving = false;
-  async function letGo() {
+  async function letGo(late) {
     if (leaving || !worker) return;
     leaving = true;
-    try { await Promise.race([apiFetch(new URL("/api/web/flush", location.origin), { method: "POST" }), new Promise((r) => setTimeout(r, 3000))]); } catch {}
+    // (late: this tab was frozen and the other one has been working since: saving now would undo its work)
+    if (!late) try { await Promise.race([apiFetch(new URL("/api/web/flush", location.origin), { method: "POST" }), new Promise((r) => setTimeout(r, 3000))]); } catch {}
     movedAway = true;
     worker.terminate();
     worker = null;
@@ -154,6 +177,7 @@
 
   if (channel) channel.addEventListener("message", async (ev) => {
     const m = ev.data || {};
+    if (m.to === me) heard = Date.now();
     if (m.type === "pong" && m.to === me && RELAY_OK && !worker && !relay) {
       relay = true;
       hideCover();
@@ -162,12 +186,14 @@
       pending.get(m.id)(m);
       pending.delete(m.id);
     } else if (m.type === "takeover" && m.from !== me && worker && !relay) {
-      letGo();
+      letGo(m.at && Date.now() - m.at > 5000);
     } else if (m.type === "ping" && worker && !relay) {
+      channel.postMessage({ type: "alive", to: m.from });  // (maybe still starting)
       try { await ready; } catch (e) { return; }
       channel.postMessage({ type: "pong", to: m.from });
     } else if (m.type === "request" && m.to === "open-tab" && worker && !relay) {
       const url = new URL(m.path, location.origin);
+      if (m.tab) window.userActiveAt = Date.now();  // the background downloads (ui.html) wait: they'd hold the other tab up
       let res;
       if (!m.tab && !url.pathname.startsWith("/api/clip/")) {  // the pop-up only adds what it found (a tab: anything)
         res = { status: 403, ctype: "application/json", body: new TextEncoder().encode('{"error":"not allowed"}') };
@@ -216,8 +242,11 @@
     const id = ++nextId;
     const m = await new Promise((resolve) => {
       pending.set(id, resolve);
-      if (relay) channel.postMessage({ type: "request", to: "open-tab", from: me, id, method, tab: !CLIP,
-                                       path: url.pathname + url.search, headers, body });
+      if (relay) {
+        channel.postMessage({ type: "request", to: "open-tab", from: me, id, method, tab: !CLIP,
+                              path: url.pathname + url.search, headers, body });
+        watchOpenTab(id);
+      }
       else worker.postMessage({ type: "request", id, method,
                                 path: url.pathname + url.search, headers, body }, body ? [body.buffer] : []);
     });
@@ -336,6 +365,8 @@
     if (d.items && typeof toast === "function") toast(`Your library is back: ${d.items} references from your cloud copy`);
     return d;
   }
+  let askLater = false;  // there's a question about the two copies: asked when this tab is looked at
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && askLater) { askLater = false; cloudSync("visible"); } });
   async function cloudSync(why) {
     if (cloudOff()) return;
     if (cloudBusy) { cloudAgain = true; return; }  // e.g. signing in while one runs: right after it, not a minute later
@@ -351,6 +382,7 @@
       // account's library into another's cloud copy. Ask, and either open this account's library or leave both alone.
       const me = String(sess.email || ""), owner = String(st.cloud_owner || "");
       if (st.items > 0 && owner && me && owner.toLowerCase() !== me.toLowerCase()) {
+        if (document.hidden) { askLater = true; return; }  // a question nobody sees would freeze this tab
         const unsaved = st.stamp !== st.cloud_stamp
           ? ` Changes made since it was last saved to ${owner}'s cloud copy stay only in this browser's backups.` : "";
         if (!confirm(`This browser has the library of ${owner} (${st.items} references), and you're now signed in as ${me}.\n\n` +
@@ -383,20 +415,25 @@
           await cloudSave(sess);
           if (typeof loadLibrary === "function") loadLibrary();
         }
-      } else if (changedThere && info.device === "connector" && st.items > 0) {
-        // Claude or ChatGPT added references while no Citrello tab was open (they only add): merge, keep this browser's work
+      } else if (changedThere && st.items > 0 && (info.device === "connector" || /^word:/.test(info.device || ""))) {
+        // Claude or ChatGPT added references while no Citrello tab was open, or Citrello for Word saved papers and their
+        // texts (they only add): merge, keep this browser's work
         const r = await cloudCall(sess, "GET", "/api/cloud/data");
         if (!r.ok) throw new Error("The cloud copy couldn't be downloaded.");
         const res = await fetch("/api/web/cloud-merge", { method: "POST", body: await r.arrayBuffer() });
         const d = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(d.error || "The cloud copy couldn't be read.");
         if (typeof loadLibrary === "function") loadLibrary();
-        if (d.added && typeof toast === "function") toast(d.added === 1 ? "1 reference added from your AI chats"
-                                                                         : `${d.added} references added from your AI chats`);
-        await cloudSave(sess, st);
+        const from = info.device === "connector" ? "your AI chats" : "Word";
+        if (d.added && typeof toast === "function") toast(`${d.added} reference${d.added === 1 ? "" : "s"} added from ${from}`);
+        if (d.same) {  // nothing here that the cloud copy doesn't have: no need to send it all again
+          const now = await (await fetch("/api/web/state")).json();
+          await fetch("/api/web/cloud-saved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stamp: now.stamp }) });
+        } else await cloudSave(sess, st);
       } else if (info.exists && st.items === 0 && !st.emptied_here) await cloudRestore(sess, info); // a new browser: it comes back
       else if (changedThere && !changedHere) await cloudRestore(sess, info);  // another browser saved newer work
       else if (changedThere && changedHere) {                                  // both changed: the person chooses
+        if (document.hidden) { askLater = true; return; }
         const when = new Date(info.saved_at * 1000).toLocaleString();
         if (confirm(`Your cloud copy (${info.items} references, saved ${when} in another browser) is different from ` +
                     `the library in this browser (${st.items} references).\n\nOK: use ${me ? me + "'s" : "the"} cloud copy here.\n` +
@@ -597,7 +634,10 @@
   document.addEventListener("DOMContentLoaded", () => {
     if (CLIP) return;
     ready.then(backupState).catch(() => {});
-    ready.then(() => { cloudSync("start"); setInterval(() => cloudSync("timer"), 60000); }).catch(() => {});
+    ready.then(() => {
+      if (relay) return;  // the open tab does this
+      cloudSync("start"); setInterval(() => cloudSync("timer"), 60000);
+    }).catch(() => {});
     const nagSignIn = document.getElementById("webNagSignIn");
     if (nagSignIn) nagSignIn.onclick = () => typeof openSignIn === "function" && openSignIn(() => cloudSync("signin"),
       "Sign in so you don't lose your library: Citrello keeps a copy safe (stored in the EU) and brings it back on any computer.");

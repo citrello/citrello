@@ -219,15 +219,49 @@ def cloud_restore(raw):
     return n
 
 
+def _text_name(it):
+    return re.sub(r"[^\w\-]", "_", str(it.get("id"))) + ".txt"
+
+
+def _merge_text(mine, it, texts):
+    """The paper's text that the other copy has (Word found it) and this one doesn't."""
+    text = texts.get(_text_name(it))
+    if mine.get("fulltext") or not it.get("fulltext") or not isinstance(text, str):
+        return
+    folder, _ = _fulltext_files()
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, _text_name(mine)), "w", encoding="utf-8") as fh:
+        fh.write(text)
+    mine["fulltext"] = it["fulltext"]
+
+
+def same_as_copy(raw):
+    """Whether this library has nothing that the cloud copy doesn't (after a merge: no need to send it back)."""
+    import gzip
+    bundle, data = json.loads(gzip.decompress(raw).decode("utf-8")), library.load()
+    theirs = bundle.get("library") or {}
+
+    def what(d):
+        return ({json.dumps({k: v for k, v in it.items() if k != "free_tried"}, sort_keys=True)
+                 for it in (d.get("items") or []) + (d.get("checking") or [])},
+                sorted(d.get("projects") or []), {t["item"]["id"] for t in d.get("trash") or []})
+    return what(data) == what(theirs) and set(_fulltext_files()[1]) <= set(bundle.get("fulltext") or {})
+
+
 def _merge_checking(theirs, texts):
     """The papers Word is checking claims against (not in the library), with their text."""
     folder, _ = _fulltext_files()
     with library.editing() as data:
-        have = {it["id"] for it in data["items"] + (data.get("checking") or [])}
+        have = {it["id"]: it for it in data["items"] + (data.get("checking") or [])}
+        keys = {it["key"]: it for it in have.values()}
         for it in theirs.get("checking") or []:
-            if not isinstance(it, dict) or not isinstance(it.get("csl"), dict) or it.get("id") in have:
+            if not isinstance(it, dict) or not isinstance(it.get("csl"), dict):
                 continue
-            name = re.sub(r"[^\w\-]", "_", str(it.get("id"))) + ".txt"
+            mine = have.get(it.get("id")) or keys.get(it.get("key"))
+            if mine and not library.other_paper(mine["csl"], it["csl"]):
+                _merge_text(mine, it, texts)
+                continue
+            name = _text_name(it)
             if isinstance(texts.get(name), str):
                 os.makedirs(folder, exist_ok=True)
                 with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
@@ -236,7 +270,7 @@ def _merge_checking(theirs, texts):
 
 
 def cloud_merge(raw):
-    """Bring what Claude or ChatGPT did to the cloud copy while no tab was open (bridge/src/offline.js: adding
+    """Bring what Citrello for Word saved, or what Claude or ChatGPT did to the cloud copy while no tab was open (bridge/src/offline.js: adding
     references, putting them in projects, correcting, deleting and checking references) into this browser's library, keeping
     this browser's own changes. Returns the number of references added."""
     import gzip
@@ -276,10 +310,11 @@ def cloud_merge(raw):
                     if k in it:
                         mine[k] = it[k]
             if mine is None:
-                extra = {k: v for k, v in it.items() if k not in ("id", "key", "csl", "projects", "tags", "added", "source")}
+                extra = {k: v for k, v in it.items() if k not in ("id", "key", "csl", "projects", "tags", "added", "source", "fulltext")}
                 mine, created, _ = library.add_csl(data, it["csl"], source=it.get("source") or "connector", key=it.get("key"),
                                                    extra=extra)
                 added += created
+            _merge_text(mine, it, bundle.get("fulltext") or {})
             for p in it.get("projects") or []:
                 if p not in mine.setdefault("projects", []):
                     mine["projects"].append(p)
@@ -394,7 +429,7 @@ class WebHandler(app.Handler):
                 n = cloud_merge(self._body)
             except ValueError as e:
                 return self.send(400, {"error": str(e)})
-            return self.send(200, {"added": n})
+            return self.send(200, {"added": n, "same": same_as_copy(self._body)})
         if path == "/api/web/restore":
             try:
                 return self.send(200, {"items": restore(self._body)})
