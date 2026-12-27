@@ -113,7 +113,11 @@ def put_text(path, text, token, timeout=60):
             raise BridgeError(res["error_description"], getattr(r, "status", None), res["error"])
         return res
     except urllib.error.HTTPError as e:
-        raise BridgeError(f"Citrello server error ({e.code})", e.code) from e
+        try:
+            err = json.loads(e.read() or b"{}")
+        except ValueError:
+            err = {}
+        raise BridgeError(err.get("error_description") or f"Citrello server error ({e.code})", e.code, err.get("error")) from e
     except (urllib.error.URLError, OSError) as e:
         raise BridgeError("Can't reach the Citrello server. Check your internet connection.") from e
 

@@ -607,7 +607,9 @@ def _limit(url, timeout, body=None):
 
 def use_time_limits(urllib_part, request_module):
     """pyodide_http drops urlopen's timeout, so one server that never answers would hold up everything behind it (one
-    request at a time): pass it on, and say TimeoutError as Python does."""
+    request at a time): pass it on, and say TimeoutError as Python does. It also hands over "404: Not Found" pages as if
+    they were what was asked for (journals' styles were kept that way): an HTTPError, as in Python."""
+    import urllib.error
     send, urlopen, asked = urllib_part.send, urllib_part.urlopen, []
 
     def limited_send(request, *args, **kwargs):
@@ -622,7 +624,11 @@ def use_time_limits(urllib_part, request_module):
     def limited_urlopen(url, data=None, timeout=None, **kwargs):
         asked.append(timeout)
         try:
-            return urlopen(url, data, **kwargs)
+            r = urlopen(url, data, **kwargs)
+            status = getattr(r, "status", None) or 200
+            if status >= 400:
+                raise urllib.error.HTTPError(getattr(url, "full_url", url), status, f"HTTP {status}", r.headers, r)
+            return r
         finally:
             asked.pop()
     urllib_part.send = limited_send

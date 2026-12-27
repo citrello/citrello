@@ -262,7 +262,7 @@ def get_any(data, key_or_id):
     return get(data, key_or_id) or get({"items": data.get("checking") or []}, key_or_id)
 
 
-def add_checking(data, csl, key=None):
+def add_checking(data, csl, key=None, avoid=()):
     csl = core.trim_csl(dict(csl))
     kept = data.setdefault("checking", [])
     limit = time.time() - CHECKING_DAYS * 86400
@@ -272,13 +272,19 @@ def add_checking(data, csl, key=None):
         kept.remove(it)
         with contextlib.suppress(OSError):
             os.remove(os.path.join(HOME, "fulltext", it["id"] + ".txt"))
-    taken = {i["key"] for i in data["items"] + kept}
+    taken = {i["key"] for i in data["items"] + kept} | set(avoid)
     if not (key and KEY_OK_RE.match(key) and key not in taken):
         key = make_key(csl, taken)
     it = {"id": str(uuid.uuid4()), "key": key, "csl": csl, "projects": [], "tags": [], "added": _now(), "source": "word",
           "at": int(time.time())}
     kept.append(it)
     return it
+
+
+def other_paper(a, b):
+    """Whether two records under one key are surely different papers (an edited title or a corrected DOI alone isn't one)."""
+    da, db = core.norm_doi(a.get("DOI") or ""), core.norm_doi(b.get("DOI") or "")
+    return bool(da and db and da != db and core.norm(a.get("title") or "") != core.norm(b.get("title") or ""))
 
 
 def _same_record(a, b):

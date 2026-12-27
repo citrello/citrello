@@ -58,12 +58,21 @@ def style_info(path):
             "format": fmt.group(1) if fmt else "author-date"}
 
 
+def _is_style(path):
+    """Whether the file holds a citation style (the browser version once kept "404: Not Found" pages as styles)."""
+    try:
+        with open(path, "rb") as f:
+            return b"<style" in f.read(6000)
+    except OSError:
+        return False
+
+
 def list_styles():
     seen, out = set(), []
     for d in (_user_dir(), _bundled_dir()):
         if os.path.isdir(d):
             for f in sorted(os.listdir(d)):
-                if f.endswith(".csl") and f not in seen:
+                if f.endswith(".csl") and f not in seen and _is_style(os.path.join(d, f)):
                     seen.add(f)
                     info = style_info(os.path.join(d, f))
                     if info["format"] != "note":  # footnote styles are not supported
@@ -128,7 +137,7 @@ def style_path(style_id):
     style_id = re.sub(r"[^a-z0-9\-]", "", (style_id or DEFAULT_STYLE).lower().strip())
     for d in (_user_dir(), _bundled_dir()):
         p = os.path.join(d, style_id + ".csl")
-        if os.path.exists(p):
+        if _is_style(p):
             return _independent(p)
     os.makedirs(_user_dir(), exist_ok=True)
     p = os.path.join(_user_dir(), style_id + ".csl")
@@ -138,6 +147,8 @@ def style_path(style_id):
                                          headers={"User-Agent": "citrello/1.0"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 data = r.read()
+            if b"<style" not in data[:6000]:
+                continue
             with open(p, "wb") as f:
                 f.write(data)
             return _independent(p)
@@ -161,7 +172,7 @@ def install_style(style_id):
     info = style_info(path)
     for d in (_user_dir(), _bundled_dir()):
         own = os.path.join(d, sid + ".csl")
-        if os.path.exists(own) and own != path:
+        if _is_style(own) and own != path:
             mine = style_info(own)
             info = dict(mine, format="note" if mine["format"] == "note" else info["format"])
             break

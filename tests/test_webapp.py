@@ -3,6 +3,7 @@
 In the browser the same code runs in Pyodide; tests/test_web_app.py drives that end to end in Chromium and WebKit.
 """
 import json
+import urllib.error
 import urllib.parse
 import os
 
@@ -451,3 +452,48 @@ def test_online_requests_in_the_browser_keep_their_time_limit():
     assert seen[-1] == 115                                    # a whole library on a slow connection
     with pytest.raises(TimeoutError):
         req.urlopen("https://x.org/slow", timeout=8)
+
+    # it also hands over a "404: Not Found" page as an ordinary answer: an error, as in Python
+    part.send = lambda request, stream=False: types.SimpleNamespace(status=404, headers={}, read=lambda: b"404: Not Found", close=lambda: None)
+    part.urlopen = lambda url, *a, **k: part.send(types.SimpleNamespace(url=url, body=None, timeout=0))
+    webapp.use_time_limits(part, req)
+    with pytest.raises(urllib.error.HTTPError) as e:
+        req.urlopen("https://x.org/none.csl")
+    assert e.value.code == 404
+
+
+def test_a_journal_that_uses_another_ones_style(monkeypatch, tmp_path):
+    """Most journals' styles are a line saying whose rules they follow, kept in a folder of their own: the first address
+    says "404: Not Found". The browser version once kept that page as the style: such a file is fetched again."""
+    import io
+    import citeformat
+    monkeypatch.setattr(library, "HOME", str(tmp_path))
+    alias = (b'<?xml version="1.0"?><style xmlns="http://purl.org/net/xbiblio/csl"><info><title>Journal of Tests</title>'
+             b'<link href="http://www.zotero.org/styles/ieee" rel="independent-parent"/></info></style>')
+    asked = []
+
+    def urlopen(req, timeout=None):
+        asked.append(req.full_url)
+        return io.BytesIO(alias if "/dependent/" in req.full_url else b"404: Not Found")
+    monkeypatch.setattr(citeformat.urllib.request, "urlopen", urlopen)
+    (tmp_path / "styles").mkdir()
+    kept = tmp_path / "styles" / "journal-of-tests.csl"
+    kept.write_bytes(b"404: Not Found")
+    assert "journal-of-tests" not in [s["id"] for s in citeformat.list_styles()]
+    info = citeformat.install_style("journal-of-tests")
+    assert info["title"] == "Journal of Tests" and kept.read_bytes() == alias and len(asked) == 2
+    assert citeformat.style_path("journal-of-tests").endswith("ieee.csl") and len(asked) == 2  # kept from now on
+
+
+def test_one_key_for_two_papers_in_a_document():
+    """A document's own papers can have the keys of other papers in this library: each citation keeps its paper."""
+    import app as citrello
+    csl = lambda t, doi, y=2020: {"type": "article-journal", "title": t, "DOI": doi, "author": [{"family": "Li", "given": "A"}],  # noqa: E731
+                                  "issued": {"date-parts": [[y]]}}
+    one = {"key": "Li2020", "csl": csl("Parks at night", "10.5555/a")}
+    two = {"key": "Li2020", "csl": csl("Rivers by day", "10.5555/b")}
+    r = citrello.word_render("ieee", [{"items": [one]}, {"items": [two]}, {"items": [one, two]}])
+    assert r["citations"][:2] == ["[1]", "[2]"] and len(r["bibliography"]) == 2
+    assert "Parks at night" in r["bibliography"][0] and "Rivers by day" in r["bibliography"][1]
+    edited = {"key": "Li2020", "csl": csl("Parks at night, corrected", "10.5555/a")}  # the same paper, edited
+    assert len(citrello.word_render("ieee", [{"items": [one]}, {"items": [edited]}])["bibliography"]) == 1

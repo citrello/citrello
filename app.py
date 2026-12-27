@@ -528,6 +528,13 @@ def word_render(style_id, citations):
     stored in the document (a document from someone else's library still formats)."""
     data = library.load()
     items, groups = {}, []
+
+    def name(key, csl):  # the same key for another paper (somebody else's library, an older document): a paper of its own
+        k, n = key, 1
+        while k in items and library.other_paper(items[k], csl):
+            n += 1
+            k = f"{key}~{n}"
+        return k
     for c in citations[:2000]:
         group = []
         for it in (c.get("items") or [])[:50]:
@@ -535,9 +542,13 @@ def word_render(style_id, citations):
             if not key:
                 continue
             lib = library.get(data, key)
-            csl = (lib or {}).get("csl") or it.get("csl")
+            own = it.get("csl")
+            csl = (lib or {}).get("csl") or own
             if not isinstance(csl, dict):
                 continue
+            if isinstance(own, dict) and library.other_paper(csl, own):
+                csl = own
+            key = name(key, csl)
             items[key] = csl
             group.append({"key": key, "suppress": bool(it.get("suppress")), "locator": it.get("locator") or "",
                           "label": it.get("label") or "page"})
@@ -1699,7 +1710,8 @@ class Handler(BaseHTTPRequestHandler):
             b = self.json_body()
             try:
                 return self.send(200, sources.open_keep(str(b.get("doi", "")), b.get("library") is True,
-                                                        str(b.get("project") or "").strip()[:120] or None))
+                                                        str(b.get("project") or "").strip()[:120] or None,
+                                                        [str(k) for k in (b.get("avoid") or [])[:3000]]))
             except ValueError as e:
                 return self.send(400, {"error": str(e)})
         if path == "/api/sources/open-read":  # its free copy (the PDF is the body, if there is one): what Claude reads of it
