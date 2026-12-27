@@ -336,6 +336,12 @@
   .home-tiles.mini .home-tile b { font-size: 15px; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home-sec { --grp-ink: var(--lemon); } :root:not([data-theme="light"]) .home-sec.g2 { --grp-ink: var(--ok); } :root:not([data-theme="light"]) .home-sec.g3 { --grp-ink: var(--accent); } }
   .connline { display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--leaf-soft, #e6f1ea); border-radius: 12px; padding: 9px 14px; margin-bottom: 14px; }
+  .tryai { border: 1px solid var(--line); border-left: 4px solid var(--leaf); border-radius: 12px; padding: 12px 16px 4px; margin-bottom: 14px; background: var(--card, transparent); }
+  .tryai-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; } .tryai-top .link { text-decoration: none; }
+  .tryai-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .tryai-top + .tryai-row { margin-top: 8px; }
+  .tryai-row > span:last-child { display: flex; gap: 12px; align-items: center; flex: none; } .tryai-row i { font-style: normal; color: var(--muted); }
+  @media (max-width: 640px) { .tryai-row { flex-direction: column; align-items: flex-start; gap: 6px; } }
   .connline > span:last-child { display: flex; gap: 10px; align-items: center; flex: none; } .connline #connX { text-decoration: none; }
   .tour-resume { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--lemon-soft);
                  border-radius: 14px; padding: 12px 16px; margin: 12px 0 0; max-width: 1100px; }
@@ -614,6 +620,7 @@
     <div class="hmain">
     <div class="connline hidden" id="connLine" role="status"><span id="connLineText"></span><span><button class="primary" id="connImport">Import</button>
       <button class="link" id="connX" aria-label="Hide this" title="Hide this">✕</button></span></div>
+    <div class="tryai hidden" id="tryAI" role="region" aria-label="Try Citrello in your AI"></div>
     <div class="page-head home-head"><div><h1>Check and fix your paper</h1>
       <p class="hlead">Drop in your manuscript. Citrello reads every citation and reference, then you choose what to fix.</p></div></div>
     <div class="tour-resume hidden" id="tourResume"><span id="tourResumeText"></span>
@@ -4171,6 +4178,10 @@ async function arriveConnected() {
     renderAccount(a); renderSideConn(a); await refreshAcct(); renderSetup();
     if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("signin").catch(() => {});  // their library, when they have one
   }
+  if (AI_NAMES[CONNECTED[1]]) {  // what to ask it first, until they've asked something
+    try { localStorage.setItem(TRY_AI, JSON.stringify({ai: CONNECTED[1], email: a.email})); } catch {}
+    if (await drawTryAI()) return;
+  }
   const n = (await api("/api/library?q=&project=*")).items.length;
   connLine(n ? `<b>✓ ${ai} is connected</b> and can cite your ${n.toLocaleString()} reference${n === 1 ? "" : "s"}.`
     : `<b>✓ ${ai} is connected.</b> Import your library too, so your claims can be checked against your papers.`, !n);
@@ -4178,6 +4189,44 @@ async function arriveConnected() {
 function connLine(html, withImport) { $("connLineText").innerHTML = html; show("connImport", withImport); show("connLine"); }
 $("connImport").onclick = () => { goTab("library"); $("openImport").click(); };
 $("connX").onclick = () => show("connLine", false);
+// The first question for the AI just connected: opened in it, already typed, or copied. It stays on Home, also on later
+// visits, until the AI has used Citrello once (the account says so) or they close it.
+const TRY_AI = "citrelloTryAI";
+const TRY = {  // the words in [ ] are theirs to fill in
+  refs: ["Add these references to my Citrello library and tell me which have problems:", "[paste your references]"],
+  paper: ["Add this paper to my Citrello library:", "[paste its DOI or link]"],
+  topic: ["What do the papers in my Citrello library say about", "[your topic]"],
+  write: ["Write a paragraph citing only papers in my Citrello library, about", "[your topic]"],
+};
+const tryAIWho = () => { try { return JSON.parse(localStorage.getItem(TRY_AI) || "null"); } catch { return null; } };
+function endTryAI() { try { localStorage.removeItem(TRY_AI); } catch {} show("tryAI", false); }
+async function drawTryAI() {
+  const who = tryAIWho();
+  if (!who || !AI_NAMES[who.ai]) return false;
+  const a = await api("/api/account").catch(() => null);
+  if (!a || (a.signed_in && !a.account)) return false;  // no answer now: another time
+  if (!a.signed_in || a.email !== who.email) { show("tryAI", false); return false; }
+  if (a.account.used_ai || (!CONNECTED && !a.account.connectors)) { endTryAI(); return false; }  // used, or disconnected since
+  if (justConnected !== who.ai) { justConnected = who.ai; renderSetup(); }  // "Your setup" says the same
+  const n = (await api("/api/library?q=&project=*")).items.length, ai = AI_NAMES[who.ai];
+  $("tryAI").innerHTML = `<div class="tryai-top"><b>✓ ${ai} is connected. Try it now:</b><button class="link" id="tryX" aria-label="Hide this" title="Hide this">✕</button></div>` +
+    (n ? ["topic", "write", "refs"] : ["refs", "paper"]).map((k) => `<div class="tryai-row"><span>${esc(TRY[k][0])} <i>${esc(TRY[k][1])}</i></span>
+      <span><button class="link" data-try-copy="${k}">Copy</button><button data-try-open="${k}">Open in ${ai}</button></span></div>`).join("") +
+    (n ? "" : `<div class="tryai-row"><span>Or import your library, so ${ai} can cite your papers.</span><span><button class="link" id="tryImport">Import</button></span></div>`);
+  show("tryAI");
+  return true;
+}
+$("tryAI").onclick = async (e) => {
+  const b = e.target.closest("button"), who = tryAIWho(); if (!b) return;
+  if (b.id === "tryX") return endTryAI();
+  if (b.id === "tryImport") return $("connImport").click();
+  const text = TRY[b.dataset.tryCopy || b.dataset.tryOpen].join(" ");
+  if (b.dataset.tryOpen) { track("try_ai_open"); return openAI(who ? who.ai : "claude", text); }
+  try { await navigator.clipboard.writeText(text); b.textContent = "Copied ✓"; track("try_ai_copy"); } catch { toast("Couldn't copy. Select the sentence instead."); }
+};
+// back from Claude or ChatGPT: gone once it has used Citrello
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("tryAI").classList.contains("hidden")) drawTryAI().catch(() => {}); });
+if (IS_WEB && !CONNECTED && tryAIWho()) drawTryAI().catch(() => {});
 function maybeWelcome() {
   if (FROM_EXT && (status.welcome_done || status.signed_in)) {
     goTab("home"); toast("The Citrello extension is installed. Full texts: it gets your papers with your access.");
