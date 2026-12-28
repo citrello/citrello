@@ -630,3 +630,52 @@ def test_a_link_to_a_lost_picture_doesnt_stop_the_reading(tmp_path):
         rels = z.read("word/_rels/document.xml.rels").decode()
     assert re.search(r'<Relationship [^>]*Target="../NULL"[^>]*>', rels) and "External" not in rels
     docx.Document(out)
+
+
+def test_checking_again_asks_online_only_for_what_is_new(monkeypatch):
+    """A document checked again after a change: the references looked up before aren't asked for again, also when they
+    now hold the publisher's record; an answer that never came is asked for again."""
+    asked = []
+
+    def lookup(raw, typed, email=None):
+        asked.append(typed["title"])
+        if typed["title"] == "No answer":
+            return None, None, {"error": "No connection"}
+        return dict(typed, DOI="10.1/a", volume="7"), "crossref-search", {"doi_replaced": ("10.1/old", "10.1/a")}
+    monkeypatch.setattr(doccheck.core, "crossref_lookup", lookup)
+    paper = {"title": "Salt marsh recovery after coastal flooding", "author": [{"family": "Okafor", "given": "Ada"}], "issued": {"date-parts": [[2019]]}}
+    known = {}
+    first = doccheck._look_up("[3] Okafor 2019. Salt marsh recovery", paper, None, known)
+    assert doccheck._look_up("[5] Okafor 2019. Salt marsh recovery", paper, None, known) == first and len(asked) == 1  # only its number changed
+    first[0]["title"] = "changed by the check"                                      # what is kept isn't touched
+    csl, src, meta = doccheck._look_up("Okafor (2019). " + paper["title"], dict(paper, DOI="10.1/A", volume="7"), None, known)
+    assert len(asked) == 1 and csl["title"] == paper["title"] and src == "crossref-doi" and "doi_replaced" not in meta
+    other = dict(paper, title="Quantum sensors for deep mines", author=[{"family": "Lind", "given": "Bo"}], DOI="10.1/a")
+    doccheck._look_up("Lind 2001. Quantum sensors for deep mines", other, None, known)
+    assert len(asked) == 2                                                          # that DOI, but another paper: looked for
+    for _ in range(2):
+        doccheck._look_up("x", {"title": "No answer"}, None, known)
+    assert len(asked) == 4
+    doccheck._look_up("[3] Okafor 2019. Salt marsh recovery", paper, None, None)      # an ordinary check always asks
+    assert len(asked) == 5
+
+
+def test_a_managed_reference_that_isnt_anywhere_is_said(monkeypatch):
+    """A paper cited with a reference manager (or converted from an AI's typed list) that no registry knows: said, but
+    not when the second place has it, couldn't be asked, or it's a kind they don't list."""
+    core = doccheck.core
+    monkeypatch.setattr(core, "crossref_lookup", lambda raw, typed, email=None: (None, None, {}))
+    paper = {"type": "article-journal", "title": "Finches forecast the price of nickel", "author": [{"family": "Quill"}], "issued": {"date-parts": [[2023]]}}
+
+    def says(csl, elsewhere):
+        monkeypatch.setattr(core, "_found_elsewhere", lambda *a: elsewhere)
+        _, _, meta = doccheck._look_up("x", csl, None, {})
+        ref = {"number": 1, "raw": doccheck._raw(csl), "source": "zotero", "csl": csl, "typed": csl, "meta": meta}
+        core.assess_references([ref])
+        return any("Not found online" in c["text"] for c in ref["checks"])
+    assert says(paper, False)
+    assert not says(paper, True) and not says(paper, None) and not says(dict(paper, type="report"), False)
+    for error, said in (("HTTP Error 503", True), ("offline", False)):  # no answer for this one: said too
+        ref = {"number": 1, "raw": doccheck._raw(paper), "source": "zotero", "csl": paper, "typed": paper, "meta": {"error": error}}
+        core.assess_references([ref])
+        assert any("Could not be checked online" in c["text"] for c in ref["checks"]) is said

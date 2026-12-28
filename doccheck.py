@@ -11,6 +11,7 @@ document; otherwise uses the typed reference list. Then:
 and can add every reference to the Citrello library.
 """
 import base64
+import copy
 import html
 import json
 import re
@@ -466,8 +467,43 @@ def _duplicates(refs):
     return list(groups.values())
 
 
-def check(path, offline=False, email=None, progress=None):
-    """The full report for one .docx."""
+PAPERS = ("article-journal", "article-magazine", "paper-conference", "chapter")  # what the registries would know
+
+
+def _ask(raw, typed, email):
+    """core.crossref_lookup; for a paper cited with a reference manager that it doesn't know, a second place is asked
+    too, and only when neither has it is it "not found" (meta["nowhere"]). Typed references say that already."""
+    csl, src, meta = core.crossref_lookup(raw, typed, email)
+    if not csl and not meta and typed.get("type") in PAPERS and typed.get("title") and core._found_elsewhere(raw, typed, email) is False:
+        meta = {"nowhere": True}
+    return csl, src, meta
+
+
+def _look_up(raw, typed, email, known):
+    """core.crossref_lookup, asking online only for what `known` (the lookups of an earlier check) doesn't have: the same
+    reference as it was, or one that now holds the publisher's record of its DOI."""
+    if known is None:
+        return _ask(raw, typed, email)
+    same = json.dumps([re.sub(r"^\s*[\[(]?\d+[\]).]*\s+", "", raw), typed], sort_keys=True, default=str)
+    if same in known:
+        return copy.deepcopy(known[same])
+    doi = core.norm_doi(typed.get("DOI")) if typed.get("DOI") else ""
+    if doi and ("doi", doi) in known:
+        csl, src, meta = copy.deepcopy(known[("doi", doi)])
+        if not core.doi_points_elsewhere(csl, typed, raw, meta):
+            return csl, src, meta
+    csl, src, meta = _ask(raw, typed, email)
+    if not (meta or {}).get("error"):  # no answer: asked again the next time
+        known[same] = copy.deepcopy((csl, src, meta))
+        if csl and csl.get("DOI"):  # what this DOI is, without what was wrong with the reference
+            known[("doi", core.norm_doi(csl["DOI"]))] = copy.deepcopy((csl, "crossref-doi" if src == "crossref-search" else src, {
+                k: v for k, v in (meta or {}).items() if k not in ("doi_cleaned", "doi_replaced", "right_doi", "title_not_found")}))
+    return csl, src, meta
+
+
+def check(path, offline=False, email=None, progress=None, known=None):
+    """The full report for one .docx. known: a dict that keeps what was looked up online, so that checking the document
+    again after a change only looks for what is new."""
     say = progress or (lambda *a: None)
     citation_issues, refs = [], []
     is_pdf = path.lower().endswith(".pdf")
@@ -598,7 +634,7 @@ def check(path, offline=False, email=None, progress=None):
             continue
         typed = core.parse_reference(r["raw"]) if r.get("typed_text") else r["typed"]
         try:
-            csl, src, meta = core.crossref_lookup(r["raw"], typed, email)
+            csl, src, meta = _look_up(r["raw"], typed, email, known)
             failures = 0
         except ConnectionError:
             offline = True

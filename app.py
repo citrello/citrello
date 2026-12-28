@@ -249,7 +249,12 @@ def use_report(cid, report):
     return True
 
 
-def start_check(name, data, run_now=True):
+LOOKED = {}  # what the last document's check looked up online: checking it again after a change asks only for what is new
+
+
+def start_check(name, data, run_now=True, again=False):
+    if not again:
+        LOOKED.clear()
     cid = secrets.token_hex(6)
     folder = os.path.join(checks_dir(), cid)
     os.makedirs(folder, exist_ok=True)
@@ -267,7 +272,7 @@ def start_check(name, data, run_now=True):
 
     def run():
         try:
-            state["report"] = doccheck.check(path, False, load_config().get("email"), progress)
+            state["report"] = doccheck.check(path, False, load_config().get("email"), progress, LOOKED)
             state["state"] = "done"
             save_check(cid)
         except Exception as e:
@@ -977,6 +982,10 @@ class Handler(BaseHTTPRequestHandler):
                                              bool(b.get("newsletter")), bool(b.get("terms")), found)
             elif action == "google":
                 bridge_client.google_sign_in(str(b.get("credential", "")), bool(b.get("newsletter")), bool(b.get("terms")), found)
+            elif action == "word-google":  # the Word panel: signed in with Google in the browser
+                r = bridge_client.word_sign_in(str(b.get("secret", "")), str(b.get("code", "")), found or "word")
+                if r and (r.get("waiting") or r.get("code")):
+                    return self.send(200, r)
             elif action == "ticket":
                 r = bridge_client.ticket_sign_in(str(b.get("ticket", "")), str(b.get("key", "")))
                 if r.get("already"):
@@ -1002,7 +1011,8 @@ class Handler(BaseHTTPRequestHandler):
     def count_request(self, method, path):
         if not getattr(self, "_counted", False):
             self._counted = True
-            count_use(usage.feature_for(method, path))
+            if self.headers.get("X-Again") != "1":  # checked again by itself after a change: not another use
+                count_use(usage.feature_for(method, path))
 
     def right_host(self):
         """The page must have been opened as this computer's own address: a web site whose name was pointed at this
@@ -1596,7 +1606,7 @@ class Handler(BaseHTTPRequestHandler):
             elif not data.startswith(b"PK"):
                 return self.send(400, {"error": "Choose a Word document (.docx) or a PDF. For LaTeX, use LaTeX and Overleaf below."})
             # from citrello.app's checker: its results come next (/report), so the paper isn't checked twice
-            cid = start_check(name, data, self.headers.get("X-Results-Follow") != "1")
+            cid = start_check(name, data, self.headers.get("X-Results-Follow") != "1", self.headers.get("X-Again") == "1")
             out = {"id": cid}
             if self.headers.get("X-Look") == "1":  # the Word add-in: what kind of document is it, before the check
                 try:
@@ -1681,6 +1691,8 @@ class Handler(BaseHTTPRequestHandler):
                 words = fulltext.attach(r["key"], fulltext.clean(str(b["text"])), "page")["words"]
                 r = dict(r, status="text", changed=True, words=words)
             return self.send(200, r)
+        if path == "/api/word-addin/texts":  # the Word add-in: which of the document's papers have their text here
+            return self.send(200, {"status": sources.word_texts([p for p in self.json_body().get("papers") or [] if isinstance(p, dict)][:2000])})
         if path == "/api/word-addin/claim-item":  # the Word add-in: what Claude reads for the citation clicked
             b = self.json_body()
             return self.send(200, sources.word_claim_item(str(b.get("paragraph", ""))[:20000], b.get("at", 0),

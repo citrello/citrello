@@ -861,8 +861,6 @@
           <div class="sr-ctl"><label class="switch"><input type="checkbox" id="acctNewsIn" aria-label="Feature news"><i></i></label></div></div>
         <details class="set-more"><summary>Signed-in computers and browsers</summary><div id="acctDevices" class="small"></div></details>
       </div>
-      <div class="set-row"><div class="sr-text"><b>Anonymous usage count</b><span>Which features are used, and the app version, once a day. Never your references, documents or anything you type.</span></div>
-        <div class="sr-ctl"><label class="switch"><input type="checkbox" id="usageStats" aria-label="Anonymous usage count"><i></i></label></div></div>
       <div id="acctMsg"></div>
     </div>
 
@@ -1071,7 +1069,7 @@
     </div>
     <div id="wMsg"></div>
     <button class="link skip desktop-only" id="wSkip">Skip for now</button>
-    <p class="fine desktop-only">Citrello sends an anonymous daily count (app version and system, no email or library) so we know how many people use it. You can turn it off in Settings. <a href="https://citrello.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+    <p class="fine desktop-only">Citrello sends an anonymous daily count (app version and system, no email or library) so we know how many people use it. <a href="?counts=off">Turn it off</a>. <a href="https://citrello.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
   </div></div>
 </div>
 <dialog class="guide small-dlg" id="ovlDlg" aria-labelledby="ovlTitle">
@@ -1181,7 +1179,6 @@ async function loadStatus() {
   $("updCurrent").textContent = status.version;
   show("mSetup", !status.configured); show("mOut", status.configured && !status.connected); show("mIn", status.connected);
   $("who").textContent = status.name || "";
-  $("usageStats").checked = status.usage_stats;
 }
 async function loadStyles() {
   const r = await api("/api/styles"); styles = r.styles;
@@ -4335,10 +4332,11 @@ document.addEventListener("click", async (e) => {  // the empty library: import,
 $("wFinish").onclick = () => { track("welcome_finish"); closeWelcome(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("welcome").classList.contains("hidden")) closeWelcome(); });
 
-$("usageStats").onchange = async () => {
-  await post("/api/config", {usage_stats: $("usageStats").checked ? "on" : "off"});
-  toast($("usageStats").checked ? "Thanks: the anonymous count is on" : "The anonymous count is off");
-};
+if (/[?&]counts=(on|off)\b/.test(location.search)) (async () => {  // the links on the privacy page
+  const to = /[?&]counts=off\b/.test(location.search) ? "off" : "on";
+  await post("/api/config", {usage_stats: to});
+  toast(`The anonymous counts are ${to} in this browser`);
+})().catch(() => {});
 
 // ---------- Home and the guided tours ----------
 // Each tour is a list of steps on the real screen: a spotlight on what to click, and a bubble that says what to do.

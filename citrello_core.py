@@ -1346,6 +1346,10 @@ def assess_references(refs):
                 add("check", "Not found online; the details were read from your text")
             if not c.get("title") or (not c.get("author") and not year_of(c)) and not is_law:
                 add("problem", "Key details (title, author or year) could not be read")
+        elif meta.get("nowhere"):  # cited with a reference manager: its details may be real, or made up by an AI
+            add("check", "Not found online: check that this paper exists")
+        elif meta.get("error", "offline") != "offline":  # (offline: the whole report says it)
+            add("check", "Could not be checked online just now; check again later")
         if not c.get("DOI") and not is_law and c.get("type") not in NO_DOI_TYPES:
             add("check", "No DOI")
         published = r["source"] == "crossref-doi" and c.get("type") in ("article-journal", "paper-conference", "chapter", "book")

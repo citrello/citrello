@@ -10,7 +10,7 @@ computer and sent once a day, in a separate request WITHOUT the install ID, so t
 day's totals and can't tell whose they are. Only names from FEATURES are counted; never what was imported, checked
 or typed.
 
-Turn both off in Settings (or set CITRELLO_NO_USAGE=1).
+Turn both off with the link on the privacy page (or set CITRELLO_NO_USAGE=1).
 """
 import json
 import os

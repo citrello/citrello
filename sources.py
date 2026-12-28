@@ -12,4 +12,4 @@ def _missing(*args, **kwargs):
     raise ValueError(WHY)
 
 
-check = ai_items = library_candidates = open_candidates = open_read = open_keep = word_paper_text = word_claim_item = _missing
+check = ai_items = library_candidates = open_candidates = open_read = open_keep = word_paper_text = word_texts = word_claim_item = _missing

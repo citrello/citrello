@@ -147,6 +147,13 @@ def google_sign_in(credential, newsletter=False, terms=False, found=""):
         "credential": credential, "newsletter": bool(newsletter), "terms": bool(terms), "from": found, **_device()}))
 
 
+def word_sign_in(secret, code="", found=""):
+    """The Word panel's "Continue with Google": the browser signs in, and the panel, which made `secret`, asks until it's
+    done. {"waiting": True}, {"code": True} (the browser is on another network: type the code it shows), or signed in."""
+    res = api("POST", "/api/auth/word/take", {"secret": secret, "code": code, "from": found, **_device()})
+    return res if res.get("waiting") or res.get("code") else _signed_in(res)
+
+
 def ticket_sign_in(ticket, key=""):
     """Signs in with the ticket of the page where they connected Claude or ChatGPT ("Allow and open Citrello").
     `key`: what that page left in this browser (a cookie), so that the link works in no other browser.
