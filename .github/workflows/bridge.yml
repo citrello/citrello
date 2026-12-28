@@ -125,13 +125,13 @@ jobs:
           node-version: 22
       - run: npm ci
         if: steps.ready.outputs.go == 'true'
-      - name: Find or create the database
+      - name: Find the database
         if: steps.ready.outputs.go == 'true'
         run: |
           find_id() { npx wrangler d1 list --json | jq -r '.[] | select(.name=="citrello") | .uuid'; }
           ID=$(find_id)
-          if [ -z "$ID" ]; then npx wrangler d1 create citrello; ID=$(find_id); fi
-          test -n "$ID"
+          # never make a new one here: an empty database in place of the real one would look like every account is gone
+          if [ -z "$ID" ]; then echo "::error::The database wasn't found. Nothing was deployed."; exit 1; fi
           sed -i "s/00000000-0000-0000-0000-000000000000/$ID/" wrangler.toml
       - name: Update the database tables
         if: steps.ready.outputs.go == 'true'
