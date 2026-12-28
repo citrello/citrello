@@ -518,7 +518,7 @@
   .update .grow { flex: 1; min-width: 200px; }
   .update .bar { flex-basis: 100%; margin-top: 2px; }
   /* welcome */
-  .overlay { position: fixed; inset: 0; background: rgba(15, 23, 48, .55); display: grid; place-items: center; z-index: 10; padding: 16px; }
+  .overlay { position: fixed; inset: 0; background: rgba(15, 23, 48, .55); display: grid; place-items: center; z-index: 30; padding: 16px; }
   .welcome { background: var(--card); color: var(--ink); border-radius: 22px; max-width: 560px; width: 100%; max-height: calc(100vh - 32px); overflow: auto;
              box-shadow: 10px 10px 0 var(--lemon); border: 2px solid var(--cobalt); }
   .welcome .wtiles { height: 26px; border-radius: 20px 20px 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231d3f8f'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23f6d646'/%3E%3Cpath d='M32 6c6 8 6 14 0 18c-6-4-6-10 0-18zM32 58c6-8 6-14 0-18c-6 4-6 10 0 18zM6 32c8-6 14-6 18 0c-4 6-10 6-18 0zM58 32c-8-6-14-6-18 0c4 6 10 6 18 0z' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%233e7b4f'/%3E%3C/svg%3E") repeat-x left center/26px 26px #1d3f8f; }
@@ -533,9 +533,13 @@
   .welcome .skip { margin-top: 14px; }
   .welcome .wlead { margin: 0; font-size: 16px; }
   .welcome .wgift { background: var(--lemon-soft); color: var(--cobalt); font-weight: 700; padding: 1px 8px; border-radius: 8px; white-space: nowrap; }
-  .welcome .wtick, #signinDlg .wtick { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin-top: 10px; line-height: 1.4; }
-  .welcome .wtick input, #signinDlg .wtick input { margin-top: 3px; flex: none; }
-  .welcome .wgoogle, #signinDlg .wgoogle { min-height: 44px; margin: 4px 0 0; cursor: pointer; }
+  /* signing up: the tick, then the buttons it goes with, all one width (Google's button is 400 at most) */
+  #welcome .welcome { max-width: 480px; } #welcome .wbody { padding: 24px 38px 26px; }
+  .wtick { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.4; background: var(--sky); border-radius: 14px; padding: 12px 14px; margin: 18px 0 14px; cursor: pointer; }
+  .wtick input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--cobalt); }
+  .wgoogle { min-height: 44px; cursor: pointer; }
+  input.wmail { display: block; width: 100%; height: 48px; border-radius: 14px; padding: 0 16px; margin: 0 0 10px; } button.wgo { width: 100%; min-height: 48px; border-radius: 99px; }
+  @media (max-width: 480px) { #welcome .wbody { padding: 20px 20px 22px; } #welcome h1 { font-size: 29px; } }
   .mapintro { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: center; margin: 10px 0 4px; }
   .mapintro svg { width: 240px; height: 166px; background: #0f1c45; border-radius: 16px; }
   .mapintro ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
@@ -553,7 +557,7 @@
   .fixbox h3 { color: var(--leaf); margin: 0 0 8px; } .fixbox ul.fixdo { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; }
   .fixbox ul.fixdo li::before { content: "✓ "; color: var(--leaf); font-weight: 800; } .fixbox .you { font-size: 13.5px; color: var(--muted); margin: 4px 0 10px; }
   .wterms { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
-  .welcome .wor, #signinDlg .wor { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0 4px; }
+  .welcome .wor, #signinDlg .wor { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 12px 0; }
   .wor::before, .wor::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
   .welcome .wlook { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
   .welcome .wnext { background: var(--sky, #eef3ff); border-radius: 14px; padding: 14px 16px; margin: 14px 0 4px; }
@@ -1034,18 +1038,13 @@
   <div class="welcome"><div class="wtiles" aria-hidden="true"></div><div class="wbody">
     <div id="wStart">
       <h1 id="wTitle">Create your free account</h1>
-      <p class="wlead" id="wLead"><span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote, with Claude.</p>
-      <ul class="perks">
-        <li><b>Check and fix a paper</b>: made-up and retracted references, wrong details, any citation style.</li>
-        <li><b>Your library, safe in your account</b>, and in Word, ChatGPT and Claude.</li>
-      </ul>
+      <p class="wlead" id="wLead"><span class="wgift">100 free credits</span> to check that your sources say what you wrote. Your library is kept safe, and follows you to Word, Claude and ChatGPT.</p>
+      <label class="wtick"><input type="checkbox" id="wNews"><span>Send me new features and tips on research with AI, a few times a year. <span class="muted">Optional</span></span></label>
       <div id="wGoogleBox" class="hidden"><div id="wGoogleWrap" class="wgoogle"><div id="wGoogle"></div></div>
-        <div class="wor"><span>or with your email</span></div></div>
-      <div class="wrow"><input type="email" id="wEmail" placeholder="you@university.edu" autocomplete="email" aria-label="Your email">
-        <button class="primary" id="wSend">Email me a code</button></div>
-      <label class="wtick"><input type="checkbox" id="wNews"><span>Email me about new features and tips on research with AI (a few times a year). <span class="muted">Optional</span></span></label>
-      <p class="wterms">By continuing, you agree to Citrello’s <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a> and <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>
-      <p class="small muted" style="margin:6px 0 0">No password. Already have an account? The same buttons sign you in.</p>
+        <div class="wor"><span>or</span></div></div>
+      <input type="email" class="wmail" id="wEmail" placeholder="you@university.edu" autocomplete="email" aria-label="Your email">
+      <button class="primary wgo" id="wSend">Continue with email</button>
+      <p class="wterms">By continuing, you agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a> and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>. New or not, the same buttons work.</p>
       <div class="web-only wlook"><button class="link" id="wWebStart">Just looking? Try it without an account</button>
         <span class="small muted">(your library then stays only in this browser)</span></div>
     </div>
@@ -1085,19 +1084,19 @@
 </dialog>
 <dialog class="guide small-dlg" id="signinDlg" aria-labelledby="siTitle">
   <div class="g-head"><h2 id="siTitle">Sign in to Citrello</h2><button class="link" id="siClose" aria-label="Close">✕</button></div>
-  <p class="muted" id="siLead">Claude checks your citations through your free Citrello account: 10 citations a month.</p>
+  <p class="muted" id="siLead">Claude checks your citations through your free Citrello account.</p>
   <div id="siStep1">
+    <label class="wtick"><input type="checkbox" id="siNews"><span>Send me new features and tips on research with AI, a few times a year. <span class="muted">Optional</span></span></label>
     <div id="siGoogleBox" class="hidden"><div id="siGoogleWrap" class="wgoogle"><div id="siGoogle"></div></div>
-      <div class="wor"><span>or with your email</span></div></div>
-    <label class="field">Your email<input type="email" id="siEmail" autocomplete="email" placeholder="you@university.edu"></label>
-    <label class="wtick"><input type="checkbox" id="siNews"><span>Email me about new features and tips on research with AI. <span class="muted">Optional</span></span></label>
-    <p class="wterms">By continuing, you agree to Citrello’s <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a> and <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>
-    <div class="row" style="margin-top:12px"><button class="primary" id="siSend">Email me a code</button></div></div>
+      <div class="wor"><span>or</span></div></div>
+    <input type="email" class="wmail" id="siEmail" autocomplete="email" placeholder="you@university.edu" aria-label="Your email">
+    <button class="primary wgo" id="siSend">Continue with email</button>
+    <p class="wterms">By continuing, you agree to the <a href="https://citrello.app/terms" target="_blank" rel="noopener">terms</a> and the <a href="https://citrello.app/privacy" target="_blank" rel="noopener">privacy policy</a>. New or not, the same buttons work.</p></div>
   <div id="siStep2" class="hidden"><p id="siSent"></p>
     <label class="field">The 6-digit code<input type="text" id="siCode" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></label>
     <div class="row"><button class="primary" id="siVerify">Sign in</button><button class="link" id="siBack">Use a different email</button></div></div>
   <div id="siMsg"></div>
-  <p class="small muted" style="margin-top:12px">No password. New here? The same buttons make your free account, with 100 free credits.</p>
+  <p class="small muted" style="margin-top:12px">A new account is free and starts with 100 credits.</p>
 </dialog>
 <dialog class="guide small-dlg" id="proDlg" aria-labelledby="proTitle">
   <div class="g-head"><h2 id="proTitle">Plans</h2><button class="link" id="proClose" aria-label="Close">✕</button></div>
@@ -1594,7 +1593,7 @@ async function mountGoogle(p, then) {
       loadGsi.ready = true;
     }
     const slot = $(p + "Google"); slot.innerHTML = "";
-    google.accounts.id.renderButton(slot, {theme: "outline", size: "large", text: "continue_with", shape: "pill", width: 300, logo_alignment: "left"});
+    google.accounts.id.renderButton(slot, {theme: "outline", size: "large", text: "continue_with", shape: "pill", width: Math.min(400, $(p + "Email").offsetWidth || 300), logo_alignment: "left"});
     show(p + "GoogleBox");
   } catch { show(p + "GoogleBox", false); }  // no Google: the email code works as always
 }
@@ -4276,7 +4275,7 @@ function maybeWelcome() {
   if (status.welcome_done || status.signed_in || FROM_WORD || FROM_CHECKER) return;  // arriving from Word or the checker: their paper first
   if (FROM_EXT) {
     $("wTitle").textContent = "The extension is installed";
-    $("wLead").innerHTML = 'Last step: your free Citrello account, with <span class="wgift">🎁 100 free credits</span> to check that your sources say what you wrote.';
+    $("wLead").innerHTML = 'Last step: your free Citrello account, with <span class="wgift">100 free credits</span> to check that your sources say what you wrote.';
   }
   show("welcome"); setTimeout(() => $("wEmail").focus({preventScroll: true}), 50);  // (no jump: the screen stays where it is)
   mountGoogle("w", welcomeSignedIn); track("signup_shown");
