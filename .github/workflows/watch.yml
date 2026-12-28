@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
+    inputs:
+      test_email:
+        description: "Send one test email"
+        type: boolean
+        default: false
 
 concurrency: watch
 
@@ -33,4 +38,5 @@ jobs:
       - run: python3 .github/scripts/watch.py
         env:
           GH_TOKEN: ${{ github.token }}
+          TEST_EMAIL: ${{ inputs.test_email }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || secrets.RESEND_API_KEY_CITRELLO }}

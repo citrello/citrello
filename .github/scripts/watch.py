@@ -87,6 +87,9 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         selftest()
         sys.exit()
+    if os.environ.get("TEST_EMAIL") == "true":
+        send("Test: Citrello's alerts work", "This is only a test. You'll get an email like this if Citrello stops working, and another when it's back. Nothing to do now.")
+        print("Test email sent.")
     bad = problems()
     for what, url, why in bad:
         print(f"::error::{what}: {why} ({url})")
