@@ -1,6 +1,7 @@
 // Runs Citrello's own Python code in the browser (Pyodide), so the paper never leaves the visitor's computer.
 // Only reference lookups go out (to Crossref and doi.org), as in the app.
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+// the site's own copy, put there by packaging/build_web_check.py
+const PYODIDE = new URL("/engine/0.27.7/", self.location).href;
 importScripts(PYODIDE + "pyodide.js");
 
 let py = null;

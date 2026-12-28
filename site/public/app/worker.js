@@ -2,7 +2,8 @@
 // The page sends each API request here; webapp.py answers it with the desktop app's own code. The library lives in
 // /home/web, which is kept in the browser's own storage (IndexedDB), so it never leaves this computer.
 // Only reference lookups go out (Crossref, doi.org, the CSL style repository), as in the desktop app.
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+// the site's own copy, put there by packaging/build_web_check.py
+const PYODIDE = new URL("/engine/0.27.7/", self.location).href;
 importScripts(PYODIDE + "pyodide.js");
 
 // The Word add-in (citrello.app/word) runs this same engine with its own storage, and isn't the connector's device

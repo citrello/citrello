@@ -104,7 +104,8 @@ count anonymous feature use (turn it off in Settings). There is no other trackin
 
 ## Development
 The web app is Citrello's Python running in the browser (Pyodide). `ui.html` is the interface; `app.py` answers its
-requests (in the browser through `webapp.py`).
+requests (in the browser through `webapp.py`). The build puts Pyodide itself in `site/public/engine`, so the site needs no other
+service to open.
 ```
 pip install python-docx citeproc-py pypdf pybtex pytest playwright
 pytest -q                                   # unit tests
