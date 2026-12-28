@@ -359,6 +359,11 @@
   }
   const seen = (info) => ({ "X-Saved-At": String(info.saved_at || ""), "X-From": info.device || "" });
   async function cloudRestore(sess, info) {
+    const home = (on) => { window.citrelloWeb.fetching = on; if (typeof renderHomeLib === "function") renderHomeLib().catch(() => {}); };
+    home(true);  // Home says the library is on its way, not that it's empty
+    try { return await cloudFetch(sess, info); } finally { home(false); }
+  }
+  async function cloudFetch(sess, info) {
     const r = await cloudCall(sess, "GET", "/api/cloud/data");
     if (!r.ok) throw new Error("The cloud copy couldn't be downloaded.");
     const res = await fetch("/api/web/cloud-restore", { method: "POST", headers: seen(info), body: await r.arrayBuffer() });
@@ -372,7 +377,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && askLater) { askLater = false; cloudSync("visible"); } });
   async function cloudSync(why) {
     if (cloudOff()) return;
-    while (cloudBusy && why === "word") await new Promise((r) => setTimeout(r, 300));  // (its answer is waited for)
+    while (cloudBusy && (why === "word" || why === "arrive")) await new Promise((r) => setTimeout(r, 300));  // (its answer is waited for)
     if (cloudBusy) { cloudAgain = true; return; }  // e.g. signing in while one runs: right after it, not a minute later
     cloudBusy = true;
     try {

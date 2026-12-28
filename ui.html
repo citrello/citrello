@@ -1844,8 +1844,9 @@ async function renderHomeLib() {
   const box = $("homeLib"); if (!box) return;
   const d = await api("/api/library?q=&project=*");
   const n = d.items.length, ft = d.items.filter((i) => i.fulltext).length;
-  box.innerHTML = `<div class="hl-top"><div><b>Your library</b><span>${n.toLocaleString()} reference${n === 1 ? "" : "s"}${n ? ` · ${ft.toLocaleString()} with full text` : ""}</span></div>
-      <button class="primary" id="homeImport">${n ? "Import more" : "Import"}</button></div>
+  const coming = !n && window.citrelloWeb && window.citrelloWeb.fetching;  // from the account's cloud copy, just signed in
+  box.innerHTML = `<div class="hl-top"><div><b>Your library</b><span>${coming ? "Getting your library…" : `${n.toLocaleString()} reference${n === 1 ? "" : "s"}${n ? ` · ${ft.toLocaleString()} with full text` : ""}`}</span></div>
+      ${coming ? "" : `<button class="primary" id="homeImport">${n ? "Import more" : "Import"}</button>`}</div>
     <p class="small muted" style="margin:4px 0 0">From Zotero, Mendeley, EndNote, .bib or .ris</p>
     ${IS_WEB ? `<button class="hl-ovl" id="homeOverleaf"><b>Writing in Overleaf?</b><span>Your .bib, kept up to date →</span></button>` : ""}`;
 }
@@ -2050,6 +2051,7 @@ async function loadLibrary() {
   $("projectList").innerHTML = lib.projects.map((x) => `<option value="${esc(x)}">`).join("");
   $("libPath").textContent = lib.path;
   $("navCount").textContent = lib.total || "";
+  if (!$("tab-home").classList.contains("hidden")) renderHomeLib().catch(() => {});  // the same number there
   renderProjects();
   $("libTitle").textContent = sel === "*" ? "Library" : sel === "-" ? "References without a project" : sel;
   const relOf = (i) => i.reliability || "complete";
@@ -4217,7 +4219,10 @@ async function arriveConnected() {
   else {
     post("/api/config", {welcome_done: "1"}).catch(() => {});
     renderAccount(a); renderSideConn(a); await refreshAcct(); renderSetup();
-    if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("signin").catch(() => {});  // their library, when they have one
+    connLine(`<b>✓ ${ai} is connected.</b>`, false);
+    // their library, when they have one: signing in has started fetching it, and what follows depends on it
+    if (window.citrelloWeb && window.citrelloWeb.cloudSync) await window.citrelloWeb.cloudSync("arrive").catch(() => {});
+    show("connLine", false);
   }
   if (AI_NAMES[CONNECTED[1]]) {  // what to ask it first, until they've asked something
     try { localStorage.setItem(TRY_AI, JSON.stringify({ai: CONNECTED[1], email: a.email})); } catch {}
