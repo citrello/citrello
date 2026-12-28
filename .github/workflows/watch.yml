@@ -1,0 +1,36 @@
+name: Is Citrello working?
+
+# Every ten minutes (GitHub may start it later): do the website and the server answer? Emails the owner when they stop and
+# when they're back. The same as .github/scripts/watch.py by hand. Uses the secrets RESEND_API_KEY and PRIVATE_REPO_TOKEN
+# (where the owner's address is) of bridge.yml.
+on:
+  schedule:
+    - cron: "4,14,24,34,44,54 * * * *"
+  workflow_dispatch:
+
+concurrency: watch
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The owner's address
+        env:
+          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: |
+          TO=$(curl -sf --retry 2 -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
+            https://api.github.com/repos/citrello/citrello-private/contents/parts/bridge/wrangler.toml | sed -n 's/^WELCOME_REPLY_TO = "\(.*\)".*/\1/p') || true
+          if [ -n "$TO" ]; then echo "::add-mask::$TO"; echo "WATCH_TO=$TO" >> "$GITHUB_ENV"; else echo "::warning::No address to email."; fi
+      - run: python3 .github/scripts/watch.py --selftest
+      - run: python3 .github/scripts/watch.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || secrets.RESEND_API_KEY_CITRELLO }}
