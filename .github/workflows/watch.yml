@@ -1,42 +1,37 @@
-name: Is Citrello working?
+name: Deploy the check that Citrello is working
 
-# Every ten minutes (GitHub may start it later): do the website and the server answer? Emails the owner when they stop and
-# when they're back. The same as .github/scripts/watch.py by hand. Uses the secrets RESEND_API_KEY and PRIVATE_REPO_TOKEN
-# (where the owner's address is) of bridge.yml.
+# Puts the small Worker that asks the website and the server every five minutes whether they answer, and emails the owner
+# when they don't, on Cloudflare. By hand (Actions → Run workflow). Its code is private; the secrets are bridge.yml's.
 on:
-  schedule:
-    - cron: "4,14,24,34,44,54 * * * *"
   workflow_dispatch:
-    inputs:
-      test_email:
-        description: "Send one test email"
-        type: boolean
-        default: false
 
 concurrency: watch
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
-  watch:
+  deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bridge
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || secrets.RESEND_API_KEY_CITRELLO }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: The owner's address
-        env:
-          TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: |
-          TO=$(curl -sf --retry 2 -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
-            https://api.github.com/repos/citrello/citrello-private/contents/parts/bridge/wrangler.toml | sed -n 's/^WELCOME_REPLY_TO = "\(.*\)".*/\1/p') || true
-          if [ -n "$TO" ]; then echo "::add-mask::$TO"; echo "WATCH_TO=$TO" >> "$GITHUB_ENV"; else echo "::warning::No address to email."; fi
-      - run: python3 .github/scripts/watch.py --selftest
-      - run: python3 .github/scripts/watch.py
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TEST_EMAIL: ${{ inputs.test_email }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY || secrets.RESEND_API_KEY_CITRELLO }}
+      - uses: ./.github/actions/private-parts
+        with:
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --test tests/watch.test.mjs
+      - run: npx wrangler deploy --config outside/wrangler.toml
+      - run: printf '%s' "$RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY --config outside/wrangler.toml
