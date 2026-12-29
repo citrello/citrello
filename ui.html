@@ -1581,8 +1581,15 @@ function loadGsi() {
     sc.onload = ok; sc.onerror = () => { gsiLoad = null; no(new Error("Google sign-in didn't load")); }; document.head.appendChild(sc);
   });
 }
+// The browser inside an app (LinkedIn, Instagram...): Google refuses to sign people in there, so only the email code is offered
+const inAppBrowser = () => /LinkedInApp|Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Twitter for|Snapchat|; wv\)/i.test(navigator.userAgent);
 async function mountGoogle(p, then) {
   googlePrefix = p; googleThen = then;
+  if (inAppBrowser()) {
+    show(p + "GoogleBox", false);
+    if (!$(p + "InApp")) $(p + "GoogleBox").insertAdjacentHTML("afterend", `<p class="small muted" id="${p}InApp" style="margin:12px 0">Use your email here. To continue with Google, open <b>citrello.app/app</b> in your normal browser.</p>`);
+    return;
+  }
   try {
     signInOpts = signInOpts || await post("/api/account/options");
     if (!signInOpts.google_client_id) return;
