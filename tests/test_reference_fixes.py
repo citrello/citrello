@@ -299,7 +299,8 @@ def test_update_word_document_says_what_to_do_when_the_file_isnt_there():
     with pytest.raises(ValueError) as e:
         mcp_server.t_update_doc("/nowhere/attached-in-chat.docx")
     msg = str(e.value)
-    assert msg.startswith("File not found") and "attached in this chat" in msg and "Documents" in msg
+    assert msg.startswith("File not found") and "attached it here" in msg
+    assert "https://citrello.app/app/?paper and drop attached-in-chat.docx in" in msg
 
 
 def test_server_errors_are_told_plainly(monkeypatch):

@@ -49,6 +49,8 @@ How to cite:
 - To give the user a Word file, call create_word_document with your text containing markers: citations become live
   (Mendeley-compatible) fields with a formatted bibliography. Use update_word_document to restyle or refresh a .docx.
 - When editing existing text, keep every citation marker exactly as it is unless asked to change citations.
+- When the user pastes a list of references and asks whether they are real, correct or made up, call verify_references
+  with `references`. Don't add them to the library for that, and don't answer from memory.
 - Check add_reference's reliability result and tell the user about problems (retracted paper, wrong DOI, ...).
 - To correct a reference (author order, DOI, year, type...), use update_reference with only the fields that are
   wrong; keep its key. Delete references only when the user asks (delete_references).
@@ -177,6 +179,14 @@ EMPTY_TIP = ("The user's Citrello library is empty, so there is nothing to cite 
 FIRST_ADDED_TIP = ("These are the first papers in the user's library. Tell the user once, in one short sentence close to: "
                    "\"They're in your Citrello library: see and organise them at https://citrello.app/app, and import the "
                    "rest from Zotero, Mendeley or EndNote (https://citrello.app/app/?import) so I can cite all your papers.\"")
+
+
+# A document attached in a chat stays on the AI's side: Citrello can't open it from there, but the user can drop it in
+WORD_DROP = ("Tell the user, in these words or close to them: \"I can't open {name} from here, but Citrello can. Open "
+             "https://citrello.app/app/?paper and drop {name} in. It checks every reference, and you can download the "
+             "corrected file. Your document stays on your computer.\"")
+GIVEN_TIP = ("To check references the user pasted or attached in this chat, call verify_references with `references`: "
+             "nothing needs to be in the library.")
 
 
 def t_search(query="", project=None, limit=25):
@@ -399,26 +409,40 @@ def t_check_text(text):
             "ok": not unknown}
 
 
+def _get_it(res):
+    """In the web app the file is inside the browser: its path says nothing to the user."""
+    if sys.platform == "emscripten":
+        res["tell_user"] = (f"\"{os.path.basename(res['saved_to'])} is ready. Download it in your open Citrello tab: Settings, "
+                            "under Word files from ChatGPT and Claude.\"")
+    return res
+
+
 def t_create_doc(text, output_path=None, style=None, title=None):
     out = os.path.abspath(os.path.expanduser(output_path)) if output_path else _default_doc_path(title)
+    if _remote() and out.lower().endswith(".docx") and not _in_docs(out):  # a folder on the AI's side: kept in Citrello's
+        name = os.path.splitext(re.split(r"[\\/]", str(output_path))[-1])[0]
+        out = _default_doc_path(name or title)
     _check_remote_path(out, [".docx"], write=True)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     out = _free_path(out)
     res = citeformat.create_document(text, out, style, title)
-    return {"saved_to": out, "citations": res["citations"], "bibliography_entries": res["entries"],
-            "style": res["style"]["title"], "problems": res["report"],
-            "note": "Open in Word. Citations are live fields; Mendeley Cite can take them over, "
-                    "or restyle any time with update_word_document / the Citrello app."}
+    return _get_it({"saved_to": out, "citations": res["citations"], "bibliography_entries": res["entries"],
+                    "style": res["style"]["title"], "problems": res["report"],
+                    "note": "Open in Word. Citations are live fields; Mendeley Cite can take them over, "
+                            "or restyle any time with update_word_document / the Citrello app."})
 
 
 def t_update_doc(path, style=None, output_path=None):
+    name = re.split(r"[\\/]", str(path))[-1] or "the document"
+    if _remote() and not (name.lower().endswith(".docx") and os.path.exists(os.path.abspath(os.path.expanduser(path)))):
+        raise ValueError(f"File not found where Citrello runs. {WORD_DROP.format(name=name)} (For a new document from "
+                         "text, use create_word_document.)")
     src = _check_remote_path(os.path.abspath(os.path.expanduser(path)), [".docx"])
     if not os.path.exists(src):
         raise ValueError(f"File not found on the user's computer: {src}. update_word_document works on a .docx saved "
                          "where Citrello runs; a document attached in this chat isn't there. Ask the user for the "
-                         "document's full path on their computer, or to open it in Citrello (Documents → Check and fix "
-                         "a document), which updates its citations and gives them the corrected copy. To start a new "
-                         "document from text instead, use create_word_document.")
+                         f"document's full path on their computer. If they attached it here: {WORD_DROP.format(name=name)} "
+                         "To start a new document from text instead, use create_word_document.")
     out = os.path.abspath(os.path.expanduser(output_path)) if output_path else src
     if _remote() and not _in_docs(out):
         out = os.path.join(_docs_folder(), os.path.basename(out))  # web connectors save a copy, never overwrite
@@ -426,8 +450,8 @@ def t_update_doc(path, style=None, output_path=None):
     if os.path.abspath(out) != src:
         out = _free_path(out)
     res = citeformat.update_document(src, out, style)
-    return {"saved_to": out, "citations": res["citations"], "markers_converted": res["markers"],
-            "bibliography_entries": res["entries"], "style": res["style"]["title"], "problems": res["report"]}
+    return _get_it({"saved_to": out, "citations": res["citations"], "markers_converted": res["markers"],
+                    "bibliography_entries": res["entries"], "style": res["style"]["title"], "problems": res["report"]})
 
 
 def t_bibtex(keys=None, project=None, format="bibtex", output_path=None):
@@ -507,8 +531,28 @@ def t_styles(query=""):
                     "Footnote styles are not supported yet."}
 
 
-def t_verify(keys=None, project=None, include_verified=False):
+GIVEN_NOTE = ("Checked online against the publishers' records; nothing was added to the library. Tell the user the verdict "
+              "for each one. verified: real, details correct. check: found or not, something to look at (say what). problem: "
+              "a wrong DOI, a retracted paper, or no such paper found. Say \"no such paper found\", not that someone "
+              "invented it.")
+GIVEN_NEXT = ("In one short sentence, tell the user what they can do next: paste their own reference list here to check it "
+              "too, or import their library (https://citrello.app/app/?import) so you can cite their papers.")
+
+
+def t_verify(keys=None, project=None, include_verified=False, references=None):
+    if references:
+        out = library.verify_given(references if isinstance(references, list) else [references], _email(),
+                                   seconds=LONG_CALL_SECONDS)
+        out["note"] = GIVEN_NOTE
+        if out.get("remaining"):
+            out["next_step"] = ("Not all were checked yet. Call verify_references again with only the `references` whose "
+                                "numbers are in remaining, until none remain.")
+        elif not library.load()["items"]:
+            out["tell_user"] = GIVEN_NEXT
+        return out
     data = library.load()
+    if not data["items"]:
+        return {"checked": 0, "to_check": 0, "next_step": f"{GIVEN_TIP} {EMPTY_TIP}"}
     if not keys:
         keys = [it["key"] for it in library.search(data, project=project)] if project else None
     res = library.verify(keys, include_verified, _email(), seconds=LONG_CALL_SECONDS)
@@ -637,10 +681,20 @@ TOOLS = {
                               "or key needed). Zotero collections become projects; duplicates are skipped.",
                               S({"project": {"type": "string", "description": "Also put everything into this project (optional)"}})),
     "list_styles": (t_styles, "Find a citation style: with no query, the styles ready offline; with a journal, publisher or style name (e.g. 'Journal of Cleaner Production', 'IEEE'), matching styles from the full set of 10,000+.", S({"query": STR})),
-    "verify_references": (t_verify, "Check references online against Crossref (all not-yet-verified ones, or given keys "
-                          "or a project): fixes their details from the publisher record and re-rates them as verified / "
-                          "check / problem (retracted, wrong DOI...). Takes about a second per reference.",
-                          S({"keys": {"type": "array", "items": STR}, "project": PROJECT,
+    "verify_references": (t_verify, "Check whether references are real and correct, online against Crossref. For references "
+                          "the user pasted or attached in the chat, pass them in `references`: nothing needs to be in the "
+                          "library and nothing is added to it. Without `references`, checks the library (all not-yet-verified "
+                          "ones, or given keys or a project), fixes their details from the publisher record and re-rates "
+                          "them as verified / check / problem (made up, retracted, wrong DOI...). Takes about a second per "
+                          "reference.",
+                          S({"references": {"type": "array", "description": "References from the chat, each split into its "
+                             "parts exactly as the user wrote them. Never correct or complete them, and keep the DOI if "
+                             "there is one", "items": {"type": "object", "properties": {
+                                 "title": STR, "authors": {"type": "array", "items": STR,
+                                                           "description": "Each \"Family, Given\""},
+                                 "year": STR, "journal": STR, "volume": STR, "issue": STR, "pages": STR, "doi": STR,
+                                 "book_title": STR, "publisher": STR, "url": STR}}},
+                             "keys": {"type": "array", "items": STR}, "project": PROJECT,
                              "include_verified": {"type": "boolean"}})),
     "import_references": (t_import, "Import a RIS, BibTeX, CSL-JSON or EndNote XML file (exported from Zotero, "
                           "Mendeley, EndNote...) into the library, skipping duplicates. For a file the user attached "

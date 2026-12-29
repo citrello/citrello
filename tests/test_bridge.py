@@ -74,7 +74,18 @@ def test_web_requests_are_limited(tmp_path):
     outside = str(tmp_path / "paper.docx")
     with mcp_server.remote_call():
         r = _call("create_word_document", text="Hello", output_path=outside)
-        assert r["isError"] and "Documents" in r["content"][0]["text"]
+        # a folder that isn't Citrello's (the AI's own, or anywhere else): kept in Citrello's Documents, under its name
+        saved = json.loads(r["content"][0]["text"])["saved_to"]
+        assert not r["isError"] and os.path.basename(saved).startswith("paper") and not os.path.exists(outside)
+        assert os.path.realpath(saved).startswith(os.path.realpath(os.path.join(library.HOME, "Documents")) + os.sep)
+        for bad in ("..\\..\\x.docx", "../../x.docx", "/mnt/user-data/outputs/x.docx"):
+            saved = json.loads(_call("create_word_document", text="Hello", output_path=bad)["content"][0]["text"])["saved_to"]
+            assert os.path.dirname(os.path.realpath(saved)) == os.path.realpath(os.path.join(library.HOME, "Documents"))
+        r = _call("create_word_document", text="Hello", output_path=str(tmp_path / "x.sh"))
+        assert r["isError"] and not (tmp_path / "x.sh").exists()
+        # a document attached in the chat: one link, and what happens next
+        r = _call("update_word_document", path="/mnt/user-data/uploads/Chapter 2.docx")
+        assert r["isError"] and "https://citrello.app/app/?paper and drop Chapter 2.docx in" in r["content"][0]["text"]
         r = _call("import_references", file_path=str(tmp_path / "secrets.key"))
         assert r["isError"]
         r = _call("create_word_document", text="Hello", title="Web test")

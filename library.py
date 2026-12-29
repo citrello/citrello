@@ -1244,6 +1244,32 @@ def _people(v, field):
     return [p for p in out if p]
 
 
+def _set_fields(csl, changes):
+    """Puts {field: value} (names in EDIT_FIELDS, or CSL names) into `csl`; an empty value removes the field.
+    Returns the CSL fields set."""
+    done = []
+    for name, v in changes.items():
+        field = EDIT_FIELDS.get(str(name).lower(), name if name in core.CSL_KEEP else None)
+        if not field:
+            raise ValueError(f"Unknown field {name!r}. Fields: {', '.join(sorted(EDIT_FIELDS))}.")
+        if v is None or v == "" or v == []:
+            csl.pop(field, None)
+        elif field in ("author", "editor"):
+            csl[field] = _people(v, name)
+        elif field in ("issued", "accessed"):
+            csl[field] = _date(v, name)
+        elif field == "type":
+            if str(v) not in CSL_TYPES:
+                raise ValueError(f"type: one of {', '.join(sorted(CSL_TYPES))}.")
+            csl[field] = str(v)
+        elif field == "DOI":
+            csl[field] = core.clean_doi(str(v)) or str(v).strip()
+        else:
+            csl[field] = str(v).strip()
+        done.append(field)
+    return done
+
+
 def edit_item(key, changes):
     """Change a reference's details by hand (from the connector: Claude or ChatGPT fixing what the user asked).
     `changes`: {field: value} with the names in EDIT_FIELDS (or CSL names); an empty value removes the field.
@@ -1257,26 +1283,7 @@ def edit_item(key, changes):
             raise ValueError(f"No reference with key {key!r}. Use search_references.")
         old = dict(it["csl"])
         csl = dict(old)
-        done = []
-        for name, v in changes.items():
-            field = EDIT_FIELDS.get(str(name).lower(), name if name in core.CSL_KEEP else None)
-            if not field:
-                raise ValueError(f"Unknown field {name!r}. Fields: {', '.join(sorted(EDIT_FIELDS))}.")
-            if v is None or v == "" or v == []:
-                csl.pop(field, None)
-            elif field in ("author", "editor"):
-                csl[field] = _people(v, name)
-            elif field in ("issued", "accessed"):
-                csl[field] = _date(v, name)
-            elif field == "type":
-                if str(v) not in CSL_TYPES:
-                    raise ValueError(f"type: one of {', '.join(sorted(CSL_TYPES))}.")
-                csl[field] = str(v)
-            elif field == "DOI":
-                csl[field] = core.clean_doi(str(v)) or str(v).strip()
-            else:
-                csl[field] = str(v).strip()
-            done.append(field)
+        done = _set_fields(csl, changes)
         new = core.trim_csl(csl)
         if not new.get("title"):
             raise ValueError("A reference needs a title.")
@@ -1431,6 +1438,77 @@ def repair_verified():
 
 
 NO_ANSWER = "The publishers' service isn't answering right now. That says nothing about these references: nothing was changed. Try again later."
+
+
+GIVEN_MAX = 100
+GIVEN_FIELDS = "title, authors (each \"Family, Given\"), year, journal, volume, issue, pages, doi"
+
+
+def _given_name(p):
+    """A name as people write it in a list: "Page MJ" is Page, M. J.; "et al." is nobody."""
+    if not isinstance(p, str):
+        return p
+    p = re.sub(r"(^|[\s,]+)(et al\.?|and others)\s*$", "", p.strip(), flags=re.I)
+    m = re.match(r"^([^,{]+?)\s+((?:[A-Z]\.?[ -]?){1,4})$", p)
+    return f"{m.group(1)}, {m.group(2)}" if m else p
+
+
+def given_csl(ref):
+    """A reference the user pasted in a chat, split into fields by the AI -> CSL. Raises ValueError."""
+    if not isinstance(ref, dict):
+        raise ValueError(f"Give this reference's details as fields: {GIVEN_FIELDS}.")
+    ref = {k: v for k, v in ref.items() if v not in (None, "", [])}
+    for k in ("authors", "editors"):
+        if isinstance(ref.get(k), list):
+            ref[k] = [n for n in map(_given_name, ref[k]) if n]
+    if not re.match(r"\s*\d{4}(-\d{1,2}){0,2}\s*$", str(ref.get("year", "2000"))):  # "n.d.", "in press"
+        del ref["year"]
+    csl = {}
+    _set_fields(csl, ref)
+    csl = core.trim_csl(csl)
+    if not csl.get("title") and not csl.get("DOI"):
+        raise ValueError("This reference needs at least a title or a DOI.")
+    return csl
+
+
+def verify_given(refs, email=None, seconds=None):
+    """Check references that aren't in the library (pasted in a chat). Nothing is added or saved.
+
+    Returns {"checked", "results": [{number, reference, verdict, issues, differences}], "not_checked": [numbers]}, with
+    "remaining": [numbers] when time ran out."""
+    out = {"checked": 0, "results": [], "not_checked": []}
+    failures, started = 0, time.monotonic()
+    for n, ref in enumerate(refs[:GIVEN_MAX], 1):
+        if seconds is not None and n > 1 and time.monotonic() - started > seconds:
+            out["remaining"] = list(range(n, len(refs) + 1))
+            return out
+        try:
+            csl = given_csl(ref)
+        except ValueError as e:
+            out["results"].append({"number": n, "error": str(e)})
+            continue
+        try:
+            new, checks, rel, changes, found = verify_item({"csl": csl}, email)
+        except ConnectionError:
+            failures += 1
+            if failures >= 3:
+                out["stopped"] = NO_ANSWER
+                out["not_checked"] += list(range(n, len(refs) + 1))
+                return out
+            out["not_checked"].append(n)
+            continue
+        failures = 0
+        out["checked"] += 1
+        r = {"number": n, "reference": short_ref({"csl": csl if csl.get("title") else new}), "verdict": rel,
+             "issues": [c["text"] for c in checks]}
+        # where the list and the publisher's record disagree; a detail the list leaves out isn't a mistake
+        wrong = [c for c in changes if c.startswith(("journal/book:", "volume:", "issue:", "pages:")) and ": none →" not in c]
+        if found and wrong:
+            r["differences"] = wrong
+        out["results"].append(r)
+    if len(refs) > GIVEN_MAX:
+        out["remaining"] = list(range(GIVEN_MAX + 1, len(refs) + 1))
+    return out
 
 
 def verify(keys=None, include_verified=False, email=None, progress=None, seconds=None):

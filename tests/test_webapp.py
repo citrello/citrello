@@ -216,7 +216,9 @@ def test_the_tab_answers_the_connector_like_the_desktop(web, web_conn):
     frame["msg"]["params"] = {"name": "create_word_document", "arguments": {
         "text": "Costs [@Topham2017].", "output_path": "/tmp/elsewhere.docx"}}
     reply = json.loads(web.answer_rpc(json.dumps(frame)))
-    assert reply["msg"]["result"]["isError"] and "Documents" in reply["msg"]["result"]["content"][0]["text"]
+    saved = json.loads(reply["msg"]["result"]["content"][0]["text"])["saved_to"]
+    assert os.path.dirname(os.path.realpath(saved)) == os.path.realpath(os.path.join(library.HOME, "Documents"))
+    assert os.path.basename(saved).startswith("elsewhere") and not os.path.exists("/tmp/elsewhere.docx")
     frame["msg"]["params"] = {"name": "create_word_document", "arguments": {"text": "Costs [@Topham2017].", "title": "Draft"}}
     reply = json.loads(web.answer_rpc(json.dumps(frame)))
     assert not reply["msg"]["result"].get("isError"), reply
