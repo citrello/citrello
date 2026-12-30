@@ -251,6 +251,13 @@
   .src-actions .link, .src-find .link { font-size: 13px; }
   .src-find { color: var(--muted); }
   .src-reason { margin: 6px 0 2px; font-size: 13.5px; }
+  .fcl { position: relative; margin: 14px 0 4px; padding: 16px 18px; background: var(--lemon-soft); background: color-mix(in srgb, var(--lemon) 11%, var(--card)); border: 1.5px solid var(--lemon); border-radius: 14px; }
+  .fcl h3 { font: 400 21px/1.25 var(--serif); color: var(--cobalt); margin: 0 30px 8px 0; }
+  .fcl p { margin: 0 0 10px; } .fcl .fcl-s { font-size: 16px; } .fcl .fcl-s .cite { font-weight: 700; background: var(--lemon-soft); border-radius: 6px; padding: 0 4px; }
+  .fcl .row { margin: 0; gap: 8px 12px; } .fcl .fcl-x { position: absolute; right: 10px; top: 8px; padding: 4px 8px; font-size: 15px; text-decoration: none; color: var(--muted); }
+  .fcl blockquote.src-q { background: none; border-radius: 0; padding: 2px 12px; margin: 0 0 10px; font-style: italic; }
+  .fcl textarea { display: block; width: 100%; min-height: 64px; resize: vertical; margin: 0 0 10px; font: inherit; }
+  .fcl .src-found { margin: 0 0 12px; } .fcl .src-busy { white-space: normal; } .fcl .spick { margin: 0 0 12px; }
   .src-found { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
   .src-cand + .src-cand { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
   blockquote.src-q.partly { border-left-color: var(--lemon); }
@@ -645,6 +652,7 @@
       <p class="drop-privacy" id="chkPrivacy">🔒 Your paper never leaves your computer. To check a claim, Claude sees only that
         sentence and short passages of the papers it cites.</p>
       <div class="hidden" id="recentDocs" aria-labelledby="recentTitle"><h3 id="recentTitle">Recent documents</h3><div id="recentList"></div></div>
+      <div id="homeClaim"></div>
       <div id="chkResult"></div>
       <div id="texResult"></div>
     </div>
@@ -1698,7 +1706,7 @@ async function refreshAcct() {
   acctQuota = null;
   if (acctEmail) { try { acctQuota = await aiFetch("GET", "/api/ai/quota"); } catch {} }
   acctLoaded = Date.now();
-  drawAcct(); drawBilling();
+  drawAcct(); drawBilling(); firstRedraw();
 }
 function drawAcct() {
   const q = acctQuota, name = acctEmail ? nameFromEmail(acctEmail) : "Sign in";
@@ -1831,6 +1839,7 @@ async function renderRecent() {
   show("recentDocs", list.length > 0);
   const when = (t) => { const d = new Date(t * 1000), days = Math.floor((Date.now() - d) / 864e5);
     return days < 1 ? d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : days < 7 ? d.toLocaleDateString([], {weekday: "short"}) : d.toLocaleDateString([], {day: "numeric", month: "short"}); };
+  homeRecents = checks.length; drawHomeClaim();
   $("recentList").innerHTML = list.slice(0, 5).map((x) => `<div class="rdoc${chk && chk.id === x.id ? " on" : ""}">
       <button class="rdoc-open" data-recent="${x.id}"><b>${esc(x.name)}</b>
         <span>${x.references} references${x.counts.problem ? ` · <i class="bad">${x.counts.problem} with problems</i>` : ""}${x.counts.check ? ` · <i class="warn">${x.counts.check} to check</i>` : ""}${x.fixed ? " · fixed" : ""}</span></button>
@@ -1838,7 +1847,7 @@ async function renderRecent() {
 }
 async function openRecent(id) {
   try { chk = await api(`/api/doccheck/${id}`); chk.id = id; } catch (e) { toast("This document's results are no longer here."); return renderRecent(); }
-  srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {}; chkOpen.clear();
+  srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {}; first = null; chkOpen.clear();
   $("chkDropText").innerHTML = `<strong>${esc(chk.name)}</strong> · drop another to switch`;
   renderCheck(); renderRecent();
   $("chkResult").scrollIntoView({behavior: "smooth", block: "start"});
@@ -1852,6 +1861,7 @@ async function renderHomeLib() {
   const box = $("homeLib"); if (!box) return;
   const d = await api("/api/library?q=&project=*");
   const n = d.items.length, ft = d.items.filter((i) => i.fulltext).length;
+  homeTexts = d.items.filter((i) => i.fulltext); drawHomeClaim();
   const coming = !n && window.citrelloWeb && window.citrelloWeb.fetching;  // from the account's cloud copy, just signed in
   box.innerHTML = `<div class="hl-top"><div><b>Your library</b><span>${coming ? "Getting your library…" : `${n.toLocaleString()} reference${n === 1 ? "" : "s"}${n ? ` · ${ft.toLocaleString()} with full text` : ""}`}</span></div>
       ${coming ? "" : `<button class="primary" id="homeImport">${n ? "Import more" : "Import"}</button>`}</div>
@@ -3467,8 +3477,8 @@ async function useSample() {  // the sample paper: six typical mistakes planted 
 }
 let checkReused = false;  // the last paper's results came from citrello.app's checker (for the tests)
 async function checkFile(file, found) {  // found: citrello.app's checker's results for this paper (JSON text), if any
-  $("chkResult").innerHTML = ""; $("texResult").innerHTML = ""; texJob = null;
-  srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {}; chkOpen.clear();
+  $("chkResult").innerHTML = ""; $("texResult").innerHTML = ""; texJob = null; $("homeClaim").innerHTML = ""; hc = null;
+  srcFilter = "all"; srcShown = 20; srcNote = null; srcBusy = {}; srcTried = new Set(); srcAll = null; srcReps = {}; first = null; chkOpen.clear();
   if (/\.(tex|ltx|zip|bib)$/i.test(file.name)) return texUpload(file);
   if (!/\.(docx|pdf)$/i.test(file.name)) return notice("chkResult", "err", "Please choose a Word document (.docx), a PDF, or a LaTeX .tex or .zip file.");
   $("chkDropText").innerHTML = `<strong>${esc(file.name)}</strong> · drop another to switch`;
@@ -3542,6 +3552,7 @@ function renderCheck() {
       ${r.counts.check ? `<span class="chip warn">${r.counts.check} to check</span>` : ""}
       ${r.counts.problem ? `<span class="chip bad">${r.counts.problem} with problems</span>` : ""}
       ${r.duplicates ? `<span class="chip bad">${r.duplicates} duplicate${r.duplicates > 1 ? "s" : ""}</span>` : ""}</div>`;
+  h += firstHtml(c);
   if (!r.online) h += `<div class="notice warn">Offline: references weren't checked online.</div>`;
   h += r.citation_issues.length ? `<div id="chkCites" style="padding-top:1px"><h3>Citations</h3><ul class="issues">${r.citation_issues.map((x) => `<li class="${x.level}">${esc(x.text)}</li>`).join("")}</ul></div>`
        : `<div class="notice ok" id="chkCites">Every citation matches the list. No duplicates.</div>`;
@@ -3715,7 +3726,7 @@ function sourcesPanel(c, r, newOnes) {
   return h + `<label class="link small" for="srcPdfs" style="display:inline-block;margin-top:10px">Add PDFs you have…</label><input type="file" id="srcPdfs" accept=".pdf" multiple hidden></div>`;
 }
 // Not checked yet: the cited papers on one line (their rows, with verdicts and buttons, come once there's something to show)
-const claimCompact = (x, i) => !srcBusy[i] && x.papers.every((p, j) => !DECIDED(p) && p.status !== "locked" && p.status !== "checking"
+const claimCompact = (x, i) => firstOpen(i) || !srcBusy[i] && x.papers.every((p, j) => !DECIDED(p) && p.status !== "locked" && p.status !== "checking"
   && !(p.status === "no_text" && srcTried.has(p.key)) && !(p.status === "not_in_library" && !notAdded(p)) && !srcReps[`${i}.${j}`] && !srcFinds[`${i}.${j}`]);
 const claimCost = () => { const q = chk && chk.sources && chk.sources.ai && chk.sources.ai.quota; return (q && q.costs && q.costs.claim) || 3; };
 const notAdded = (p) => p.status === "not_in_library" && chk && chk.added === null;  // added to the library on Check
@@ -3748,13 +3759,19 @@ function paperRow(x, i, p, j) {  // one citation: how it looks in the paper, Cla
       (p.passages || []).map((q) => `<blockquote class="src-q ${p.status}">${markQuote(q.text, p.quote)}</blockquote>`).join("") +
       (p.key ? `<a class="small" href="/api/fulltext/text?key=${encodeURIComponent(p.key)}">Open the paper's full text</a>` : "");
   }
-  const r = srcReps[id];
-  if (r) details += `<p class="src-rep small">${r.keep ? "+ Adding" : "→ Replaced by"} <b>${esc(r.label)}</b> in your fixed copy · <button class="link" data-undo="${id}">Undo</button></p>`;
+  details += repHtml(id);
   return `<div class="src-p" data-row="${id}"><div class="src-line">${cite} ${tag}${actions ? `<span class="src-actions">${actions}</span>` : ""}</div>
     ${details ? `<div class="src-details">${details}</div>` : ""}${findHtml(id)}</div>`;
 }
+const repHtml = (id) => { const r = srcReps[id];
+  return r ? `<p class="src-rep small">${r.keep ? "+ Adding" : "→ Replaced by"} <b>${esc(r.label)}</b> in your fixed copy · <button class="link" data-undo="${id}">Undo</button></p>` : ""; };
 function findHtml(id) {  // better sources: from the library, else open-access papers Claude read (site/public/app/find.js)
-  const f = srcFinds[id]; if (!f) return "";
+  return foundHtml(srcFinds[id], (p, k) => `<div class="row" style="margin:4px 0 0"><button class="primary" data-use="${k}" data-row="${id}">Use this instead</button>
+        <button data-use="${k}" data-row="${id}" data-keep="1">Add to this citation</button></div>
+      ${p.open ? '<p class="small muted" style="margin:4px 0 0">Using it adds it to your library.</p>' : ""}`);
+}
+function foundHtml(f, actions) {
+  if (!f) return "";
   if (f.state === "busy") return `<div class="src-found small muted" role="status">${esc(f.step)}</div>`;
   if (f.error) return `<div class="src-found"><div class="notice err">${esc(f.error)}</div></div>`;
   if (!f.papers.length) return `<div class="src-found small">${esc(window.citrelloFindNone(f))}</div>`;
@@ -3763,10 +3780,195 @@ function findHtml(id) {  // better sources: from the library, else open-access p
         <b>${esc(p.label)}</b> <span class="muted">${esc(p.title)}</span></div>
       ${p.quote ? `<blockquote class="src-q supports">“${esc(p.quote)}”<span class="small muted">${p.open ? "Open access" : "In your library"}, from the ${p.full_text ? "full text" : "abstract only"}${p.open ? ` · <a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">Open the paper</a>` : ""}</span></blockquote>` : ""}
       ${p.reason ? `<p class="src-reason">${esc(p.reason)}</p>` : ""}
-      <div class="row" style="margin:4px 0 0"><button class="primary" data-use="${k}" data-row="${id}">Use this instead</button>
-        <button data-use="${k}" data-row="${id}" data-keep="1">Add to this citation</button></div>
-      ${p.open ? '<p class="small muted" style="margin:4px 0 0">Using it adds it to your library.</p>' : ""}</div>`).join("") +
+      ${actions(p, k)}</div>`).join("") +
     (f.note ? `<p class="small muted">${esc(f.note)}</p>` : "") + `</div>`;
+}
+// ---------- "Check your first claim, free": shown until someone's first check, or until they close it ----------
+// In a document's results: one of its own sentences, once every paper it cites has its text here. On Home, with no
+// document yet: a sentence typed there, against a paper in the library.
+let first = null;            // the document's prompt: {i, asked, shown}
+let homeTexts = [], homeRecents = null, hc = null;  // Home's: papers with text, documents checked before, what is on screen
+let firstOver = false; try { firstOver = localStorage.getItem("citrelloFirstClaim") === "1"; } catch { /* private window */ }
+function firstDone() { firstOver = true; try { localStorage.setItem("citrelloFirstClaim", "1"); } catch { /* private window */ } }
+// for someone who hasn't used a credit yet: signed out, or a free account with all of them
+const firstFor = () => !firstOver && (!acctEmail ? acctLoaded > 0 : !!acctQuota && !acctQuota.plan && acctQuota.credits >= 100);
+const firstCredits = (n) => `${n * ((acctQuota && acctQuota.costs && acctQuota.costs.claim) || 3)} of your ${(acctQuota ? acctQuota.credits : 100).toLocaleString()} free credits`;
+const firstOpen = (i) => !!first && first.asked && first.i === i;
+const claimWords = (t) => (t.replace(CITE_RE, " ").match(/[\p{L}\p{N}]+/gu) || []).length;
+const firstLooked = new Set(), firstShown = new Set();  // documents
+const freeTexts = new Set();  // titles of cited papers whose free copy was found (they join the library on Check)
+function firstPicks(s) {  // sentences that can be checked at once, those that cite one paper first
+  const ready = (p) => p.status === "found" || p.status === "no_match" || (notAdded(p) && freeTexts.has(p.title));
+  return s.sentences.map((x, i) => [x, i]).filter(([x]) => x.papers.length && x.papers.every(ready) && claimWords(x.sentence) >= 6)
+    .sort((a, b) => a[0].papers.length - b[0].papers.length || a[1] - b[1]).map(([, i]) => i);
+}
+async function firstPrepare() {  // nothing can be checked at once: look for a free copy of a few cited papers
+  const id = chk && chk.id, here = () => chk && chk.id === id && chk.sources && firstFor() && !(first && first.asked);
+  if (!here() || firstLooked.has(id) || firstPicks(chk.sources).length) return;
+  firstLooked.add(id);
+  const titles = [...new Set(chk.sources.sentences.filter((x) => x.papers.length === 1 && notAdded(x.papers[0]) && claimWords(x.sentence) >= 6)
+    .map((x) => x.papers[0].title))].filter((t) => !freeTexts.has(t)).slice(0, 4);
+  for (const title of titles) {
+    const r = await post(`/api/doccheck/${id}/free-text`, {title}).catch(() => ({}));
+    if (r.status === "text") freeTexts.add(title);
+    if (!here()) return;
+    if (r.status === "text") return renderCheck();
+  }
+}
+const firstX = '<button class="link fcl-x" data-first-x aria-label="Close" title="Close">✕</button>';
+function firstHtml(c) {
+  const s = c.sources; if (!s) return "";
+  if (first && first.asked) {
+    const x = s.sentences[first.i], busy = x && srcBusy[first.i];
+    if (x && (busy || x.papers.some(DECIDED))) return firstAnswer(s, x, first.i, busy);
+    if (x && first.going) return firstAnswer(s, x, first.i, "One moment…");
+  }
+  if (!firstFor()) return "";
+  if (s.sentences.some((x) => x.papers.some(DECIDED))) { firstDone(); return ""; }
+  const picks = firstPicks(s); if (!picks.length || srcAll) return "";
+  if (!first || !picks.includes(first.i)) first = {i: picks[0]};
+  if (!firstShown.has(c.id)) { firstShown.add(c.id); track("claim_prompt_shown"); }
+  const x = s.sentences[first.i];
+  return `<div class="fcl" id="firstClaim">${firstX}<h3>Check your first claim, free</h3>
+    <p class="fcl-s">“${sentenceHtml(x.sentence)}”</p>
+    <div class="row"><button class="primary" id="firstGo">Check this claim</button><span class="small muted">${firstCredits(toCheck(x))}</span>
+      ${picks.length > 1 ? '<button class="link" id="firstNext">Another sentence</button>' : ""}</div></div>`;
+}
+function firstAnswer(s, x, i, busy) {
+  const left = s.sentences.filter((y) => !claimDone(y)), cost = left.reduce((a, y) => a + toCheck(y), 0) * claimCost();
+  return `<div class="fcl" id="firstClaim">${busy ? "" : firstX}<h3>Your first claim</h3><p class="fcl-s">“${sentenceHtml(x.sentence)}”</p>
+    ${busy ? `<span class="src-busy" role="status"><span class="spin"></span>${esc(busy)}</span>` : x.papers.map((p, j) => {
+      const id = `${i}.${j}`; if (!DECIDED(p)) return "";
+      return `${verdictHtml(p, p.label)}${srcFinds[id] ? "" : `<div class="row" style="margin-bottom:10px"><button${p.status === "supports" ? "" : ' class="primary"'} data-src-find="library" data-id="${id}">Find another reference</button></div>`}
+        ${repHtml(id)}${findHtml(id)}`; }).join("") +
+      (left.length && !srcAll ? `<div class="row"><button id="firstRest">Check the other ${left.length === 1 ? "claim" : left.length + " claims"}</button><span class="small muted">${cost} credits</span></div>` : "")}</div>`;
+}
+const verdictHtml = (p, label) => `<p><span class="tag ${VERDICT[p.status][0]}">${VERDICT[p.status][1]}</span> <b>${esc(label)}</b></p>
+  ${p.quote ? `<blockquote class="src-q ${p.status}">“${esc(p.quote)}”</blockquote>` : ""}${p.reason ? `<p class="small">${esc(p.reason)}</p>` : ""}`;
+function bindFirst() {
+  const box = $("firstClaim"); if (!box) return;
+  const x = box.querySelector("[data-first-x]"); if (x) x.onclick = () => { firstDone(); first = null; renderCheck(); };
+  if ($("firstNext")) $("firstNext").onclick = () => { const l = firstPicks(chk.sources); first.i = l[(l.indexOf(first.i) + 1) % l.length]; renderCheck(); $("firstNext").focus(); };
+  if ($("firstGo")) $("firstGo").onclick = firstCheck;
+  if ($("firstRest")) $("firstRest").onclick = () => claimAccessFirst(() => { checkAll(); $("chkSrcPanel").scrollIntoView({behavior: "smooth", block: "start"}); });
+}
+async function firstCheck() {
+  const mine = first; if (mine.going) return;
+  const st = await aiReadyState();
+  if (st.why === "signin") return openSignIn(firstCheck, "Sign in to check it: free, with 100 credits to start.");
+  if (first !== mine) return;
+  Object.assign(mine, {asked: true, going: true}); renderCheck();
+  await checkClaim(mine.i).catch((e) => toast(e.message));
+  mine.going = false;
+  if (chk.sources && chk.sources.sentences[mine.i].papers.some(DECIDED)) { firstDone(); track("claim_prompt_used"); } else mine.asked = false;
+  renderCheck();
+}
+function firstRedraw() {  // who is signed in, and their credits, are known now
+  drawHomeClaim();
+  if (chk && chk.sources && chk.report) { if (!!firstHtml(chk) !== !!$("firstClaim")) renderCheck(); firstPrepare(); }
+}
+// On Home, without a document
+const hcLabel = (p) => [p.authors, p.year].filter(Boolean).join(", ") || p.title;
+function hcGuess(text) {  // the paper whose title shares the most words with the sentence
+  const words = (t) => new Set((t.toLowerCase().match(/\p{L}{4,}/gu) || []).filter((w) => !SRC_STOP.has(w)).map((w) => w.slice(0, 6)));
+  const said = words(text); let best = null, most = 1;  // one word alone says little
+  for (const p of homeTexts) { const n = [...words(p.title)].filter((w) => said.has(w)).length; if (n > most) { most = n; best = p; } }
+  return best;
+}
+function drawHomeClaim() {
+  const box = $("homeClaim"); if (!box) return;
+  const open = !chk && !texJob && (hc && hc.used || firstFor() && homeRecents === 0 && homeTexts.length);
+  if (!open) { box.innerHTML = ""; if (hc && !hc.used) hc = null; return; }
+  if (hc && $("hcBox")) return;  // on screen: someone may be typing in it
+  if (!hc) { hc = {text: "", paper: null}; track("claim_prompt_shown"); }
+  hcDraw();
+}
+function hcDraw() {
+  const h = hc, r = h.answer;
+  if ($("hcText")) h.text = $("hcText").value;
+  const body = r ? `<h3>Your first claim</h3><p class="fcl-s">“${esc(r.sentence)}”</p>${verdictHtml(r, hcLabel(h.paper))}
+      ${h.find ? "" : `<div class="row"><button${r.status === "supports" ? "" : ' class="primary"'} id="hcFind">Find another reference</button><button id="hcAgain">Check another sentence</button></div>`}
+      ${foundHtml(h.find, (p, k) => !p.open ? "" : p.kept ? '<p class="small src-rep">✓ In your library</p>' : `<div class="row" style="margin:4px 0 0"><button data-hc-keep="${k}">Add to my library</button></div>`)}
+      ${h.find && h.find.state !== "busy" ? '<div class="row"><button id="hcAgain">Check another sentence</button></div>' : ""}`
+    : `<h3>${h.used ? "Check another sentence" : "No paper yet? Check one sentence, free"}</h3>
+      <textarea id="hcText" maxlength="1200" aria-label="Your sentence" placeholder="Type or paste a sentence from your writing">${esc(h.text)}</textarea>
+      <div id="hcPaper"></div>
+      ${h.busy ? `<span class="src-busy" role="status"><span class="spin"></span>${esc(h.busy)}</span>`
+        : `<div class="row"><button class="primary" id="hcGo">Check this claim</button><span class="small muted">${h.used ? "3 credits" : firstCredits(1)}</span></div>`}
+      <div class="small" id="hcMsg" role="status">${esc(h.msg || "")}</div>`;
+  $("homeClaim").innerHTML = `<div class="fcl" id="hcBox">${h.busy || h.find && h.find.state === "busy" ? "" : firstX}${body}</div>`;
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  const x = document.querySelector("#hcBox [data-first-x]"); if (x) x.onclick = () => { firstDone(); hc = null; $("homeClaim").innerHTML = ""; };
+  on("hcGo", hcCheck); on("hcFind", hcFind);
+  on("hcAgain", () => { hc = {text: "", paper: null, used: true}; $("homeClaim").innerHTML = ""; hcDraw(); $("hcText").focus(); });
+  document.querySelectorAll("[data-hc-keep]").forEach((b) => b.onclick = async () => {
+    const p = h.find.papers[+b.dataset.hcKeep]; b.disabled = true;
+    try { await post("/api/sources/open-keep", {doi: p.doi, library: true}); p.kept = true; loadLibrary(); hcDraw(); }
+    catch (e) { toast(e.message); b.disabled = false; }
+  });
+  if (!$("hcText")) return;
+  $("hcText").disabled = !!h.busy;
+  $("hcText").oninput = () => { $("hcMsg").textContent = ""; if (h.chosen) return; const p = hcGuess($("hcText").value); if (p !== h.paper) { h.paper = p; hcPaper(); } };
+  hcPaper();
+}
+function hcPaper(choose) {  // the paper it is checked against, or the search for it
+  const h = hc, box = $("hcPaper"); if (!box) return;
+  if (h.paper && !choose) {
+    box.innerHTML = `<p class="small"><span class="muted">Paper</span> <b>${esc(hcLabel(h.paper))}</b> ${esc(h.paper.title)} ${h.busy ? "" : '<button class="link" id="hcChange">Change</button>'}</p>`;
+    if ($("hcChange")) $("hcChange").onclick = () => hcPaper(true);
+    return;
+  }
+  box.innerHTML = `<div class="spick"><input type="search" id="hcQ" placeholder="Which paper says this? Author or title" aria-label="Find the paper in your library" autocomplete="off"><ul class="spick-list" id="hcList"></ul></div>`;
+  const list = () => {
+    const q = $("hcQ").value.toLowerCase().split(/\s+/).filter(Boolean);
+    const got = q.length || choose ? homeTexts.filter((p) => { const t = `${p.authors} ${p.year} ${p.title}`.toLowerCase(); return q.every((w) => t.includes(w)); }) : [];
+    $("hcList").innerHTML = got.slice(0, 6).map((p) => `<li><span class="t"><b>${esc(hcLabel(p))}</b> <span class="small muted">${esc(p.title)}</span></span><button data-hc-key="${esc(p.key)}">Choose</button></li>`).join("")
+      || (q.length ? '<li class="off">None of your papers with full text matches.</li>' : "");
+    $("hcList").querySelectorAll("[data-hc-key]").forEach((b) => b.onclick = () => { h.paper = homeTexts.find((p) => p.key === b.dataset.hcKey); h.chosen = true; $("hcMsg").textContent = ""; hcPaper(); });
+  };
+  $("hcQ").oninput = list; list();
+  if (choose) $("hcQ").focus();
+}
+async function hcCheck() {
+  const h = hc; if (h.busy) return;
+  h.text = $("hcText").value.replace(/\s+/g, " ").trim();
+  if (claimWords(h.text) < 4) { $("hcMsg").textContent = "Write a whole sentence first."; return $("hcText").focus(); }
+  if (!h.paper) { $("hcMsg").textContent = "Choose the paper to check it against."; return $("hcQ").focus(); }
+  const st = await aiReadyState();
+  if (st.why === "signin") return openSignIn(() => { if (hc === h) { if (!$("hcBox")) hcDraw(); hcCheck(); } }, "Sign in to check it: free, with 100 credits to start.");
+  if (st.why === "limit") return openPro("Not enough credits left to check this claim.");
+  if (!st.ok) { $("hcMsg").textContent = st.error || "Claude couldn't be reached. Try again in a moment."; return; }
+  h.msg = ""; h.busy = "Claude is checking this claim…"; const again = h.used; h.used = true; hcDraw();
+  try {
+    const {item, sentence} = await post("/api/word-addin/claim-item", {paragraph: h.text, at: 0, keys: [h.paper.key]});
+    if (!item) throw new Error("This paper's text couldn't be read. Choose another one.");
+    const p = item.papers[0], key = aiKey(item.claim, p);
+    let res = await aiCacheGet(key);
+    if (!res) {
+      track("claim_check");
+      const r = await aiFetch("POST", "/api/ai/judge", {items: [{id: "0", claim: item.claim, papers: [{ref: p.ref, title: p.title, passages: p.passages}]}]});
+      res = r.results[0]; if (!res) throw new Error("Claude didn't answer. Try again.");
+      await aiCachePut(key, {verdict: res.verdict, quote: res.quote, reason: res.reason, passage: res.passage});
+    }
+    h.answer = {status: AI_VERDICT[res.verdict], quote: res.quote, reason: res.reason, sentence, claim: item.claim};
+    if (!again) { firstDone(); track("claim_prompt_used"); }
+  } catch (e) {
+    h.used = again;
+    if (e.status === 402 || e.code === "no_credits") openPro(e.message); else h.msg = e.message;
+  }
+  h.busy = ""; if (hc === h && $("hcBox")) hcDraw();
+}
+async function hcFind() {
+  const h = hc, draw = () => { if (hc === h && $("hcBox")) hcDraw(); };
+  const st = await aiReadyState();
+  if (st.why === "signin") return openSignIn(() => { if (hc === h) hcFind(); });
+  if (!st.ok && st.why !== "limit") return toast(st.error || "Claude couldn't be reached. Try again in a moment.");
+  if (findTooDear(st)) return;
+  const step = (t) => { h.find = {state: "busy", step: t, papers: []}; draw(); };
+  step("Looking through your library…");
+  try { h.find = await findFor(h.answer.claim, [h.paper], step, () => {}); }
+  catch (e) { h.find = e.code === "no_credits" ? null : {error: e.message, papers: []}; if (!h.find) openPro(e.message); }
+  draw();
 }
 function srcMissing(s) {  // the cited papers in the library without text, once each
   const seen = new Map();
@@ -3779,7 +3981,7 @@ async function runSources(add, quiet) {
         chk = await post(`/api/doccheck/${id}/sources`, {add: !!add, project: chk.name.replace(/\.docx$/i, "")}); chk.id = id;
         chk.fixStyle = fixStyle; chk.srcStarted = true;
         for (const k of Object.keys(srcFinds)) delete srcFinds[k];
-        renderCheck(); aiJudge(null, true).catch(() => {}); if (add) loadLibrary(); }
+        renderCheck(); aiJudge(null, true).catch(() => {}).then(firstPrepare); if (add) loadLibrary(); }
   catch (e) { if (!quiet) toast(e.message); }
 }
 
@@ -3945,24 +4147,30 @@ async function checkAll() {  // three claims at a time, in the paper's order
   if (srcAll === run) srcAll = null;
   renderCheck();
 }
+function findTooDear(st) {  // not enough credits to look for another reference: the plans
+  const need = (st.quota && st.quota.costs && st.quota.costs.library) || 8, left = st.quota ? st.quota.credits : 0;
+  if (left < need) openPro(`Finding another reference needs ${need} credits and ${left} are left.`);
+  return left < need;
+}
+async function findFor(claim, papers, step, onQuota) {
+  if (!window.citrelloFind) throw new Error("Open Citrello at citrello.app/app to find another reference.");
+  const memo = srcMemo[claim] = srcMemo[claim] || {};
+  return window.citrelloFind({claim, memo, post, bridge: aiSession.bridge, step,
+    exclude: papers.flatMap((q) => [q.key, q.doi]).filter(Boolean),
+    ai: async (path, body) => { const d = await aiFetch("POST", path, body); if (d.quota) onQuota(d.quota); return d; },
+    postPdf: async (path, bytes, headers) => (await fetch(path, {method: "POST", headers, body: bytes})).json()});
+}
 async function srcFind(kind, id) {  // supporting papers for one citation: the library's, then open-access ones
   const [i, j] = id.split(".").map(Number), x = chk.sources.sentences[i], p = x.papers[j];
   const claim = x.sentence.replace(CITE_RE, " ").replace(/\s+/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
   const st = await aiReadyState();
   if (st.why === "signin") return openSignIn(() => srcFind(kind, id));
   if (!st.ok && st.why !== "limit") { chk.sources.ai = {state: st.why, error: st.error}; return renderCheck(); }
-  const need = (st.quota && st.quota.costs && st.quota.costs.library) || 8;
-  if (!st.quota || st.quota.credits < need) return openPro(`Finding another reference needs ${need} credits and ${st.quota ? st.quota.credits : 0} are left.`);
+  if (findTooDear(st)) return;
   const step = (t) => { srcFinds[id] = {state: "busy", step: t, papers: []}; renderCheck(); };
   step("Looking through your library…");
   try {
-    if (!window.citrelloFind) throw new Error("Open Citrello at citrello.app/app to find another reference.");
-    const memo = srcMemo[claim] = srcMemo[claim] || {};
-    const r = await window.citrelloFind({claim, memo, post, bridge: aiSession.bridge, step,
-      exclude: x.papers.flatMap((q) => [q.key, q.doi]).filter(Boolean),
-      ai: async (path, body) => { const d = await aiFetch("POST", path, body); if (d.quota) chk.sources.ai = Object.assign(chk.sources.ai || {}, {quota: d.quota}); return d; },
-      postPdf: async (path, bytes, headers) => (await fetch(path, {method: "POST", headers, body: bytes})).json()});
-    srcFinds[id] = r;
+    srcFinds[id] = await findFor(claim, x.papers, step, (quota) => { if (chk.sources) chk.sources.ai = Object.assign(chk.sources.ai || {}, {quota}); });
   } catch (e) { if (e.code === "no_credits") { delete srcFinds[id]; renderCheck(); return openPro(e.message); } srcFinds[id] = {error: e.message, papers: []}; }
   renderCheck();
 }
@@ -4020,6 +4228,7 @@ async function srcAddPdfs(files, key) {
 }
 let srcPending = false;
 function bindSources() {
+  bindFirst();
   if ($("srcFetch")) $("srcFetch").onclick = srcFetchTexts;
   if ($("srcAll")) $("srcAll").onclick = () => claimAccessFirst(checkAll);
   if ($("srcAllStop")) $("srcAllStop").onclick = () => { if (srcAll) srcAll.stop = true; $("srcAllStop").disabled = true; };

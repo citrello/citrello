@@ -112,6 +112,7 @@ FEATURES = (
     "import_file", "import_zotero", "import_mendeley", "verify_online", "export", "web_backup",
     "free_fulltexts", "extension_fetch", "pdf_attach",
     "doc_check", "checker_results_reused", "sample_paper", "doc_fix", "doc_fixed_download", "sources_view", "claim_check",
+    "claim_prompt_shown", "claim_prompt_used",
     "latex_check", "arxiv_zip", "bib_autoexport", "style_install",
     "connect_claude_desktop", "connect_codex", "word_tab_install", "word_tab_cite", "word_doc_update",
     "word_open", "word_cite", "word_bibliography", "word_convert", "word_suggest", "word_claim_check",

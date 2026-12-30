@@ -1734,6 +1734,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sources/open-read":  # its free copy (the PDF is the body, if there is one): what Claude reads of it
             head = lambda k: urllib.parse.unquote(self.headers.get(k, ""))  # noqa: E731
             return self.send(200, sources.open_read(head("X-Doi"), head("X-Claim")[:1200], self.body()))
+        m = re.fullmatch(r"/api/doccheck/(\w+)/free-text", path)
+        if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("report"):
+            # a cited paper's free copy, found before anyone asks to check a claim: kept beside the library, not in it
+            title = core.norm(str(self.json_body().get("title", "")))
+            csl = next((r["csl"] for r in CHECKS[m.group(1)]["report"]["refs"]
+                        if title and core.norm(r["csl"].get("title", "")) == title), None)
+            if not csl or not csl.get("DOI"):
+                return self.send(200, {"status": "none"})
+            return self.send(200, {"status": sources.word_paper_text("", csl)["status"]})
         m = re.fullmatch(r"/api/doccheck/(\w+)/ai-items", path)
         if m and load_check(m.group(1)) and CHECKS[m.group(1)].get("sources"):  # what Claude reads for each cited sentence
             return self.send(200, {"items": sources.ai_items(CHECKS[m.group(1)]["sources"])})

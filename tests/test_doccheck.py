@@ -679,3 +679,19 @@ def test_a_managed_reference_that_isnt_anywhere_is_said(monkeypatch):
         ref = {"number": 1, "raw": doccheck._raw(paper), "source": "zotero", "csl": paper, "typed": paper, "meta": {"error": error}}
         core.assess_references([ref])
         assert any("Could not be checked online" in c["text"] for c in ref["checks"]) is said
+
+
+def test_a_cited_papers_free_text_before_a_claim_check(monkeypatch):
+    """The first claim's prompt looks for a cited paper's free copy: only papers of that document that have a DOI."""
+    import types
+    import app
+    asked, sent = [], []
+    monkeypatch.setitem(app.CHECKS, "abc", {"report": {"refs": [
+        {"csl": {"title": "A Paper: With a DOI", "DOI": "10.1/x"}}, {"csl": {"title": "No DOI here"}}]}})
+    monkeypatch.setattr(app.sources, "word_paper_text", lambda key, csl: asked.append(csl["DOI"]) or {"status": "text"})
+    for title in ("A paper: with a DOI", "No DOI here", "Another paper", ""):
+        page = types.SimpleNamespace(path="/api/doccheck/abc/free-text", headers={}, json_body=lambda t=title: {"title": t},
+                                     send=lambda code, body, *a: sent.append((code, body["status"])))
+        page.same_origin, page.count_request, page.library_post = (lambda: True), (lambda *a: None), (lambda p: None)
+        app.Handler.do_POST(page)
+    assert sent == [(200, "text"), (200, "none"), (200, "none"), (200, "none")] and asked == ["10.1/x"]
