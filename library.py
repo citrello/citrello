@@ -287,6 +287,47 @@ def other_paper(a, b):
     return bool(da and db and da != db and core.norm(a.get("title") or "") != core.norm(b.get("title") or ""))
 
 
+_WHERE = ("container-title-short", "volume", "issue", "publisher", "publisher-place", "ISSN", "ISBN")
+
+
+def fill_gaps(csl, other, hand=()):
+    """`csl` (the library's record of a paper) with what only `other` (a document's) has: a library's copy can lack the
+    volume, pages or DOI the document's list shows. Nothing that is there changes. A preprint and its article, or a
+    record in another journal, are left apart; `hand`: fields the person edited, so an empty one was emptied on purpose."""
+    out = dict(csl)
+    if not isinstance(other, dict):
+        return out
+    other = core.trim_csl(dict(other))  # another program's words for it: numbers, lists...
+    has = lambda k: bool(str(out.get(k) or "").strip())  # noqa: E731
+    take = lambda k: out.__setitem__(k, other[k]) if other.get(k) and not out.get(k) and k not in hand else None  # noqa: E731
+    da, db = core.norm_doi(out.get("DOI") or ""), core.norm_doi(other.get("DOI") or "")
+    if da and db and da != db or other_paper(out, other):
+        return out
+    ya, yb = core.year_of(out), core.year_of(other)
+    if str(ya).isdigit() and str(yb).isdigit() and abs(int(ya) - int(yb)) > 1:
+        return out
+    ja, jb = out.get("container-title") or "", other.get("container-title") or ""
+    if ja and jb and not core.same_journal(ja, jb):
+        return out
+    take("author") if not out.get("editor") else None
+    take("issued")
+    if not ja and jb and "container-title" not in hand:
+        out["container-title"] = jb
+        if out.get("type") in (None, "", "article", "document") and other.get("type") and "type" not in hand:
+            out["type"] = other["type"]
+    if out.get("container-title") or not jb:
+        for k in _WHERE:
+            take(k)
+        if not has("page") and not has("number"):  # an article's number is kept in either
+            take("page")
+            take("number")
+    take("DOI")
+    if not out.get("DOI") and not has("URL"):
+        take("URL")
+        take("accessed")
+    return out
+
+
 def _same_record(a, b):
     if a.get("DOI") and b.get("DOI"):
         return core.norm_doi(a["DOI"]) == core.norm_doi(b["DOI"])

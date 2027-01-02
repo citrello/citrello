@@ -548,13 +548,15 @@ def word_render(style_id, citations):
                 continue
             lib = library.get(data, key)
             own = it.get("csl")
+            hand = (lib or {}).get("hand_fields") or []
             csl = (lib or {}).get("csl") or own
             if not isinstance(csl, dict):
                 continue
             if isinstance(own, dict) and library.other_paper(csl, own):
-                csl = own
+                csl, hand = own, []
+            csl = library.fill_gaps(csl, own, hand)  # the library's copy may have less than the document
             key = name(key, csl)
-            items[key] = csl
+            items[key] = library.fill_gaps(csl, items.get(key), hand)  # ...and so may this citation's
             group.append({"key": key, "suppress": bool(it.get("suppress")), "locator": it.get("locator") or "",
                           "label": it.get("label") or "page"})
         groups.append(group)

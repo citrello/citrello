@@ -67,3 +67,27 @@ def test_connector_searches_all_styles():
     assert res["styles"][0]["id"] == "journal-of-cleaner-production"
     assert all("usable" not in s for s in res["styles"])
     assert {s["id"] for s in mcp_server.t_styles()["styles"]} >= {"apa", "ieee"}
+
+
+@pytest.mark.parametrize("said, sid", [
+    ("MLA", "modern-language-association"), ("mla-9th-edition", "modern-language-association"), ("MLA 9", "modern-language-association"),
+    ("APA 7th edition", "apa"), ("apa-7", "apa"), ("APA style", "apa"), ("apa 6th", "apa-6th-edition"),
+    ("Harvard", "harvard-cite-them-right"), ("Harvard referencing", "harvard-cite-them-right"),
+    ("Chicago", "chicago-author-date"), ("Chicago Manual of Style 17th edition", "chicago-author-date-17th-edition"),
+    ("AMA", "american-medical-association"), ("Lancet", "the-lancet"), ("IEEE style", "ieee"), ("nature", "nature"), ("", ""),
+])
+def test_everyday_style_names(said, sid):
+    assert citeformat.style_id_of(said) == sid
+
+
+def test_everyday_names_lead_to_real_styles_and_hide_none():
+    ids = {s["id"]: s["format"] for s in citeformat.catalog()}
+    built_in = {s["id"] for s in citeformat.list_styles()}
+    citeformat.style_id_of("apa")
+    for sid in citeformat._ALIASES.values():
+        assert sid in built_in or ids.get(sid) not in (None, "note"), sid
+    assert [i for i in {*ids, *built_in} if citeformat.style_id_of(i) != i] == []
+
+
+def test_formatting_with_an_everyday_name():
+    assert "MLA" in citeformat.style_info(citeformat.style_path("MLA 9"))["title"]

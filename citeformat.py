@@ -132,9 +132,27 @@ def search_styles(query, limit=40):
              "installed": s["id"] in installed, "usable": s["format"] != "note"} for _, s in out[:limit]]
 
 
+_ALIASES = None
+_NAME_NOISE = {"style", "format", "citation", "referencing", "reference", "edition", "ed", "the", "of", "and"}
+
+
+def style_id_of(name):
+    """The style's id for what people (and AI apps) call it: "MLA", "APA 7th edition", "Harvard", "Chicago 17"
+    (styles/aliases.json, also used by the connector). Anything else is taken as an id."""
+    global _ALIASES
+    if _ALIASES is None:
+        try:
+            with open(os.path.join(_bundled_dir(), "aliases.json"), encoding="utf-8") as f:
+                _ALIASES = json.load(f)
+        except (OSError, ValueError):
+            _ALIASES = {}
+    said = "".join(re.sub(r"^(\d+)(st|nd|rd|th)$", r"\1", w) for w in _fold(name).split() if w not in _NAME_NOISE)
+    return _ALIASES.get(said) or re.sub(r"[^a-z0-9\-]", "", (name or "").lower().strip())
+
+
 def style_path(style_id):
     """Local path of a style, downloading it (and its parent) if needed."""
-    style_id = re.sub(r"[^a-z0-9\-]", "", (style_id or DEFAULT_STYLE).lower().strip())
+    style_id = style_id_of(style_id or DEFAULT_STYLE)
     for d in (_user_dir(), _bundled_dir()):
         p = os.path.join(d, style_id + ".csl")
         if _is_style(p):
@@ -167,7 +185,7 @@ def install_style(style_id):
     """Download a style (once) and make sure Citrello can format with it. Returns its info, with "id" being the
     journal's own id and name (a journal alias keeps its name; the rules come from its parent style).
     Raises ValueError with a plain message otherwise."""
-    sid = re.sub(r"[^a-z0-9\-]", "", (style_id or "").lower().strip())
+    sid = style_id_of(style_id)
     path = style_path(sid)
     info = style_info(path)
     for d in (_user_dir(), _bundled_dir()):
